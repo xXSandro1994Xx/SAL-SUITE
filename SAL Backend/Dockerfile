@@ -31,6 +31,7 @@ COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
 COPY main.py /app/main.py
+COPY global_admin.py /app/global_admin.py
 COPY backup_sync_storage.py /app/backup_sync_storage.py
 
 EXPOSE 8000

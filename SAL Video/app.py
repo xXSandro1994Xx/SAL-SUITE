@@ -381,6 +381,8 @@ def init_database():
         db.execute('CREATE INDEX IF NOT EXISTS idx_videos_public_feed ON videos(visibility, is_short, created_at DESC, id DESC)')
         db.execute('CREATE INDEX IF NOT EXISTS idx_videos_channel_vis ON videos(channel_id, visibility, created_at DESC)')
         db.execute('CREATE INDEX IF NOT EXISTS idx_video_views_video ON video_views(video_id)')
+        from modules.account_dashboard import setup_metrics
+        setup_metrics(db)
         db.execute('CREATE INDEX IF NOT EXISTS idx_video_reactions_video ON video_reactions(video_id, value)')
         db.execute('CREATE INDEX IF NOT EXISTS idx_video_comments_video ON video_comments(video_id)')
         db.execute('CREATE TABLE IF NOT EXISTS content_reports (id INTEGER PRIMARY KEY, video_id TEXT NOT NULL, comment_id INTEGER, user_id INTEGER NOT NULL, reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT "open", created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)')
@@ -943,6 +945,7 @@ def page(title, body, user=None, social=None):
         music_pub = (os.environ.get('SAL_MUSIC_PUBLIC_URL') or 'https://music.sal-sys.de').strip().rstrip('/') + '/'
         social_pub = (os.environ.get('SAL_SOCIAL_PUBLIC_URL') or 'https://social.sal-sys.de').strip().rstrip('/') + '/'
         upload = f'''<script src="{escape(music_pub, quote=True)}static/profile-switch.js?v=13" data-platform="video" data-music-public="{escape(music_pub, quote=True)}" data-social-public="{escape(social_pub, quote=True)}" data-music-base="/SALMUSIC/" data-video-base="/SALVideos/" defer onerror="document.querySelector('[data-profile-switch-status]').textContent='Profilwechsel nicht verfügbar. Bitte SAL Music und die Verbindung prüfen.'"></script>''' + upload
+        upload += f'<a class="button" href="{PREFIX}/account/dashboard">Account-Dashboard</a>'
         upload += '<script src="/shared-chat.js" defer></script>'
     return HTMLResponse(f'''<!doctype html><html lang="de"><head><meta charset="utf-8"><script>try{{document.documentElement.dataset.theme=localStorage.getItem('sal-video-theme')==='dark'?'dark':'light'}}catch(e){{document.documentElement.dataset.theme='light'}}</script><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} · {escape(seo_title)}</title><meta name="description" content="{escape(seo_description, quote=True)}"><meta property="og:title" content="{escape(social_title, quote=True)}"><meta property="og:description" content="{escape(social_description, quote=True)}">{extra_meta}<style>
     *{{box-sizing:border-box}}body{{margin:0;background:#0f0f0f;color:#f1f1f1;font:15px system-ui}}a{{color:inherit;text-decoration:none}}header{{background:#0f0f0f;position:sticky;top:0;z-index:2;height:64px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:20px}}header form{{display:inline}}.brand{{font-weight:800;font-size:19px;white-space:nowrap}}.brand span{{color:#f34257}}.search{{color:#aaa;border:1px solid #333;border-radius:24px;padding:10px 20px;width:min(48vw,580px)}}.layout{{display:flex;min-height:calc(100vh - 64px)}}aside{{width:215px;flex-shrink:0;padding:15px 10px;border-right:1px solid #262626}}aside a{{display:block;padding:12px 15px;border-radius:10px}}aside a:hover,.selected{{background:#282828}}aside small{{display:block;color:#999;padding:20px 15px 4px}}main{{width:100%;max-width:1500px;padding:30px 28px}}h1{{font-size:25px}}.card{{background:#212121;padding:24px;border-radius:14px;margin:16px 0}}label{{display:block;margin:16px 0}}input,textarea{{display:block;width:100%;padding:12px;background:#181818;color:#fff;border:1px solid #555;border-radius:8px}}button,.button{{display:inline-block;border:0;background:#303030;color:white;padding:11px 18px;border-radius:20px;cursor:pointer}}button:hover,.button:hover{{background:#464646}}@media(max-width:700px){{aside{{width:70px}}aside .label,aside small,.search{{display:none}}main{{padding:20px 14px}}header{{padding:0 14px}}}}
@@ -7518,6 +7521,9 @@ def studio_tabs(active):
     @media(max-width:700px){.studio-nav-group{display:block;padding:8px 12px}.studio-nav-group>span{display:block}.studio-navigation .studio-tab{padding:10px!important}}
     </style><div class="studio-navigation">''' + nav + '</div>'
 
+from modules.account_dashboard import install as install_dashboard
+install_dashboard(app,database,current,page,PREFIX)
+
 @app.get('/studio')
 def my_channel(request: Request, tab: str = 'channel', page_num: int = 1, per_page: int = 10, show_podcast_episodes: int = 0, notice: str = '', error: str = ''):
     user = current(request)
@@ -10527,7 +10533,8 @@ def embed_video_count_view(video_id: str, request: Request):
         if not v:
             raise HTTPException(404)
         require_channel_visibility(db, v['channel_id'], user)
-        db.execute("INSERT OR IGNORE INTO video_views(video_id,viewer,day) VALUES (?,?,date('now'))", (video_id, viewer_key))
+        from modules.account_dashboard import record_view
+        record_view(db,video_id,viewer_key,request,"Embed")
         vc = db.execute("SELECT count(*) FROM video_views WHERE video_id=?", (video_id,)).fetchone()[0] + int(v['view_boost'] or 0)
     return JSONResponse({'ok': True, 'view_count': int(vc)}, headers={'Cache-Control': 'no-store'})
 

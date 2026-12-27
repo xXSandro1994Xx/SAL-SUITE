@@ -342,7 +342,8 @@ def render_watch(video, user, request, can_edit, forced_playlist_id: int | None 
             show_regular_ads=ent['show_regular_ads'],
             show_premium_ads=ent['show_premium_ads'],
         )
-        db.execute("INSERT OR IGNORE INTO video_views(video_id,viewer,day) VALUES (?,?,date('now'))", (video_id, viewer))
+        from modules.account_dashboard import record_view
+        record_view(db,video_id,viewer,request)
         views = db.execute('SELECT (SELECT count(*) FROM video_views WHERE video_id=videos.id) + COALESCE(view_boost,0) FROM videos WHERE id=?', (video_id,)).fetchone()[0]
         reactions = dict(db.execute('SELECT value,count(*) FROM video_reactions WHERE video_id=? GROUP BY value', (video_id,)).fetchall())
         comments = db.execute('''SELECT c.*,u.username,ch.name AS channel_name,ch.title AS channel_title,ch.avatar AS channel_avatar,

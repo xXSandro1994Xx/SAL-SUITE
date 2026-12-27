@@ -18,6 +18,7 @@
 # ==============================================================================
 
 from __future__ import annotations
+from modules.website_themes import options as theme_options
 
 import hmac
 import html
@@ -456,6 +457,17 @@ def build_unified_artists(
 
     # Nur echte Artists mit verknüpftem SAL-Music-Profil anzeigen!
     all_items = sorted([v for v in by_key.values() if v.get("music_artist")], key=lambda x: x["name"].lower())
+    if STANDALONE_DB_ACTIVE:
+        for artist in artist_directory.visible(user):
+            entry = next((v for v in all_items if not v.get("agency_id") and
+                          v["name"].casefold() == artist["name"].casefold()), None)
+            if entry is None:
+                entry = dict(key=f"agency:{artist['id']}",name=artist["name"],handle=artist.get("slug",""),
+                             music_artist=None,video_channel=None,social_fanpage=None,linked_username="",
+                             album_count=0,track_count=0,video_count=0)
+                all_items.append(entry)
+            entry["agency_id"] = artist["id"]
+        all_items.sort(key=lambda item:item["name"].casefold())
 
     # Zuständigkeits-Filter: Admins sehen alle; Künstler/Manager nur ihre eigenen
     if (user.get("role") or "").lower() == "admin":
@@ -463,7 +475,7 @@ def build_unified_artists(
     uname_low = (user.get("username") or "").strip().lower()
     scoped = [
         it for it in all_items
-        if (it.get("linked_username") or "").strip().lower() == uname_low
+        if it.get("agency_id") or (it.get("linked_username") or "").strip().lower() == uname_low
         or _norm_key(it.get("name") or "") == _norm_key(uname_low)
     ]
     return scoped
@@ -504,6 +516,8 @@ def resolve_agency_artist_id(active_artist: dict[str, Any] | None) -> int | None
     """Ordnet den aktiven Künstler seiner echten SAL-Agency-Datenbank-ID zu."""
     if not active_artist:
         return None
+    if active_artist.get("agency_id"):
+        return int(active_artist["agency_id"])
     agency_artists = fetch_agency_artists()
     if not agency_artists:
         return None
@@ -1092,7 +1106,8 @@ def select_artist(request: Request, artist: str = "", next: str = "/"):
 def sso_start(request: Request):
     state = secrets.token_urlsafe(24)
     host = (request.headers.get("host") or "").split(":", 1)[0].strip().lower()
-    target = f"{PUBLIC_BASE_URL}/agency/artist-login?{urlencode({'state': state, 'alias': host})}"
+    login_origin = PUBLIC_BASE_URL if SSO_PUBLIC_URL.endswith("/sso") else SSO_PUBLIC_URL
+    target = f"{login_origin}/agency/artist-login?{urlencode({'state': state, 'alias': host})}"
     resp = RedirectResponse(target, status_code=303)
     resp.set_cookie(SSO_STATE_COOKIE, state, httponly=True, samesite="lax", max_age=300)
     return resp
@@ -1221,6 +1236,8 @@ def studio_home(request: Request, flash: str = "", error: str = ""):
             badges.append('<span class="badge badge-blue">🎬 SAL Videos</span>')
         if a["social_fanpage"]:
             badges.append('<span class="badge badge-ok">🌐 SAL Social</span>')
+        if a.get("agency_id"):
+            badges.append('<span class="badge badge-ok">SAL Agency</span>')
         wcfg = get_artist_website_cfg(state, a["key"], a["name"])
         dom = wcfg.get("primary_domain") or "–"
         artist_rows.append(f"""
@@ -1251,6 +1268,7 @@ def studio_home(request: Request, flash: str = "", error: str = ""):
     </div>
 
     <div class="card">
+      {artist_directory.panel(b) if STANDALONE_DB_ACTIVE and user.get("role")=="admin" else ""}
       <h2 style="margin-top:0;">🎤 Deine verwalteten Künstler (Verknüpfungen gebündelt)</h2>
       <p style="color:#64748b;margin-top:0;">Jeder Künstler wird genau <strong>einmal</strong> angezeigt – auch wenn er mit SAL Music, SAL Videos und SAL Social verknüpft ist. Über das Auswahlfeld oben links kannst du jederzeit wechseln.</p>
       <div class="table-wrap"><table>
@@ -1397,6 +1415,7 @@ def website_page(request: Request, sec: str = "domains", flash: str = "", error:
             <option value="midnight-studio" {"selected" if w.get("theme") == "midnight-studio" else ""}>Midnight Studio (Dunkel &amp; Modern)</option>
             <option value="minimal-light" {"selected" if w.get("theme") == "minimal-light" else ""}>Minimal Light (Hell &amp; Klar)</option>
             <option value="stage-neon" {"selected" if w.get("theme") == "stage-neon" else ""}>Stage Neon (Kontrastreich)</option>
+            {theme_options(w.get("theme"))}
           </select></div>
         </div>
         <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" name="published" value="1" {"checked" if w.get("published", True) else ""}>Künstler-Website öffentlich aktivieren</label>
@@ -3040,6 +3059,9 @@ STANDALONE_DB_ERROR = ""
 try:
     from artist_engine import install_standalone_artist_modules
     STANDALONE_DB_ACTIVE = install_standalone_artist_modules(app, get_current_user, lambda *a, **kw: HTMLResponse(""))
+    if STANDALONE_DB_ACTIVE:
+        from modules import artist_directory
+        artist_directory.install(app,get_current_user,_base)
 except Exception as _eng_exc:
     STANDALONE_DB_ERROR = str(_eng_exc)
     print(f"[SAL Artist] Hinweis: Standalone DB-Engine nicht aktiv ({_eng_exc}), nutze Proxy-Fallback.")

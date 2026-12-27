@@ -18,7 +18,7 @@ from typing import Any, Callable
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, JSON, LargeBinary, String, Text, create_engine, text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, JSON, LargeBinary, String, Text, create_engine, text
 from sqlalchemy.orm import Session, declarative_base, deferred, sessionmaker
 
 try:
@@ -53,6 +53,34 @@ class User(Base):
     display_name = Column(String(160), nullable=True)
     allowed_views = Column(Text, nullable=True)
     allowed_groups = Column(Text, nullable=True)
+
+
+class CloudItem(Base):
+    """Shared Agency table referenced by website and link-list images."""
+    __tablename__ = "cloud_items"
+    id = Column(Integer, primary_key=True)
+    name = Column(String)
+    is_folder = Column(Boolean, default=False)
+    parent_id = Column(Integer, nullable=True, index=True)
+    owner = Column(String)
+    perm_type = Column(String, default="public")
+    allowed_group = Column(String)
+    allowed_users = Column(String)
+    file_size = Column(Integer, default=0)
+    share_token = Column(String, index=True)
+    created_at = Column(DateTime)
+
+
+class PermissionGroup(Base):
+    __tablename__ = "permission_groups"
+    id = Column(Integer, primary_key=True)
+    name = Column(String(120), nullable=False, unique=True)
+
+
+class PermissionGroupMember(Base):
+    __tablename__ = "permission_group_members"
+    group_id = Column(Integer, ForeignKey("permission_groups.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
 
 
 class Artist(Base):
@@ -123,6 +151,7 @@ def list_db_artists(force: bool = False) -> list[dict[str, Any]]:
                 for r in rows
             ]
         except Exception:
+            db.rollback()
             rows = db.execute(text("SELECT id, name FROM agency_artists ORDER BY name ASC, id ASC")).fetchall()
             out = [{"id": int(r[0]), "name": str(r[1] or ""), "slug": "", "primary_domain": ""} for r in rows]
         _DB_ARTISTS_CACHE["ts"] = now

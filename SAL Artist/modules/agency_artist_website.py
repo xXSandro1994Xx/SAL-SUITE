@@ -48,6 +48,7 @@ from modules.artist_website_ext.custom_menu import (
     get_menu_editor_toolbar_html,
 )
 from modules.artist_website_ext.installer import install_artist_website_extensions
+from modules.website_themes import THEMES, previews
 
 from email.headerregistry import Address as EmailHeaderAddress
 from modules.agency_artist_contact import (
@@ -598,6 +599,7 @@ def install_artist_website(app, base, get_db, portal_page, Artist, ArtistProfile
         published = Column(Boolean, nullable=False, default=False)
         primary_domain = Column(String(253), nullable=False, default="")
         alias_domains = Column(Text, nullable=False, default="")
+        website_theme = Column(String(40), nullable=False, default="standard", server_default="standard")
 
     class WebsitePage(base):
         __tablename__ = "agency_artist_website_pages"
@@ -848,6 +850,7 @@ def install_artist_website(app, base, get_db, portal_page, Artist, ArtistProfile
             "ALTER TABLE agency_artist_video_categories ADD COLUMN IF NOT EXISTS cover_filename VARCHAR(120) DEFAULT ''",
             "ALTER TABLE agency_artist_websites ADD COLUMN IF NOT EXISTS primary_domain VARCHAR(253) DEFAULT ''",
             "ALTER TABLE agency_artist_websites ADD COLUMN IF NOT EXISTS alias_domains TEXT DEFAULT ''",
+            "ALTER TABLE agency_artist_websites ADD COLUMN IF NOT EXISTS website_theme VARCHAR(40) DEFAULT 'standard'",
             "ALTER TABLE agency_artist_website_music_selection ADD COLUMN IF NOT EXISTS featured_album_id INTEGER",
             "ALTER TABLE agency_artist_website_music_selection ADD COLUMN IF NOT EXISTS show_technical BOOLEAN NOT NULL DEFAULT FALSE",
             "UPDATE agency_artist_websites SET primary_domain = COALESCE(primary_domain, ''), alias_domains = COALESCE(alias_domains, '') WHERE primary_domain IS NULL OR alias_domains IS NULL",
@@ -1280,6 +1283,9 @@ def install_artist_website(app, base, get_db, portal_page, Artist, ArtistProfile
         acct_css, acct_hdr, acct_mod = ("", "", "")
         if artist and getattr(artist, "id", None):
             acct_css, acct_hdr, acct_mod = get_header_account_chrome(db, int(artist.id), root, None, None)
+            theme = getattr(db.get(ArtistWebsite, artist.id), "website_theme", "standard")
+            if theme in THEMES:
+                acct_css += THEMES[theme][2]
         allow_frames = bool(options.pop("allow_frames", False)) or bool(chrome["allow_frames"])
         return public_page(
             artist, root, content,
@@ -3001,6 +3007,9 @@ def install_artist_website(app, base, get_db, portal_page, Artist, ArtistProfile
         cover = (f'<img src="{e(image)}" alt="{e(artist.name)}" class="{"logo" if content and content.image_kind == "logo" else ""}">'
                  if image else f'<span aria-hidden="true">{e(initials)}</span>')
         genre = f'<p class="eyebrow">{e(profile.genre)}</p>' if profile and profile.genre else ""
+        theme = getattr(site, "website_theme", "standard")
+        if theme in THEMES and (not genre or theme == "sandro-it"):
+            genre = f'<p class="eyebrow">{e(THEMES[theme][1])}</p>'
         intro = f"<p>{e(preview)}</p>" if preview else ""
         hero = (f'<section class="hero"><div>{genre}<h1 data-artist-name>{e(artist.name)}</h1>{intro}'
                 f'<a class="button" href="{root}/kontakt">Kontakt aufnehmen <span aria-hidden="true">↗</span></a>'
@@ -3074,6 +3083,7 @@ def install_artist_website(app, base, get_db, portal_page, Artist, ArtistProfile
         email = site.contact_email if site else ""
         body = (
             f'{status}<form method="post" action="/agency/artists/{artist_id}/website" style="display:grid;gap:12px;max-width:640px">'
+            f'{previews(getattr(site, "website_theme", "standard"))}'
             f'<label>URL-Name nach /@ (Backup-Adresse auf {e(origin)}/@...)<input name="slug" maxlength="64" value="{e(slug)}" required></label>'
             f'<label>Haupt-Domain (optional, z. B. empathicleon.de)<input name="primary_domain" maxlength="253" value="{e(primary_dom)}" placeholder="kuenstler-domain.de"></label>'
             '<small style="color:#475569;margin-top:-8px">Wenn eingetragen, wird diese Domain als Hauptadresse für die Website und für Linklisten (<code>https://hauptdomain/@LINK_NAME</code>) genutzt. Die Backup-Adresse bleibt immer erreichbar.</small>'
@@ -3088,6 +3098,7 @@ def install_artist_website(app, base, get_db, portal_page, Artist, ArtistProfile
 
     @app.post("/agency/artists/{artist_id}/website")
     def save_artist_website(artist_id: int, slug: str = Form("", max_length=64),
+                            website_theme: str = Form("", max_length=40),
                             primary_domain: str = Form("", max_length=253),
                             alias_domains: str = Form("", max_length=2000),
                             contact_email: str = Form("", max_length=254), published: bool = Form(False),
@@ -3132,6 +3143,8 @@ def install_artist_website(app, base, get_db, portal_page, Artist, ArtistProfile
         site.slug = slug
         site.primary_domain = pdom
         site.alias_domains = "\n".join(aliases)
+        if website_theme == "standard" or website_theme in THEMES:
+            site.website_theme = website_theme
         site.contact_email = email
         site.published = published
         db.add(site)

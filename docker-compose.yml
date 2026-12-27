@@ -368,6 +368,7 @@ services:
       SAL_SOCIAL_INTERNAL_URL: http://sal-social:5000
       SAL_GIT_INTERNAL_URL: http://sal-git:8000
       SAL_COMPOSE_DIR: /workspace
+      SAL_ADMIN_DSN: postgresql://agency:${SAL_DB_PASSWORD:?Set SAL_DB_PASSWORD}@database/agency
       SAL_COMPOSE_FILE: docker-compose.yml
       SAL_LICENSE_SERVER_ENABLED: "false"
     volumes:
@@ -375,6 +376,7 @@ services:
       - ./VERSION:/app/VERSION:ro
       - /var/run/docker.sock:/var/run/docker.sock
       - .:/workspace
+
 
   # ----------------------------------------------------------------------------
   # 11. SAL Artist (Eigenständiges Künstler- & Label-Portal via API)
@@ -401,6 +403,7 @@ services:
       SAL_VIDEO_SSO_SECRET: ${SAL_VIDEO_SSO_SECRET:-${SAL_SESSION_SECRET}}
       SAL_MUSIC_API_KEY: ${SAL_MUSIC_API_KEY:-${SAL_SESSION_SECRET}}
       SAL_PUBLIC_URL: ${SAL_PUBLIC_URL:?Set SAL_PUBLIC_URL}
+      SAL_SSO_URL: ${SAL_SSO_URL:-${SAL_PUBLIC_URL}/sso}
       SAL_VIDEO_PUBLIC_URL: ${SAL_VIDEO_PUBLIC_URL:-${SAL_PUBLIC_URL}/SALVideos}
       SAL_MUSIC_PUBLIC_URL: ${SAL_MUSIC_PUBLIC_URL:-${SAL_PUBLIC_URL}/SALMUSIC}
       SAL_SOCIAL_PUBLIC_URL: ${SAL_SOCIAL_PUBLIC_URL:-${SAL_PUBLIC_URL}/SALSocial}

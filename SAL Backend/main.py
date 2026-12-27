@@ -847,7 +847,8 @@ def render_page(request: Request, active: str, title: str, subtitle: str, body: 
 def sso_start(request: Request):
     state = secrets.token_urlsafe(24)
     host = (request.headers.get("host") or "").split(":", 1)[0].strip().lower()
-    target = f"{PUBLIC_BASE_URL}/agency/backend-login?{urlencode({'state': state, 'alias': host})}"
+    login_origin = PUBLIC_BASE_URL if SSO_PUBLIC_URL.endswith("/sso") else SSO_PUBLIC_URL
+    target = f"{login_origin}/agency/backend-login?{urlencode({'state': state, 'alias': host})}"
     resp = RedirectResponse(target, status_code=303)
     resp.set_cookie(SSO_STATE_COOKIE, state, httponly=True, samesite="lax", max_age=300)
     return resp
@@ -1296,6 +1297,7 @@ def users_page(request: Request, q: str = "", platform: str = "", flash: str = "
     <div id="createUserModal" class="be-modal-bg" onclick="if(event.target===this)this.classList.remove('open')">
       <div class="be-modal">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><h2 style="margin:0;">➕ Neuen Benutzer erstellen</h2><button type="button" class="btn btn-sm" onclick="document.getElementById('createUserModal').classList.remove('open')">✕</button></div>
+        <form method="post" action="{b}/users/global-admin"><label>Globaler Administrator · SSO-Benutzername<input name="name" required minlength="3" maxlength="48"></label><button class="btn btn-primary">Konten suchen und Verknüpfung prüfen</button></form><hr>
         <form method="post" action="{b}/users/create" style="display:flex;flex-direction:column;gap:12px;">
           <div class="form-grid">
             <div><label>Benutzername</label><input type="text" name="username" required placeholder="z. B. max.muster"></div>
@@ -1421,6 +1423,9 @@ def unlink_platform_accounts(request: Request, group_id: str = Form(...)):
     save_state(st)
     return RedirectResponse(_url(request, "/users?flash=" + quote("Account-Verknüpfung getrennt.")), status_code=303)
 
+
+from global_admin import install as install_global_admin
+install_global_admin(app, _require_admin, render_page, _base, SESSION_SECRET)
 
 @app.post("/users/create")
 def create_platform_user(
