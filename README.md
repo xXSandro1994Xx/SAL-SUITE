@@ -1,8 +1,16 @@
 <p align="center">
-<img src="https://github.com/xXSandro1994Xx/SAL-SUITE/blob/main/assets/sal%20suite%20logo.jpeg?raw=true" width="300" height="300" alt="Logo" />
+
+<p align="center">
+  <img src="assets/sal-suite-logo.jpeg" width="300" height="300" alt="sal suite logo.jpeg" />
+</p>
+
 
 # SAL Suite v2.0.0 (Open-Source Self-Hosted Release)
-<img src="https://github.com/xXSandro1994Xx/SAL-SUITE/blob/main/assets/sal%20suite%20banner.jpeg?raw=true" width="1200" height="500" alt="Banner" />
+
+<p align="center">
+  <img src="assets/sal-suite-banner.jpeg" width="800" height="400" alt="sal suite banner.jpeg" />
+</p>
+
 </p>
 
 Die Idee hinter der **SAL Suite** war von Anfang an einfach: eine zusammenhängende, selbst gehostete Plattform-Anwendung für verschiedene Lebens- und Arbeitsbereiche unter einem Dach – statt vieler isolierter Insellösungen. Mit zentralem **SAL Backend**, eigenständigem **SAL Artist Studio**, **Single Sign-On (SAL SSO)**, Video-/Livestreaming, Musik-Plattform, Echtzeit-Chat, Cloud, Fotogalerie, sozialem Netzwerk und integriertem **RDP-Remote-Desktop-Modul** ist sie komplett über **Docker Compose** vorkonfiguriert, föderationsfähig und mobil-optimiert.
@@ -125,7 +133,11 @@ git clone https://github.com/xXSandro1994Xx/SAL-SUITE.git .
 <table>
   <tr>
     <td width="110" valign="top">
-      <img src="https://github.com/xXSandro1994Xx/SAL-SUITE/blob/main/assets/SAL.jpeg?raw=true" width="96" alt="Sandro Salvatore" />
+
+<p align="center">
+  <img src="assets/SAL.jpeg" width="300" height="300" alt="SAL.jpeg" />
+</p>
+
     </td>
     <td>
       <h3>Sandro Salvatore</h3>
