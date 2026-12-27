@@ -19,6 +19,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     ca-certificates \
     docker.io \
+    rsync \
+    openssh-client \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=docker/compose-bin:latest /docker-compose /usr/local/lib/docker/cli-plugins/docker-compose
@@ -29,6 +31,7 @@ COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
 COPY main.py /app/main.py
+COPY backup_sync_storage.py /app/backup_sync_storage.py
 
 EXPOSE 8000
 

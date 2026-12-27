@@ -151,6 +151,7 @@ services:
       - ./SAL DATA/SAL Video/data:/sal-videos-data
       - ./SAL DATA/SAL Artist/uploads:/app/agency_uploads
       - ./SAL DATA/SAL Calendar/data:/calendar-data
+      - ./VERSION:/app/VERSION:ro
 
   # ----------------------------------------------------------------------------
   # 5. SAL Pictures / SAL Photos (Foto- & Galerie-Plattform)
@@ -180,6 +181,7 @@ services:
     volumes:
       - ./SAL DATA/SAL Photos/files:/app/pictures_files
       - ./SAL DATA/SAL Photos/thumbs:/app/pictures_thumbs
+      - ./VERSION:/app/VERSION:ro
 
   # ----------------------------------------------------------------------------
   # 6. SAL Videos (Video- & Livestream-Plattform inkl. MediaMTX & Restreamer)
@@ -297,6 +299,7 @@ services:
     volumes:
       - ./SAL DATA/SAL Social/data:/app/data
       - ./SAL DATA/SAL Social/uploads:/app/static/uploads
+      - ./VERSION:/app/VERSION:ro
     networks:
       - default
       - social-private
@@ -331,6 +334,8 @@ services:
       SAL_CHAT_VIDEO_KEY: ${SAL_CHAT_VIDEO_KEY:-${SAL_SESSION_SECRET}}
       SAL_CHAT_SOCIAL_KEY: ${SAL_CHAT_SOCIAL_KEY:-${SAL_SESSION_SECRET}}
       SAL_CARDDAV_INTERNAL_URL: http://sal-calendar:5232
+    volumes:
+      - ./VERSION:/app/VERSION:ro
 
   # ----------------------------------------------------------------------------
   # 10. SAL Backend (Eigenständige Admin-Zentrale für Plattform-Betreiber)

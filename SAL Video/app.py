@@ -11495,7 +11495,7 @@ async def internal_sso_profile_sync(request: Request):
 # SAL Suite - Lizenzgesteuerter Pflicht-Footer & Sicherheits-Wartungsmodus
 # ==============================================================================
 def _sal_read_suite_version(fallback: str = "2.0.0") -> str:
-    for _p in ("/app/VERSION", "/workspace/VERSION"):
+    for _p in ("/workspace/VERSION", "/app/VERSION"):
         try:
             _fp = Path(_p)
             if _fp.is_file():

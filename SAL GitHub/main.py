@@ -948,8 +948,9 @@ def fetch_suite_footer_html() -> str:
     now = time.time()
     if now - _FOOTER_CACHE["ts"] < 60 and _FOOTER_CACHE["html"]:
         return _FOOTER_CACHE["html"]
+    ver = _read_central_version() if "_read_central_version" in globals() else APP_VERSION
     fallback = (
-        f'<footer class="sal-footer">Powered by <strong>SAL Suite v{html.escape(APP_VERSION)}</strong> · '
+        f'<footer class="sal-footer">Powered by <strong>SAL Suite v{html.escape(ver)}</strong> · '
         f'<a href="https://github.com/xXSandro1994Xx/SAL-SUITE/" target="_blank" rel="noopener">GitHub (SAL-SUITE)</a> · '
         f'<a href="https://www.paypal.com/donate/?hosted_button_id=GWA378XM5ZQDY" target="_blank" rel="noopener" class="sal-donate-btn">❤️ Spenden (PayPal)</a></footer>'
     )
@@ -957,9 +958,10 @@ def fetch_suite_footer_html() -> str:
         r = httpx.get(f"{SUITE_INTERNAL_URL}/internal/license/footer", timeout=2.0)
         if r.status_code == 200:
             data = r.json()
-            if data.get("footer_html"):
+            fhtml = data.get("html") or data.get("footer_html")
+            if fhtml:
                 _FOOTER_CACHE["ts"] = now
-                _FOOTER_CACHE["html"] = data["footer_html"]
+                _FOOTER_CACHE["html"] = fhtml
                 return data["footer_html"]
     except Exception:
         pass

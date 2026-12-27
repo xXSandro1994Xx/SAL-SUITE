@@ -36,7 +36,7 @@ from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 def _read_central_version(fallback: str = "2.0.0") -> str:
-    for cand in ("/app/VERSION", "/workspace/VERSION"):
+    for cand in ("/workspace/VERSION", "/app/VERSION"):
         try:
             p = Path(cand)
             if p.is_file():
@@ -710,7 +710,7 @@ def fetch_footer_html() -> str:
         '<div style="margin-top:32px;padding:14px 18px;border-top:1px solid #e2e8f0;'
         'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;'
         'gap:10px;font-size:13px;color:#475569;">'
-        '<span>Powered by <strong>SAL Suite</strong> v' + html.escape(APP_VERSION) + ' (Open-Source Self-Hosted)</span>'
+        '<span>Powered by <strong>SAL Suite</strong> v' + html.escape(_read_central_version()) + ' (Open-Source Self-Hosted)</span>'
         '<span style="display:flex;gap:14px;flex-wrap:wrap;">'
         f'<a href="{DEFAULT_GITHUB_URL}" target="_blank" rel="noopener" style="color:#0f172a;font-weight:600;text-decoration:none;">GitHub Repository</a>'
         f'<a href="{DEFAULT_DONATE_URL}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:600;text-decoration:none;">Projekt unterstützen (PayPal)</a>'

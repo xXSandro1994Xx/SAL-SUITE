@@ -740,6 +740,7 @@ def render_page(request: Request, active: str, title: str, subtitle: str, body: 
         ("announcements", f"{b}/announcements", "📢", "Nachrichten / Banner"),
         ("federation", f"{b}/federation", "🌍", "Föderation & Chat"),
         ("maintenance", f"{b}/maintenance", "🛠️", "Wartungsmodus"),
+        ("backup-sync", f"{b}/backup-sync", "💾", "Backup, Sync & Speicher"),
         ("sys-update", f"{b}/system-update", "🔄", "System Updaten"),
         ("license-status", f"{b}/license-status", "📜", "Lizenz & Updates"),
     ]
@@ -4605,3 +4606,23 @@ def internal_branding_all():
 @app.get("/internal/backend/branding/{platform_key}")
 def internal_branding_one(platform_key: str):
     return JSONResponse(load_state().get("branding", {}).get(platform_key, {}))
+
+
+from backup_sync_storage import register_backup_sync_storage_routes
+
+register_backup_sync_storage_routes(
+    app,
+    compose_dir=COMPOSE_DIR,
+    data_dir=DATA_DIR,
+    public_base_url=PUBLIC_BASE_URL,
+    require_admin=_require_admin,
+    render_page=render_page,
+    url_fn=_url,
+    base_fn=_base,
+    load_state=load_state,
+    save_state=save_state,
+    append_action_log=append_action_log,
+    read_version=_read_central_version,
+    compose_base_cmd=_compose_base_cmd,
+    resolve_compose_file=_resolve_compose_file,
+)

@@ -4494,11 +4494,25 @@ SOCIAL_SEO_HANDLE = install_social_seo(app, db, Setting, current_user)
 # ==============================================================================
 # SAL Suite - Lizenzgesteuerter Pflicht-Footer & Sicherheits-Wartungsmodus
 # ==============================================================================
+def _sal_read_suite_version(fallback: str = "2.0.0") -> str:
+    from pathlib import Path as _Path
+    for _p in ("/workspace/VERSION", "/app/VERSION"):
+        try:
+            _fp = _Path(_p)
+            if _fp.is_file():
+                _v = _fp.read_text(encoding="utf-8").strip().lstrip("vV")
+                if _v:
+                    return _v[:32]
+        except Exception:
+            continue
+    return fallback
+
+
 _SAL_FOOTER_CACHE = {"ts": 0.0, "show": True, "maint": False, "maint_msg": "", "min_ver": "", "html": (
     '<div class="sal-official-footer" style="margin-top:16px;padding:12px 16px;'
     'border-top:1px solid rgba(148,163,184,0.28);display:flex;flex-wrap:wrap;'
     'gap:12px 18px;align-items:center;justify-content:center;font-size:12.5px;color:#94a3b8">'
-    '<span>Powered by <strong>SAL Suite</strong> v2.0.0</span>'
+    f'<span>Powered by <strong>SAL Suite</strong> v{_sal_read_suite_version()}</span>'
     '<a href="https://github.com/xXSandro1994Xx/SAL-SUITE/" target="_blank" rel="noopener noreferrer" '
     'style="color:#60a5fa;font-weight:700;text-decoration:none">💻 GitHub (SAL-SUITE)</a>'
     '<a href="https://www.paypal.com/donate/?hosted_button_id=GWA378XM5ZQDY" target="_blank" rel="noopener noreferrer" '
