@@ -1,0 +1,30 @@
+# ==============================================================================
+# SAL Artist – Eigenständige Docker-Compose-Umgebung
+# ==============================================================================
+# Kann separat gestartet werden (`docker compose up -d --build`) oder als Teil
+# der gesamten SAL Suite betrieben werden. Medien werden per API direkt auf
+# SAL Videos und SAL Music gespeichert.
+# ==============================================================================
+
+services:
+  sal-artist:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${SAL_ARTIST_PORT:-8091}:8000"
+    environment:
+      SAL_ADMIN_USERNAME: ${SAL_ADMIN_USERNAME:-admin}
+      SAL_INITIAL_ADMIN_PASSWORD: ${SAL_INITIAL_ADMIN_PASSWORD:?Set SAL_INITIAL_ADMIN_PASSWORD}
+      SAL_SESSION_SECRET: ${SAL_SESSION_SECRET:-change-me-session-secret}
+      SAL_SUITE_SSO_SECRET: ${SAL_SUITE_SSO_SECRET:-change-me-session-secret}
+      SAL_VIDEO_SSO_SECRET: ${SAL_VIDEO_SSO_SECRET:-change-me-session-secret}
+      SAL_MUSIC_API_KEY: ${SAL_MUSIC_API_KEY:-change-me-music-key}
+      SAL_PUBLIC_URL: ${SAL_PUBLIC_URL:-https://sal-suite}
+      SAL_AGENCY_INTERNAL_URL: ${SAL_AGENCY_INTERNAL_URL:-http://suite:8081}
+      SAL_VIDEO_INTERNAL_URL: ${SAL_VIDEO_INTERNAL_URL:-http://sal-videos:8000}
+      SAL_MUSIC_INTERNAL_URL: ${SAL_MUSIC_INTERNAL_URL:-http://sal-music:8000}
+    volumes:
+      - sal-artist-data:/app/data
+
+volumes:
+  sal-artist-data:

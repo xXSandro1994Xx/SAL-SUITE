@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Moderation – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="hero"><p class="eyebrow">Moderation</p><h1>Upload-Anfragen</h1><p>Prüfe jede Einreichung vor der Veröffentlichung.</p></section>
+<section class="panel" id="moderation-list">
+  {% for track in pending %}
+  <article class="review-item" data-review-row>
+    <strong>{{ track.title }}</strong> · {{ track.artist.name }}{% if track.album %} · {{ track.album.title }}{% endif %}
+    <button type="button" class="secondary" data-review-open data-title="{{ track.title }}" data-artist="{{ track.artist.name }}" data-preview="/stream/{{ track.id }}" data-action="/admin/tracks/{{ track.id }}/review">Anhören und prüfen</button>
+  </article>
+  {% else %}<p class="muted">Keine offenen Uploads.</p>{% endfor %}
+</section>
+<dialog id="review-dialog" class="about-dialog">
+  <div class="dialog-heading"><h2 id="review-title">Einreichung prüfen</h2><button type="button" class="secondary" id="review-close" aria-label="Schließen">✕</button></div>
+  <p id="review-artist"></p><audio id="review-audio" controls preload="none"></audio>
+  <form id="review-form" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Ablehnungsgrund (bei Ablehnung erforderlich)<textarea name="reason" maxlength="1000"></textarea></label>
+    <div class="form-actions"><button type="submit" name="action" value="approve">Freigeben</button><button type="submit" name="action" value="reject" class="secondary">Ablehnen</button></div>
+    <p id="review-status" role="status"></p>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="/static/moderation.js" defer></script>{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Entdecken – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="hero"><p class="eyebrow">Entdecken</p><h1>Neue Musik entdecken</h1><p>Entdecke Künstler und neue Veröffentlichungen.</p></section>
+<section><h2>Künstler</h2><div class="artist-links">{% for artist in artists %}<a class="button secondary" href="{% if artist.handle %}/@{{ artist.handle }}{% else %}/artists/{{ artist.id }}{% endif %}">{{ artist.name }}</a>{% else %}<p class="muted">Noch keine Künstler vorhanden.</p>{% endfor %}</div></section>
+<section><h2>Neue Titel</h2>{% include "_track_list.html" %}</section>
+{% endblock %}

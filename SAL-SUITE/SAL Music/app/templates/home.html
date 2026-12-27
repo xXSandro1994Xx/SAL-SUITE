@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Musik – {{ site_name }}{% endblock %}
+{% macro shelf(title, items) %}
+{% if items %}
+<section class="music-shelf"><div class="section-heading"><h2>{{ title }}</h2></div>
+  <div class="music-shelf-row" tabindex="0" aria-label="{{ title }}">
+    {% for track in items %}<article class="home-music-card">
+      <a href="{{ public_release_url(track, track.artist) }}" {% if can_play_track(track, current_user) %}data-play-track="{{ track.id }}"{% endif %} class="home-music-cover">{% if track.cover_filename or track.source_cover_url %}<img loading="lazy" decoding="async" src="/tracks/{{ track.id }}/cover" alt="">{% else %}<span>♫</span>{% endif %}</a>
+      <div class="track-engagement"><span title="Likes">&#9829; <span data-track-like-count="{{ track.id }}">{{ track_likes.get(track.id, 0) }}</span></span><button type="button" data-comments-track="{{ track.id }}" aria-label="Kommentare zu {{ track.title }} &#246;ffnen">&#128172; {{ track_comment_counts.get(track.id, 0) }}</button></div>
+      <div class="track-info"><strong><a href="{{ public_release_url(track, track.artist) }}" {% if can_play_track(track, current_user) %}data-play-track="{{ track.id }}"{% endif %}>{{ track.title }}</a></strong><span><a href="{% if track.artist.handle %}/@{{ track.artist.handle }}{% else %}/artists/{{ track.artist.id }}{% endif %}">{{ track.artist.name }}</a></span></div>
+      {% include "_track_actions.html" %}
+    </article>{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endmacro %}
+{% block content %}
+{% if query %}
+  {{ shelf('Suchergebnisse', tracks) }}
+  {% if not tracks %}<p>Keine Titel für „{{ query }}“ gefunden.</p>{% endif %}
+{% else %}
+  {{ shelf('Deine Favoriten', favorite_tracks) }}
+  {{ shelf('Beliebte Titel', popular_tracks) }}
+  {{ shelf('Neu hinzugefügt', tracks) }}
+  {% if tracks %}
+  <section class="music-shelf"><div class="section-heading"><h2>Schnellauswahl</h2></div>
+    <div class="music-quick-grid">{% for track in tracks[:12] %}<article class="music-quick-item">
+      <a href="{{ public_release_url(track, track.artist) }}" {% if can_play_track(track, current_user) %}data-play-track="{{ track.id }}"{% endif %} class="music-quick-art">{% if track.cover_filename or track.source_cover_url %}<img loading="lazy" decoding="async" src="/tracks/{{ track.id }}/cover" alt="">{% else %}♫{% endif %}</a>
+      <div class="track-info"><strong><a href="{{ public_release_url(track, track.artist) }}" {% if can_play_track(track, current_user) %}data-play-track="{{ track.id }}"{% endif %}>{{ track.title }}</a></strong><span><a href="{% if track.artist.handle %}/@{{ track.artist.handle }}{% else %}/artists/{{ track.artist.id }}{% endif %}">{{ track.artist.name }}</a></span></div>
+      {% include "_track_actions.html" %}
+    </article>{% endfor %}</div>
+  </section>
+  {% else %}<div class="empty panel">Noch keine Titel vorhanden.</div>{% endif %}
+  {% if ranking %}<section class="music-shelf"><div class="section-heading"><h2>Beliebteste Künstler</h2><a href="/artists">Alle ansehen →</a></div><ol class="ranking compact">{% for artist, plays in ranking %}<li><span class="rank">{{ loop.index }}</span><a href="{% if artist.handle %}/@{{ artist.handle }}{% else %}/artists/{{ artist.id }}{% endif %}">{{ artist.name }}</a><span class="plays">{{ plays }} Wiedergaben</span></li>{% endfor %}</ol></section>{% endif %}
+{% endif %}
+{% endblock %}

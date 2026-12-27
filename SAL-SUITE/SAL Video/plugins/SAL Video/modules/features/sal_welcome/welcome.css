@@ -1,0 +1,52 @@
+/* SAL Welcome — Schmaler Willkommens-Banner für neue Mitglieder */
+.sal-wl-banner {
+  position: relative;
+  margin: 0 0 14px;
+  padding: 10px 38px 10px 14px;
+  border-radius: 12px;
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  color: #14532d;
+  font-size: 13.5px;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+
+html[data-theme="dark"] .sal-wl-banner {
+  background: rgba(20, 83, 45, 0.28);
+  border-color: rgba(74, 222, 128, 0.35);
+  color: #dcfce7;
+}
+
+.sal-wl-banner[hidden] {
+  display: none !important;
+}
+
+.sal-wl-close {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: none !important;
+  background: rgba(20, 83, 45, 0.12) !important;
+  color: inherit !important;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+}
+
+html[data-theme="dark"] .sal-wl-close {
+  background: rgba(255, 255, 255, 0.14) !important;
+}

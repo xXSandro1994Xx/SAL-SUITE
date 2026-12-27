@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ track.title }} – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="hero">
+  {% if track.cover_filename or track.source_cover_url %}<img class="detail-cover" src="/tracks/{{ track.id }}/cover" alt="Cover von {{ track.title }}">{% endif %}
+  <p class="eyebrow">{% if track.status == 'pending' %}Wartet auf Freigabe{% elif track.status == 'rejected' %}Abgelehnt{% else %}Titel{% endif %}</p>
+  <h1>{{ track.title }}</h1>
+  <p><a href="{% if track.artist.handle %}/@{{ track.artist.handle }}{% else %}/artists/{{ track.artist.id }}{% endif %}">{{ track.artist.name }}</a>{% if track.album %} · {{ track.album.title }}{% endif %}{% if track.genre %} · {{ track.genre }}{% endif %}{% if track.release_date %} · {{ track.release_date }}{% endif %}</p>
+  {% if track.rejection_reason %}<p class="alert">{{ track.rejection_reason }}</p>{% endif %}
+  {% include "_track_actions.html" %}
+  {% if track.status == 'approved' %}{% set share_url = public_release_url(track, track.artist) %}{% set share_title = track.title %}{% include '_share_button.html' %}{% endif %}
+</section>
+{% if track.status == 'approved' and current_user %}
+<section class="panel">
+  <div class="form-actions">
+    <form class="inline" method="post" action="/tracks/{{ track.id }}/favorite"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">{% if favorite %}Aus meiner Musik entfernen{% else %}Zu meiner Musik hinzufügen{% endif %}</button></form>
+    {% if track.download_allowed and (can_play_track(track, current_user)) %}<a class="button secondary" href="/tracks/{{ track.id }}/download">Herunterladen</a>{% endif %}
+  </div>
+  {% if playlists %}
+  <form method="post" action="/playlists/add" class="playlist-add">
+    <label>Zu Playlist hinzufügen <select name="playlist_id" required>{% for playlist in playlists %}<option value="{{ playlist.id }}">{{ playlist.name }}</option>{% endfor %}</select></label>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="track_id" value="{{ track.id }}">
+    <button type="submit">Hinzufügen</button>
+  </form>
+  {% else %}<p><a href="/playlists">Playlist erstellen</a></p>{% endif %}
+</section>
+{% endif %}
+{% if (track.video_filename or track.video_external_id) and (can_play_track(track, current_user)) %}
+<section><h2>Musikvideo</h2><button type="button" data-play-track="{{ track.id }}" data-play-video>▶ Musikvideo abspielen</button></section>
+{% endif %}
+{% if track.description %}
+<section class="panel">
+  <h2>Über diesen Song / Entstehung</h2>
+  <p class="artist-bio">{{ track.description }}</p>
+</section>
+{% endif %}
+{% set plain_lyrics = strip_lrc_timestamps(track.lyrics or track.lyrics_synced) %}
+{% if plain_lyrics %}
+<article class="panel" itemscope itemtype="https://schema.org/MusicRecording">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+    <h2 style="margin:0">Liedtext / Songtext</h2>
+    {% if track.lyrics_synced %}<span class="lyrics-sync-badge">✨ {% if track.lyrics_source == 'ai' %}KI-synchronisiert{% elif track.lyrics_source == 'lrclib' %}Synchronisiert{% else %}Sync-Songtext{% endif %}</span>{% endif %}
+  </div>
+  <p class="artist-bio" itemprop="text">{{ plain_lyrics }}</p>
+</article>
+{% endif %}
+{% if track.status == 'approved' %}{% set comment_action = '/tracks/' ~ track.id ~ '/comments' %}{% include '_comments.html' %}{% endif %}
+{% endblock %}

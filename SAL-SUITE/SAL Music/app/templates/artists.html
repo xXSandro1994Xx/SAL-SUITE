@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Künstler-Ranking – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">Community-Charts</p>
+  <h1>Künstler-Ranking</h1>
+  <p>Sortiert nach Wiedergaben auf SAL Music.</p>
+</section>
+{% if ranking %}
+<ol class="ranking">
+  {% for artist, plays in ranking %}
+  <li><span class="rank">{{ "%02d"|format(loop.index) }}</span>{% if artist.profile_image_filename %}<img class="ranking-avatar" src="/media/{{ artist.profile_image_filename }}" alt="">{% endif %}<div class="artist-name"><a href="{% if artist.handle %}/@{{ artist.handle }}{% else %}/artists/{{ artist.id }}{% endif %}"><strong>{{ artist.name }}</strong></a>{% if artist.musicbrainz_id %}<span>MusicBrainz-Profil verknüpft</span>{% endif %}</div><span class="plays">{{ plays }} Wiedergaben</span></li>
+  {% endfor %}
+</ol>
+{% else %}<div class="empty panel">Noch keine Künstlerprofile vorhanden.</div>{% endif %}
+{% endblock %}

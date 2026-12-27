@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ track.title }} bearbeiten – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="hero"><p class="eyebrow">Künstlerverwaltung</p><h1>Titel bearbeiten</h1><p>Änderungen von Künstlerkonten müssen erneut freigegeben werden; der Titel ist bis dahin nicht öffentlich sichtbar.</p></section>
+<form class="panel" method="post" action="/artists/{{ artist.id }}/tracks/{{ track.id }}/edit" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label>Titel <input name="title" value="{{ track.title }}" maxlength="200" required></label>
+  <label>Album <select name="album_id"><option value="">Single</option>{% for album in albums %}<option value="{{ album.id }}" {% if track.album_id == album.id %}selected{% endif %}>{{ album.title }}</option>{% endfor %}</select></label>
+  <div class="form-grid">
+    <label>Genre <input name="genre" maxlength="100" value="{{ track.genre }}"></label>
+    <label>Veröffentlichungsdatum <input name="release_date" type="date" value="{{ track.release_date }}"></label>
+    <label>Version (optional, z. B. Radio Edit / Acoustic) <input name="version" maxlength="120" value="{{ track.version or '' }}"></label>
+    <label>Sprache <input name="language" maxlength="40" value="{{ track.language or 'Deutsch' }}" placeholder="Deutsch"></label>
+  </div>
+  <div class="form-grid">
+    <label>Track-Nr. <input name="track_number" type="number" min="0" max="999" value="{{ track.track_number or 0 }}"></label>
+    <label>Disc-Nr. <input name="disc_number" type="number" min="1" max="99" value="{{ track.disc_number or 1 }}"></label>
+    <label>ISRC (optional) <input name="isrc" maxlength="32" value="{{ track.isrc or '' }}" placeholder="z. B. DE-XXX-26-00001"></label>
+    <label>Hörprobe Start in Sek. (TikTok/IG/Stores) <input name="preview_start_sec" type="number" min="0" max="3600" value="{{ track.preview_start_sec or 0 }}"></label>
+  </div>
+  <div class="form-grid">
+    <label>Komponisten (bürgerliche Namen, kommagetrennt) <input name="composers" maxlength="300" value="{{ track.composers or '' }}" placeholder="{{ artist.real_name or 'Vor- und Nachname' }}"></label>
+    <label>Texter / Lyricists (bürgerliche Namen) <input name="lyricists" maxlength="300" value="{{ track.lyricists or '' }}" placeholder="{{ artist.real_name or 'Vor- und Nachname' }}"></label>
+    <label>Featuring Artists (optional) <input name="featuring_artists" maxlength="300" value="{{ track.featuring_artists or '' }}" placeholder="optional"></label>
+  </div>
+  <div class="form-grid">
+    <label class="checkbox-label"><input type="checkbox" name="explicit_content" {% if track.explicit_content %}checked{% endif %}> Explicit Content (explizite Inhalte)</label>
+    <label class="checkbox-label"><input type="checkbox" name="is_instrumental" {% if track.is_instrumental %}checked{% endif %}> Instrumental (kein Gesang/Text)</label>
+    <label class="checkbox-label"><input type="checkbox" name="ai_used" {% if track.ai_used %}checked{% endif %}> KI-Unterstützung verwendet (Hinweis für Distribution)</label>
+  </div>
+  <label>Liedtext <textarea name="lyrics" maxlength="30000" rows="6">{{ track.lyrics }}</textarea></label>
+  {% if track.cover_filename %}<img class="detail-cover" src="/tracks/{{ track.id }}/cover" alt="Aktuelles Cover">{% endif %}
+  <label>Neues Cover (JPG, PNG, WebP; max. 8 MB) <input name="cover" type="file" accept=".jpg,.jpeg,.png,.webp"></label>
+  {% if track.cover_filename %}<label class="checkbox-label"><input type="checkbox" name="remove_cover"> Cover entfernen</label>{% endif %}
+  <label>Neues Musikvideo (MP4/WebM; max. 24 GiB) <input name="video" type="file" accept=".mp4,.webm,video/mp4,video/webm"></label>
+  {% if track.video_filename or track.video_external_id %}<label class="checkbox-label"><input type="checkbox" name="remove_video"> Video entfernen</label>{% endif %}
+  <label><input type="checkbox" name="is_technical" {% if track.is_technical %}checked{% endif %}> Als Technik-Version (KI-Ursprungsversion) kennzeichnen</label>
+<label><input type="checkbox" name="technical_vip_only" {% if track.technical_vip_only %}checked{% endif %}> Nur VIP (sonst Premium &amp; VIP)</label>
+<label class="checkbox-label"><input type="checkbox" name="download_allowed" {% if track.download_allowed %}checked{% endif %}> Downloads für angemeldete Nutzer erlauben</label>
+  <div class="form-actions"><button type="submit">Speichern{% if current_user.role != 'admin' %} und einreichen{% endif %}</button><a class="button secondary" href="{% if track.album_id %}/artists/{{ artist.id }}/albums/{{ track.album_id }}/edit{% else %}/artists/{{ artist.id }}/manage#uploads{% endif %}">Abbrechen</a></div>
+</form>
+{% endblock %}

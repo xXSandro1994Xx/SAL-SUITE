@@ -1,0 +1,135 @@
+/* SAL Video-Vorschau Popup */
+.sal-vp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px !important;
+  border-radius: 999px !important;
+  border: 1px solid #cbd5e1 !important;
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  text-decoration: none !important;
+}
+
+.sal-vp-btn:hover {
+  background: #e2e8f0 !important;
+  border-color: #be123c !important;
+  color: #be123c !important;
+}
+
+html[data-theme="dark"] .sal-vp-btn {
+  background: #27272a !important;
+  border-color: #3f3f46 !important;
+  color: #f4f4f5 !important;
+}
+
+html[data-theme="dark"] .sal-vp-btn:hover {
+  background: #3f3f46 !important;
+  border-color: #fb7185 !important;
+  color: #fda4af !important;
+}
+
+dialog.sal-vp-dialog {
+  width: min(860px, 94vw);
+  max-height: 92dvh;
+  padding: 0;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
+  overflow: hidden;
+}
+
+html[data-theme="dark"] dialog.sal-vp-dialog {
+  background: #141418;
+  color: #f4f4f5;
+  border-color: #2e2e38;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+}
+
+dialog.sal-vp-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(3px);
+}
+
+.sal-vp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.sal-vp-head-title {
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sal-vp-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35) !important;
+  background: rgba(148, 163, 184, 0.14) !important;
+  color: inherit !important;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.sal-vp-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  max-height: calc(92dvh - 60px);
+}
+
+.sal-vp-player-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000000;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.sal-vp-player-box video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.sal-vp-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.sal-vp-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.1);
+}

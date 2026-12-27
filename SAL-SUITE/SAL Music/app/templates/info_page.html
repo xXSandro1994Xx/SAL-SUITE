@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="panel"><h1>{{ heading }}</h1>{% if heading == 'Roadmap' %}{% for item in roadmap_items|default([]) %}<article><h2>{{ item.version }} · {{ item.title }}</h2><p>{{ item.description }}</p><progress max="100" value="{{ item.progress }}"></progress> {{ item.progress }} %</article>{% else %}<p>Noch keine Roadmap-Punkte angelegt.</p>{% endfor %}{% if roadmap_items %}<progress max="100" value="{{ roadmap_progress }}"></progress><p>{{ roadmap_progress }} %</p>{% endif %}{% else %}<pre class="info-content">{{ content or "Noch keine Einträge vorhanden." }}</pre>{% endif %}</section>
+{% endblock %}

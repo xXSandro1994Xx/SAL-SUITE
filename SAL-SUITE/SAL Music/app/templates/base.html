@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101114">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>{% block title %}{{ site_name }}{% endblock %}</title>
+  {{ seo_head_html|default('')|safe }}
+  <link rel="stylesheet" href="/static/style.css?v=release-layout3">
+  <style>
+    .account-badges{display:flex;gap:5px}
+    .account-badges span{background:#dff5ff;color:#075779;border-radius:12px;padding:3px 8px;font-size:12px;font-weight:700}
+    .top-right-actions{display:flex;align-items:center;gap:10px}
+    .top-quick-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.1);color:inherit;font-weight:700;font-size:.88rem;text-decoration:none;border:1px solid var(--line);white-space:nowrap}
+    .top-quick-btn:hover{background:rgba(11,182,250,.22);border-color:#0bb6fa}
+    .profile-dropdown{width:min(340px,calc(100vw - 24px))!important;padding:10px!important;border-radius:16px!important;box-shadow:0 16px 38px rgba(0,0,0,.38)!important}
+    .profile-dropdown-head{display:flex!important;align-items:center;gap:11px;padding:10px!important;border-radius:12px!important;background:rgba(255,255,255,.04);margin-bottom:4px}
+    .profile-dropdown-sec{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:6px 10px 2px}
+    .profile-dropdown a,.profile-dropdown form{padding:.55rem .75rem!important;border-radius:10px!important;font-size:.92rem}
+    .profile-video-card{display:flex!important;align-items:center;gap:10px;padding:8px 10px!important;border-radius:10px!important;background:rgba(11,182,250,.1);border:1px solid rgba(11,182,250,.28);margin:4px 0}
+    .profile-video-card:hover{background:rgba(11,182,250,.18)!important}
+    @media(max-width:720px){.top-quick-btn{display:none}}
+  </style>
+</head>
+<body data-user-id="{{ current_user.id if current_user else '' }}" data-can-offline="{{ '1' if current_user and (current_user.is_premium or current_user.is_vip or current_user.is_community_partner or current_user.role == 'admin') else '0' }}">
+  {% if android_app_url.startswith('https://') %}<a class="android-app-offer" href="{{ android_app_url }}" rel="noopener">SAL Musik für Android herunterladen ↓</a>{% endif %}
+  <header class="topbar" data-chat-profile="{{ current_user.id if current_user else '' }}:{{ 'label:' ~ active_label.id if active_label else 'artist:' ~ active_artist.id if active_artist else 'account' }}">
+    <button type="button" class="sidebar-toggle" data-sidebar-toggle aria-controls="music-sidebar" aria-expanded="false" aria-label="Men&#252; &#246;ffnen"><span aria-hidden="true">&#9776;</span></button>
+    <a class="brand" href="/">{% if site_logo_available %}<img src="/site-logo" alt="{{ site_name }}" style="max-width:160px;max-height:42px;object-fit:contain">{% else %}{{ site_name }}{% endif %}</a>{% if current_user %}<span class="account-badges">{% if current_user.is_premium %}<span>Premium</span>{% endif %}{% if current_user.is_vip %}<span>VIP</span>{% endif %}{% if active_artist %}<span>Artist</span>{% endif %}</span>{% endif %}
+    <form class="top-search" action="/search" method="get" role="search">
+      <div class="top-search-field"><input name="q" maxlength="100" placeholder="Titel, Artists und Channels suchen" aria-label="SAL Music durchsuchen" role="combobox" aria-autocomplete="list" aria-controls="music-search-options" aria-expanded="false" autocomplete="off">
+        <div id="music-search-suggestions" class="music-search-suggestions" hidden></div></div>
+      <button class="search-submit" type="submit" aria-label="Suche ausführen">Suchen</button>
+    </form>
+    <nav class="top-right-actions">
+      {% if current_user %}
+        {% if active_artist %}
+          <a class="top-quick-btn" href="/artists/{{ active_artist.id }}/release">＋ Einreichen</a>
+          <a class="top-quick-btn" href="/cp/artist">🎙️ Artist Studio</a>
+        {% else %}
+          <a class="top-quick-btn" href="/library">♫ Meine Musik</a>
+        {% endif %}
+        <details class="profile-menu">
+          <summary class="profile-icon" aria-label="Profilmenü">{% if active_label and active_label.profile_image_filename %}<img src="/media/{{ active_label.profile_image_filename }}" alt="">{% elif active_artist and active_artist.profile_image_filename %}<img src="/media/{{ active_artist.profile_image_filename }}" alt="">{% else %}{{ current_user.username[0]|upper }}{% endif %}</summary>
+          <div class="profile-dropdown">
+            <a class="profile-dropdown-head" href="/cp/user"><span id="music-profile-avatar" style="display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;overflow:hidden;background:#087da9;color:white;font-weight:800">{% if active_label and active_label.profile_image_filename %}<img src="/media/{{ active_label.profile_image_filename }}" alt="" style="width:100%;height:100%;object-fit:cover">{% elif active_artist and active_artist.profile_image_filename %}<img src="/media/{{ active_artist.profile_image_filename }}" alt="" style="width:100%;height:100%;object-fit:cover">{% else %}{{ (active_label.name if active_label else active_artist.name if active_artist else current_user.username)[0]|upper }}{% endif %}</span><span style="min-width:0"><strong id="music-profile-display" data-artist-active="{{ 'true' if active_artist or active_label else 'false' }}" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ active_label.name if active_label else active_artist.name if active_artist else current_user.username }}</strong><small id="music-profile-sub" style="color:var(--muted)">{% if active_label %}Label · {{ active_label.name }}{% elif active_artist %}Artist{% if active_artist.handle %} · @{{ active_artist.handle }}{% endif %}{% elif current_user.is_premium and current_user.is_vip %}Premium · VIP{% elif current_user.is_premium %}Premium{% elif current_user.is_vip %}VIP{% else %}Konto · {{ current_user.username }}{% endif %}</small></span></a>
+            <div id="music-menu-video-channel" hidden></div>
+            <div class="profile-dropdown-sec">Konto &amp; Profil</div>
+            <a href="/cp/user">👤 Account-Profil &amp; Kanäle</a>
+            <a href="/account/password">⚙️ Einstellungen &amp; Passwort</a>
+            {% if not current_user %}<a href="/register" data-navigation-direct>＋ <span>Registrieren</span></a>{% endif %}
+    <a href="/memberships">💎 Mitgliedschaften &amp; Pakete</a>
+            <a href="/downloads">⬇ Offline-Musik &amp; Downloads</a>
+            <form class="inline" action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="nav-button" type="submit">🚪 Abmelden</button></form>
+            <hr>
+            <details data-profile-switch><summary>🔄 Profil / Kanal wechseln</summary><form class="inline" method="post" action="/cp/profile/select" data-account-profile-fallback style="margin:4px 0 0"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="nav-button" type="submit" style="font-weight:700">👤 Account-Profil ({{ current_user.username }}){% if not active_artist and not active_label %} ✓{% endif %}</button></form><div data-profile-switch-choices>Auswahl öffnen …</div><p data-profile-switch-status role="status"></p></details>
+            {% if managed_artists or managed_labels %}
+            <hr>
+            <div class="profile-dropdown-sec">Verwaltung</div>
+            {% if active_artist %}<a href="/cp/artist">🎙️ Artist Studio · {{ active_artist.name }}</a>{% elif managed_artists %}<a href="/cp/artist">🎙️ Artist Studio · {{ managed_artists[0].name }}</a>{% endif %}
+            {% if active_artist %}<a href="{% if active_artist.handle %}/@{{ active_artist.handle }}{% else %}/artists/{{ active_artist.id }}{% endif %}">👁 Öffentliche Artist-Seite</a>{% endif %}
+            {% for managed_label in managed_labels %}<a href="/cp/label?label_id={{ managed_label.id }}">🏷️ Label CP · {{ managed_label.name }}</a>{% endfor %}
+            {% endif %}
+            {% if current_user.role == "admin" %}
+            <hr>
+            <div class="profile-dropdown-sec">Administration</div>
+            <a href="/moderation">🛡️ Moderation · Upload-Anfragen</a>
+            <a href="/cp/admin">⚙ Admin CP · Verwaltung</a>
+            {% endif %}
+            <hr><div class="profile-dropdown-sec">Plattformen</div><a href="{{ video_base }}/" data-navigation-direct>SAL Videos</a><a href="{{ social_base }}/" data-navigation-direct>SAL Social</a><hr><div class="profile-dropdown-sec">Rechtliches</div>
+            <a href="/agb" data-site-info="agb">AGB</a>
+    <a href="/datenschutz" data-site-info="datenschutz">Datenschutzerklärung</a>
+    <a href="/impressum" data-site-info="impressum">Impressum</a>
+          </div>
+        </details>
+      {% else %}
+        <a href="/login" data-navigation-direct>Anmelden</a>
+      {% endif %}
+    </nav>
+  </header>
+  <aside id="music-sidebar" class="sidebar" aria-label="Hauptmen&#252;">
+    <a href="/">⌂ <span>Startseite</span></a>
+    <a href="/discover">✦ <span>Entdecken</span></a>
+    <a href="/library" {% if request.url.path.startswith(('/library', '/playlists', '/downloads')) %}aria-current="page"{% endif %}>▣ <span>Mediathek</span></a>
+    {% if current_user %}<section class="library-sidebar-extra">
+      <button type="button" class="library-create" data-library-create>＋ Playlist erstellen</button>
+      <div class="library-sidebar-list" data-sidebar-playlists>
+        <a href="/library?view=titles">♥ <span>Musik, die ich mag<small>Autom. Playlist</small></span></a>
+        {% for playlist in sidebar_playlists %}<a href="/playlists/{{ playlist.id }}">♫ <span>{{ playlist.name }}<small>Playlist</small></span></a>{% endfor %}
+      </div>
+    </section>{% endif %}
+    {% if not current_user %}<a href="/register" data-navigation-direct>＋ <span>Registrieren</span></a>{% endif %}
+    <a href="/memberships">💎 <span>Mitgliedschaften</span></a>
+    <a href="/artists">★ <span>Künstler-Ranking</span></a>
+    <a href="/labels">◈ <span>Labels</span></a>
+    <a href="{{ video_base }}/">▶ <span>Zu SAL Videos</span></a>
+  </aside>
+  {% if current_user %}<dialog id="library-create-dialog" class="about-dialog playlist-create-dialog"><h2>Neue Playlist</h2><form action="/playlists" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Titel<input name="name" maxlength="100" required autofocus></label><label>Beschreibung<textarea name="description" maxlength="2000" rows="2"></textarea></label><label>Sichtbarkeit<select name="visibility"><option value="public">🌐 Öffentlich – für jeden aufrufbar</option><option value="unlisted">🔗 Nicht gelistet – nur mit Link</option><option value="private" selected>🔒 Privat – nur für dich</option></select></label><label class="playlist-toggle">Gemeinsam bearbeiten<input type="checkbox" name="collaborative" role="switch"></label><div class="playlist-dialog-actions"><button type="button" class="secondary" data-library-close>Abbrechen</button><button type="submit">Erstellen</button></div></form></dialog>{% endif %}
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <footer>
+    <span>{{ site_footer }} · <strong>v{{ suite_version|default('2.0.0') }}</strong></span>
+    <a href="/agb" data-site-info="agb">AGB</a>
+    <a href="/datenschutz" data-site-info="datenschutz">Datenschutzerklärung</a>
+    <a href="/impressum" data-site-info="impressum">Impressum</a>
+    <a href="/changelog" data-site-info="changelog">Changelog</a>
+    <a href="/roadmap" data-site-info="roadmap">Roadmap</a>
+    {% if footer_settings and footer_settings.github_url %}<a href="{{ footer_settings.github_url }}" target="_blank" rel="noopener noreferrer">GitHub</a>{% endif %}
+    {% if footer_settings and footer_settings.donation_url %}<a href="{{ footer_settings.donation_url }}" target="_blank" rel="noopener noreferrer">Spende mir einen Kaffee</a>{% endif %}
+  </footer>
+  <dialog id="site-info-dialog" class="about-dialog">
+    <div class="dialog-heading"><h2 id="site-info-title"></h2><button type="button" class="secondary" data-close-site-info aria-label="Schließen">✕</button></div>
+    <div id="site-info-content" class="artist-bio"></div>
+    <div id="roadmap-progress-wrap" hidden><label>Roadmap-Fortschritt</label><progress id="roadmap-progress" max="100" value="0"></progress><span id="roadmap-progress-label"></span></div>
+  </dialog>
+  <div id="player-stage" class="player-stage" hidden>
+    <button type="button" class="secondary player-stage-fullscreen" data-player-fullscreen>Vollbild</button>
+    <button type="button" class="secondary player-stage-close" data-player-close aria-label="Vollansicht schließen">✕</button>
+    <div class="now-playing-art"><div id="player-large-cover" class="player-large-cover">♫</div>
+    <video id="global-video" class="player-video" preload="metadata" playsinline hidden></video>
+    <div id="video-lyrics-bar" class="video-lyrics-bar" hidden>
+      <div class="video-lyrics-head">
+        <button type="button" class="video-lyrics-toggle" data-video-lyrics-toggle aria-expanded="true">🎵 Songtext</button>
+        <span class="video-lyrics-badge" data-video-lyrics-badge hidden>Sync</span>
+      </div>
+      <div class="video-lyrics-body" data-video-lyrics-body>
+        <div class="video-lyrics-synced" data-video-lyrics-synced hidden>
+          <div class="video-lyric-line video-lyric-prev" data-video-lyric-prev></div>
+          <div class="video-lyric-line video-lyric-current" data-video-lyric-current></div>
+          <div class="video-lyric-line video-lyric-next" data-video-lyric-next></div>
+        </div>
+        <div class="video-lyrics-plain" data-video-lyrics-plain hidden></div>
+      </div>
+    </div>
+    <div class="player-stage-info"><strong id="player-large-title">SAL Music</strong><span id="player-large-artist">Titel auswählen</span></div></div>
+    <section class="now-playing-details"><nav class="now-tabs"><button type="button" data-now-tab="queue" aria-pressed="true">Nächster Titel</button><button type="button" data-now-tab="lyrics" aria-pressed="false">Songtext</button><button type="button" data-now-tab="comments" aria-pressed="false">Kommentare</button></nav><div id="now-queue"><p class="muted" id="now-source"></p><ol id="now-queue-list"></ol></div><div id="now-lyrics" hidden></div><div id="now-comments" hidden></div></section>
+  </div>
+  <aside id="player-queue-dialog" class="player-queue-dialog" aria-label="Warteschlange" hidden>
+    <div class="dialog-heading"><h2>Warteschlange</h2><button type="button" class="secondary" data-queue-close aria-label="Schließen">✕</button></div>
+    <ol id="player-queue-list"></ol>
+  </aside>
+  <aside id="track-comments-panel" class="player-queue-dialog track-comments-panel" aria-label="Titelkommentare" hidden>
+    <div class="dialog-heading"><h2 data-comments-title>Kommentare</h2><button type="button" class="secondary" data-comments-close aria-label="Kommentare schlie&#223;en">&#10005;</button></div>
+    <p data-comments-status role="status" aria-live="polite"></p>
+    {% if current_user %}<form data-comments-form><label>Dein Kommentar<textarea name="body" maxlength="3000" rows="3" required></textarea></label><button type="submit">Kommentieren</button></form>{% else %}<p><a href="/login">Melde dich an, um zu kommentieren.</a></p>{% endif %}
+    <div data-comments-list></div>
+  </aside>
+  <div id="track-action-menu" class="track-action-menu" role="dialog" aria-label="Titelaktionen" hidden>
+    <div class="track-menu-heading"><strong data-menu-title></strong><button type="button" class="track-tool" data-menu-close aria-label="Menü schließen">✕</button></div>
+    <div data-menu-main>
+      <button type="button" data-menu-play><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg><span>Jetzt abspielen</span></button>
+      <button type="button" data-queue-track="" data-queue-next><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h7M16 13l5 4-5 4z"/></svg><span>Als Nächstes abspielen</span></button>
+      <button type="button" data-queue-track=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h9M17 13v8M13 17h8"/></svg><span>In die Wiedergabeliste</span></button>
+      <button type="button" data-menu-like hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8c0-5-6-6-8-2-2-4-8-3-8 2 0 5 8 10 8 10s8-5 8-10z"/></svg><span>Gefällt mir</span></button>
+      <button type="button" data-menu-offline hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span>Offline speichern</span></button>
+      <button type="button" data-menu-playlists><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h9M17 13v8M13 17h8"/></svg><span>Zu Playlist hinzufügen</span></button>
+      <hr>
+      <a data-menu-release hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg><span>Album anzeigen</span></a>
+      <a data-menu-artist hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Künstlerseite anzeigen</span></a>
+      <a data-menu-detail href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7h.01"/></svg><span>Titeldetails anzeigen</span></a>
+      <button type="button" data-menu-comments hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4z"/></svg><span>Kommentare anzeigen</span></button>
+      <span class="share-control"><button type="button" data-menu-share data-share-url="" data-share-title=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4l7 7-7 7v-5C8 13 5 15 3 19c0-8 4-12 11-12z"/></svg><span>Teilen</span></button><span data-share-status role="status" aria-live="polite"></span></span>
+      <button type="button" data-menu-collapse hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Player-Vollansicht schließen</span></button>
+    </div>
+    <div data-menu-playlist-panel hidden>
+      <button type="button" data-menu-back>‹ Zurück</button>
+      <div data-menu-playlist-list></div>
+      <form data-menu-create-playlist>
+        <label for="track-menu-playlist-name">Neue Playlist</label>
+        <input id="track-menu-playlist-name" name="name" maxlength="100" required placeholder="Playlist-Name">
+        <button type="submit">Erstellen und hinzufügen</button>
+      </form>
+    </div>
+    <p data-menu-status role="status"></p>
+  </div>
+  <div class="global-player" id="global-player" data-csrf-token="{{ player_csrf_token }}">
+    <div class="player-track"><button type="button" class="player-cover" id="player-cover" data-player-expand aria-label="Player-Vollansicht öffnen">♫</button><div><a id="player-title-link" hidden><strong id="player-title">SAL Music</strong></a><span id="player-artist">Titel auswählen</span><span id="player-release"></span><span id="player-error" role="status"></span><span id="player-queue-status" role="status"></span></div></div>
+    <div class="player-controls">
+      <button type="button" data-player-previous aria-label="Vorheriger Titel">⏮</button>
+      <button type="button" data-player-toggle aria-label="Abspielen">▶</button>
+      <button type="button" data-player-next aria-label="Nächster Titel">⏭</button>
+      <button type="button" data-player-repeat aria-label="Wiederholung: aus" title="Wiederholung: aus" aria-pressed="false">↻</button>
+      <audio id="global-audio" preload="metadata"></audio>
+      <input type="range" id="player-seek" min="0" max="1000" value="0" aria-label="Wiedergabeposition">
+      <span id="player-time">0:00 / 0:00</span>
+    </div>
+    <div class="player-actions"><button type="button" class="secondary player-icon" data-player-offline aria-label="Offline im Browser-/App-Cache speichern" aria-pressed="false" title="Offline im Cache speichern" disabled>⬇</button><button type="button" class="secondary player-icon" data-player-reaction="like" aria-label="Titel gef&#228;llt mir" aria-pressed="false" title="Gef&#228;llt mir" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v10H3V10z M7 10l5-7 2 1v5h5a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7"/></svg></button><button type="button" class="secondary player-icon" data-player-reaction="dislike" aria-label="Titel gef&#228;llt mir nicht" aria-pressed="false" title="Gef&#228;llt mir nicht" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14V4H3v10z M7 14l5 7 2-1v-5h5a2 2 0 0 0 2-2l-2-7a2 2 0 0 0-2-2H7"/></svg></button><button type="button" class="secondary player-icon" data-player-menu data-track-menu="" data-track-title="" aria-label="Weitere Titelaktionen" aria-haspopup="dialog" aria-expanded="false" title="Weitere Titelaktionen" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button><button type="button" class="secondary player-icon" data-player-comments aria-label="Kommentare zum aktuellen Titel &#246;ffnen" title="Kommentare" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 0 1-9 9H4l2-4a9 9 0 1 1 15-5z"/></svg></button><button type="button" class="secondary" data-player-mode hidden>Video</button><button type="button" class="secondary player-icon" data-queue-open aria-label="Warteschlange öffnen" aria-controls="player-queue-dialog" aria-expanded="false" title="Warteschlange"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8M16 14l5 3-5 3z"/></svg></button><button type="button" class="secondary player-icon" data-player-expand aria-label="Player-Vollansicht öffnen" title="Vollansicht"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><label class="volume-control">🔊 <input type="range" id="player-volume" min="0" max="1" step="0.01" value="0.8" aria-label="Lautstärke"></label></div>
+  </div>
+  {% if current_user %}<script src="/static/sal-music-chat.js?v=phase6d2" data-chat-url="{{ chat_public_url }}/" defer></script>{% endif %}
+  <div id="page-scripts" hidden>{% block scripts %}{% endblock %}</div>
+  <script src="/static/site-popups.js?v=3" defer></script>
+  <script src="/static/offline-music.js?v=3" defer></script>
+  <script src="/static/player.js?v=now4" defer></script>
+  <script src="/static/track-actions.js?v=menu3" defer></script>
+  <script src="/static/sidebar.js?v=2" defer></script>
+  <script src="/static/library.js" defer></script>
+  <script src="/static/release-countdown.js" defer></script>
+  <script src="/static/track-comments.js?v=inline1" defer></script>
+  <script src="/static/share.js" defer></script>
+  <script src="/static/search-suggestions.js" data-video-base="{{ video_base }}/" defer></script>
+  {% if current_user %}<script src="/static/profile-switch.js?v=13" data-platform="music" data-music-base="/" data-video-base="{{ video_base }}/" data-video-public="{{ video_base }}/" data-social-public="{{ social_base }}/" defer></script>{% endif %}
+  <script src="/static/navigation.js?v=7" defer></script>
+  <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => {}); }); }</script>
+  {{ seo_related_html|default('')|safe }}
+</body>
+</html>

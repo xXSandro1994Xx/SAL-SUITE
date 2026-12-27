@@ -1,0 +1,80 @@
+# ==============================================================================
+# SAL Suite - Optionale Reverse-Proxy-Vorlage für reservierte Subdomains
+# ------------------------------------------------------------------------------
+# Zweck dieser Datei:
+#   Wenn eine echte Hauptdomain (z. B. example.com) verwendet wird und ein
+#   vorgeschalteter Nginx/Reverse-Proxy (z. B. mit Let's Encrypt / Certbot)
+#   betrieben wird, reserviert diese Vorlage automatisch Subdomains für alle
+#   8 Dienste der SAL Suite:
+#     - agency.DOMAIN  -> SAL Agency (Backend)
+#     - sso.DOMAIN     -> SAL SSO (Single Sign-On)
+#     - videos.DOMAIN  -> SAL Videos (Video & Livestream)
+#     - music.DOMAIN   -> SAL Music (Musik Plattform)
+#     - chat.DOMAIN    -> SAL Chat (Chat Plattform)
+#     - cloud.DOMAIN   -> SAL Cloud (Cloud Frontend)
+#     - photos.DOMAIN  -> SAL Pictures / SAL Photos
+#     - social.DOMAIN  -> SAL Social (Soziales Netzwerk)
+#
+#   Hinweis: Ohne Subdomains (oder im NetBIOS-Modus SAL-SUITE) wird diese Datei
+#   NICHT benötigt — alle Dienste sind dann automatisch über /SALVideos/,
+#   /SALMUSIC/, /SALChat/, /SALCloud/ (oder /Cloud/), /SALPhotos/, /SALSocial/
+#   und /sso erreichbar!
+# ==============================================================================
+
+# Beispiel-Upstream zur laufenden SAL Suite (Port aus .env, Standard 443):
+upstream sal_suite_backend {
+    server 127.0.0.1:443;
+}
+
+server {
+    listen 80;
+    server_name
+        __DOMAIN__
+        agency.__DOMAIN__
+        sso.__DOMAIN__
+        videos.__DOMAIN__
+        music.__DOMAIN__
+        chat.__DOMAIN__
+        cloud.__DOMAIN__
+        photos.__DOMAIN__
+        social.__DOMAIN__
+        backend.__DOMAIN__
+        artist.__DOMAIN__;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name
+        __DOMAIN__
+        agency.__DOMAIN__
+        sso.__DOMAIN__
+        videos.__DOMAIN__
+        music.__DOMAIN__
+        chat.__DOMAIN__
+        cloud.__DOMAIN__
+        photos.__DOMAIN__
+        social.__DOMAIN__
+        backend.__DOMAIN__
+        artist.__DOMAIN__;
+
+    # TLS-Zertifikate (z. B. via Certbot Wildcard- oder Multi-Domain-Zertifikat)
+    ssl_certificate     /etc/letsencrypt/live/__DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__DOMAIN__/privkey.pem;
+
+    client_max_body_size 25g;
+
+    location / {
+        proxy_pass https://sal_suite_backend;
+        proxy_ssl_verify off;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+}

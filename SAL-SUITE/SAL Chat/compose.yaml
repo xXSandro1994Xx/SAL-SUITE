@@ -1,0 +1,76 @@
+name: sal-chat
+services:
+  sal-chat-db:
+    networks: [chat-private]
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: salchat
+      POSTGRES_USER: salchat
+      POSTGRES_PASSWORD: ${CHAT_DB_PASSWORD:?CHAT_DB_PASSWORD setzen}
+    volumes:
+      - chat-data:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/001.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U salchat -d salchat"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  sal-chat:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      sal-chat-db:
+        condition: service_healthy
+    networks:
+      chat-private:
+      calendar-private:
+      default:
+        aliases:
+          - sal-chat-python
+    environment:
+      CHAT_DB_HOST: sal-chat-db
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD:?CHAT_DB_PASSWORD setzen}
+      CHAT_INVITE: ${CHAT_INVITE:?CHAT_INVITE setzen}
+      SUITE_PUBLIC_URL: ${SAL_PUBLIC_URL:-}
+      SAL_SUITE_INTERNAL_URL: ${SAL_SUITE_INTERNAL_URL:-http://suite:8081}
+      SAL_MUSIC_API_URL: ${SAL_MUSIC_API_URL:-http://sal-music:8000}
+      SAL_VIDEO_INTERNAL_URL: ${SAL_VIDEO_INTERNAL_URL:-http://sal-videos:8000}
+      SAL_SOCIAL_INTERNAL_URL: ${SAL_SOCIAL_INTERNAL_URL:-http://sal-social:5000}
+      SAL_MUSIC_API_KEY: ${SAL_MUSIC_API_KEY:-${SAL_SESSION_SECRET:-}}
+      SAL_CHAT_VIDEO_KEY: ${SAL_CHAT_VIDEO_KEY:-${SAL_SESSION_SECRET:-}}
+      SAL_CHAT_SOCIAL_KEY: ${SAL_CHAT_SOCIAL_KEY:-${SAL_SESSION_SECRET:-}}
+      SAL_WA_BRIDGE_URL: http://sal-chat-wa:3001
+      SAL_CARDDAV_INTERNAL_URL: ${SAL_CARDDAV_INTERNAL_URL:-http://sal-calendar:5232}
+      SAL_MAIL_BRIDGE: ${SAL_MAIL_BRIDGE:-1}
+      SAL_MAIL_HOST: ${SAL_MAIL_HOST:-example.local}
+      SAL_PBX_ALLOWED_ORIGINS: ${SAL_PBX_ALLOWED_ORIGINS:-}
+      SAL_PBX_FERNET_KEY: ${SAL_PBX_FERNET_KEY:-}
+    ports:
+      - "127.0.0.1:8786:80"
+      - "127.0.0.1:8787:8000"
+
+  sal-chat-wa:
+    build: ./wa-bridge
+    restart: unless-stopped
+    networks:
+      - chat-private
+      - default
+    environment:
+      SAL_CHAT_WEBHOOK: http://sal-chat:8000/internal/whatsapp/incoming
+      WA_AUTH_DIR: /data/wa-auth
+    volumes:
+      - chat-wa-auth:/data/wa-auth
+
+volumes:
+  chat-data:
+    name: ${CHAT_VOLUME_NAME:-sal-chat_chat-data}
+  chat-wa-auth:
+
+networks:
+  chat-private:
+    internal: true
+  calendar-private:
+    name: sal-calendar-private
+    internal: true

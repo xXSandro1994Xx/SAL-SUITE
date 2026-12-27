@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+{% block title %}{{ artist.name }} – {{ site_name }}
+<script>
+(() => {
+  document.querySelectorAll('[data-yt-strip]').forEach(sec => {
+    const track = sec.querySelector('[data-yt-track]');
+    const prev = sec.querySelector('[data-yt-prev]');
+    const next = sec.querySelector('[data-yt-next]');
+    if (!track || !prev || !next) return;
+    function syncArrows() {
+      const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+      prev.disabled = track.scrollLeft <= 2;
+      next.disabled = maxScroll <= 2 || track.scrollLeft >= maxScroll - 2;
+    }
+    prev.addEventListener('click', () => {
+      track.scrollBy({ left: -Math.max(240, track.clientWidth * 0.75), behavior: 'smooth' });
+    });
+    next.addEventListener('click', () => {
+      track.scrollBy({ left: Math.max(240, track.clientWidth * 0.75), behavior: 'smooth' });
+    });
+    track.addEventListener('scroll', syncArrows, { passive: true });
+    window.addEventListener('resize', syncArrows);
+    syncArrows();
+  });
+})();
+</script>
+
+{% endblock %}
+{% block content %}
+<style>
+  .artist-tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line);margin:14px 0 18px;padding:0 4px}
+  .artist-tab-btn{appearance:none;background:transparent!important;border:0;border-bottom:3px solid transparent;border-radius:0!important;padding:11px 18px!important;font-size:.96rem;font-weight:700;color:var(--muted)!important;cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:color .15s,border-color .15s}
+  .artist-tab-btn:hover{color:var(--text)!important;background:rgba(255,255,255,.04)!important}
+  .artist-tab-btn.is-active{color:var(--text)!important;border-bottom-color:#0bb6fa}
+  .artist-tab-count{font-size:.78rem;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--text);font-weight:700}
+  .artist-about-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);gap:18px;align-items:start}
+  @media(max-width:780px){.artist-about-grid{grid-template-columns:1fr}}
+  .artist-stat-list{display:grid;gap:10px}
+  .artist-stat-item{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+  .artist-stat-item span{color:var(--muted);font-size:.88rem}
+  .artist-stat-item strong{font-size:1.02rem}
+</style>
+<section class="artist-cover{% if artist.banner_image_filename or video_channel.banner_url %} has-cover-image{% endif %}"{% if artist.banner_image_filename or video_channel.banner_url %} style="--artist-cover-image: url('{% if artist.banner_image_filename %}/media/{{ artist.banner_image_filename }}{% else %}{{ video_channel.banner_url }}{% endif %}')"{% endif %}>
+  <div class="artist-cover-content">
+    {% if artist.profile_image_filename or video_channel.avatar_url %}
+      <img class="artist-avatar" src="{% if artist.profile_image_filename %}/media/{{ artist.profile_image_filename }}{% else %}{{ video_channel.avatar_url }}{% endif %}" alt="Profilbild von {{ artist.name }}">
+    {% else %}
+      <div class="artist-avatar artist-avatar-placeholder" aria-hidden="true">♫</div>
+    {% endif %}
+    <div class="artist-cover-name">
+      <p class="eyebrow">{% if video_channel %}Artist-Profil · SAL Music &amp; SAL Videos{% else %}Künstlerprofil{% endif %}</p>
+      <div class="artist-title-line"><h1>{{ artist.name }}</h1><span class="share-control"><button type="button" class="artist-share-icon" data-share-url="{% if artist.handle %}/@{{ artist.handle }}{% else %}/artists/{{ artist.id }}{% endif %}" data-share-title="{{ artist.name }}" aria-label="Künstlerprofil teilen" title="Teilen">&#8599;</button><span data-share-status role="status" aria-live="polite"></span></span></div>
+      {% if artist.handle %}<p class="artist-platform-stats">@{{ artist.handle }}</p>{% endif %}
+      <p class="artist-platform-stats">▶ {{ platform_stats.music_plays }} Music-Wiedergaben · {{ platform_stats.subscribers }} Abos</p>
+      {% if artist.label %}<a class="button secondary" href="/labels/{{ artist.label.id }}">Label: {{ artist.label.name }}</a>{% endif %}
+      {% if video_channel %}
+      <p class="artist-platform-stats">♥ {{ platform_stats.likes }} Likes · 💬 {{ platform_stats.comments }} Kommentare</p>
+      {% endif %}
+      <div class="artist-platform-links">{% if video_channel %}<a data-navigation-direct href="{{ video_base }}/@{{ video_channel.name|urlencode }}">▶ Video-Channel</a>{% elif topic_url %}<a href="{{ topic_url }}">▶ Video-Topic</a>{% endif %}{% if artist.social_fanpage_url %}<a href="{{ artist.social_fanpage_url }}" target="_blank" rel="noopener noreferrer">♥ Social-Fanpage</a>{% endif %}</div>
+      {% if own_active_artist %}
+      <span class="artist-subscription">Dein Künstlerprofil</span>
+      {% elif current_user %}
+      <form class="artist-subscription" method="post" action="/artists/{{ artist.id }}/subscribe"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button{% if subscribed %} secondary{% endif %}">{% if subscribed %}Abonniert · Abo beenden{% else %}Abonnieren{% endif %}</button></form>
+      {% else %}
+      <a class="button artist-subscription" href="/login">Abonnieren</a>
+      {% endif %}
+    </div>
+    {% if artist.banner_button_label and artist.banner_button_url %}
+      <a class="button cover-cta" href="{{ artist.banner_button_url }}" target="_blank" rel="noopener noreferrer">{{ artist.banner_button_label }}</a>
+    {% endif %}
+    <a class="button secondary artist-about-button" href="#about" data-artist-tab-jump="about">Über mich</a>
+  </div>
+</section>
+
+{% set music_video_tracks = tracks|selectattr('video_filename')|list %}
+{% set ext_video_tracks = tracks|selectattr('video_external_id')|list %}
+{% set total_sal_videos = (video_channel.videos|length) if (video_channel and video_channel.videos) else 0 %}
+
+<nav class="artist-tabs" role="tablist" aria-label="Künstlerbereiche" id="artist-tab-bar">
+  <button type="button" class="artist-tab-btn is-active" role="tab" aria-selected="true" data-artist-tab="music">🎵 Übersicht</button>
+  <button type="button" class="artist-tab-btn" role="tab" aria-selected="false" data-artist-tab="videos">▶ Videos{% if total_sal_videos %}<span class="artist-tab-count">{{ total_sal_videos }}</span>{% endif %}</button>
+  {% if technical_tracks %}<button type="button" class="artist-tab-btn" role="tab" aria-selected="false" data-artist-tab="technical">Technik-Versionen <span style="color:#e5b94f" title="Premium &amp; VIP">♛</span></button>{% endif %}
+  <button type="button" class="artist-tab-btn" role="tab" aria-selected="false" data-artist-tab="about">ℹ️ Über mich</button>
+  {% if current_user and (current_user.role == "admin" or artist.id in managed_artist_ids) %}
+    <a class="button secondary" href="/artists/{{ artist.id }}/manage" style="margin-left:auto;padding:7px 13px;font-size:.86rem">⚙ Künstlerprofil bearbeiten</a>
+  {% endif %}
+</nav>
+
+<div data-artist-panel="music">
+  {% for section in sections %}
+  <section>
+    {% if section == 'videos' %}
+      <h2>Musikvideos</h2>
+      <div class="music-video-grid">{% for track in tracks if track.video_filename or track.video_external_id %}
+        <button type="button" class="music-video-card" data-play-track="{{ track.id }}" data-play-video aria-label="Musikvideo {{ track.title }} abspielen">
+          <span class="music-video-preview"><span aria-hidden="true">▶</span>
+            {% if track.id in video_thumbnails %}<img src="{{ video_thumbnails[track.id] }}" alt="" loading="lazy" onerror="this.hidden=true">
+            {% elif track.video_filename and not track.video_external_id %}<video src="/tracks/{{ track.id }}/video#t=0.1" preload="metadata" muted playsinline aria-hidden="true"></video>{% endif %}
+          </span>
+          <strong>{{ track.title }}</strong>
+        </button>
+      {% else %}<p class="muted">Noch keine Musikvideos.</p>{% endfor %}</div>
+    {% elif section == 'albums' %}
+      {% set real_albums = albums|rejectattr('release_type', 'equalto', 'ep')|list %}
+      {% set ep_releases = albums|selectattr('release_type', 'equalto', 'ep')|list %}
+      <div class="yt-row-section" data-yt-strip>
+        <div class="yt-row-head">
+          <h2>Alben</h2>
+          <div class="yt-row-controls">
+            <a class="yt-more-pill" href="/artists/{{ artist.id }}/catalog?kind=albums">Mehr</a>
+            <button type="button" class="yt-arrow-btn" data-yt-prev aria-label="Alben nach links scrollen">&lsaquo;</button>
+            <button type="button" class="yt-arrow-btn" data-yt-next aria-label="Alben nach rechts scrollen">&rsaquo;</button>
+          </div>
+        </div>
+        {% if real_albums %}
+        <div class="yt-scroll-track" data-yt-track>
+          {% for album in real_albums %}
+            {% set cover_tracks = tracks|selectattr('album_id', 'equalto', album.id)|selectattr('cover_filename')|list %}
+            <a class="yt-tile" href="{{ public_release_url(album, artist) }}">
+              <div class="yt-tile-art-wrap">
+                {% if cover_tracks %}
+                  <img class="yt-tile-art" src="/tracks/{{ cover_tracks[0].id }}/cover" alt="{{ album.title }}" loading="lazy">
+                {% else %}
+                  <span class="yt-tile-ph" aria-hidden="true">♫</span>
+                {% endif %}
+              </div>
+              <span class="yt-tile-title">{{ album.title }}</span>
+              <span class="yt-tile-sub">Album{% if album.release_date %} · {{ album.release_date[:4] }}{% endif %}</span>
+            </a>
+          {% endfor %}
+        </div>
+        {% else %}
+          <p class="muted">Noch keine Alben.</p>
+        {% endif %}
+      </div>
+
+      <div class="yt-row-section" data-yt-strip>
+        <div class="yt-row-head">
+          <h2>EP</h2>
+          <div class="yt-row-controls">
+            <a class="yt-more-pill" href="/artists/{{ artist.id }}/catalog?kind=ep">Mehr</a>
+            <button type="button" class="yt-arrow-btn" data-yt-prev aria-label="EPs nach links scrollen">&lsaquo;</button>
+            <button type="button" class="yt-arrow-btn" data-yt-next aria-label="EPs nach rechts scrollen">&rsaquo;</button>
+          </div>
+        </div>
+        {% if ep_releases %}
+        <div class="yt-scroll-track" data-yt-track>
+          {% for album in ep_releases %}
+            {% set cover_tracks = tracks|selectattr('album_id', 'equalto', album.id)|selectattr('cover_filename')|list %}
+            <a class="yt-tile" href="{{ public_release_url(album, artist) }}">
+              <div class="yt-tile-art-wrap">
+                {% if cover_tracks %}
+                  <img class="yt-tile-art" src="/tracks/{{ cover_tracks[0].id }}/cover" alt="{{ album.title }}" loading="lazy">
+                {% else %}
+                  <span class="yt-tile-ph" aria-hidden="true">♫</span>
+                {% endif %}
+              </div>
+              <span class="yt-tile-title">{{ album.title }}</span>
+              <span class="yt-tile-sub">EP{% if album.release_date %} · {{ album.release_date[:4] }}{% endif %}</span>
+            </a>
+          {% endfor %}
+        </div>
+        {% else %}
+          <p class="muted">Noch keine EPs.</p>
+        {% endif %}
+      </div>
+    {% elif section == 'singles' %}
+      {% set single_tracks = tracks|rejectattr('album_id')|list %}
+      <div class="yt-row-section" data-yt-strip>
+        <div class="yt-row-head">
+          <h2>Singles</h2>
+          <div class="yt-row-controls">
+            <a class="yt-more-pill" href="/artists/{{ artist.id }}/catalog?kind=singles">Mehr</a>
+            <button type="button" class="yt-arrow-btn" data-yt-prev aria-label="Singles nach links scrollen">&lsaquo;</button>
+            <button type="button" class="yt-arrow-btn" data-yt-next aria-label="Singles nach rechts scrollen">&rsaquo;</button>
+          </div>
+        </div>
+        {% if single_tracks %}
+        <div class="yt-scroll-track" data-yt-track>
+          {% for track in single_tracks %}
+            <a class="yt-tile" href="{{ public_release_url(track, track.artist) }}" {% if can_play_track(track, current_user) %}data-play-track="{{ track.id }}"{% endif %}>
+              <div class="yt-tile-art-wrap">
+                {% if track.cover_filename %}
+                  <img class="yt-tile-art" src="/tracks/{{ track.id }}/cover" alt="{{ track.title }}" loading="lazy">
+                {% else %}
+                  <span class="yt-tile-ph" aria-hidden="true">♫</span>
+                {% endif %}
+              </div>
+              <span class="yt-tile-title">{{ track.title }}</span>
+              <span class="yt-tile-sub">Single{% if track.release_date %} · {{ track.release_date[:4] }}{% endif %}</span>
+            </a>
+          {% endfor %}
+        </div>
+        {% else %}
+          <p class="muted">Noch keine Singles.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+
+<div data-artist-panel="videos" hidden>
+  {% if video_channel and video_channel.videos %}
+  <section class="panel artist-video-channel">
+    <div class="section-heading">
+      <div>
+        <h2 style="margin:0 0 2px">▶ SAL Videos</h2>
+        <span class="muted">Vom verknüpften SAL Videos Channel{% if video_channel.name %} · @{{ video_channel.name }}{% endif %}</span>
+      </div>
+      {% if video_channel.name %}
+        <a class="button secondary" data-navigation-direct href="{{ video_base }}/@{{ video_channel.name|urlencode }}">Kanal auf SAL Videos öffnen ↗</a>
+      {% endif %}
+    </div>
+    <div class="release-grid">{% for video in video_channel.videos %}<a class="release-card" href="{{ video.watch_url }}" data-navigation-direct>{% if video.thumbnail %}<img class="release-art" src="{{ video.thumbnail_url }}" alt="">{% else %}<div class="release-art">▶</div>{% endif %}<strong>{{ video.title }}</strong><span>SAL Videos</span></a>{% endfor %}</div>
+  </section>
+  {% else %}
+  <section class="panel">
+    <h2 style="margin-top:0">▶ Videos</h2>
+    <p class="muted">Für diesen Künstler sind aktuell noch keine öffentlichen Videos im verknüpften SAL Videos Channel vorhanden.</p>
+    {% if video_channel and video_channel.name %}
+      <p><a class="button secondary" data-navigation-direct href="{{ video_base }}/@{{ video_channel.name|urlencode }}">SAL Videos Channel öffnen ↗</a></p>
+    {% elif topic_url %}
+      <p><a class="button secondary" href="{{ topic_url }}">Video-Topic öffnen ↗</a></p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if music_video_tracks or ext_video_tracks %}
+  <section style="margin-top:18px">
+    <h2>Verknüpfte Musikvideos</h2>
+    <div class="music-video-grid">{% for track in tracks if track.video_filename or track.video_external_id %}
+      <button type="button" class="music-video-card" data-play-track="{{ track.id }}" data-play-video aria-label="Musikvideo {{ track.title }} abspielen">
+        <span class="music-video-preview"><span aria-hidden="true">▶</span>
+          {% if track.id in video_thumbnails %}<img src="{{ video_thumbnails[track.id] }}" alt="" loading="lazy" onerror="this.hidden=true">
+          {% elif track.video_filename and not track.video_external_id %}<video src="/tracks/{{ track.id }}/video#t=0.1" preload="metadata" muted playsinline aria-hidden="true"></video>{% endif %}
+        </span>
+        <strong>{{ track.title }}</strong>
+      </button>
+    {% endfor %}</div>
+  </section>
+  {% endif %}
+</div>
+
+<div data-artist-panel="technical" hidden>
+  <p class="muted">Ursprüngliche technische KI-Versionen der Songs – exklusiv für Premium und VIP.</p>
+  {% for kind, heading in [('album','Alben'), ('ep','EPs'), ('single','Singles')] %}
+    {% set releases = technical_albums|selectattr('release_type','equalto',kind)|list %}
+    {% set singles = technical_tracks|rejectattr('album_id')|list if kind == 'single' else [] %}
+    <section class="yt-row-section" data-yt-strip>
+      <div class="yt-row-head"><h2>{{ heading }}</h2><div class="yt-row-controls">
+        <button type="button" class="yt-arrow-btn" data-yt-prev aria-label="Nach links scrollen">&lsaquo;</button>
+        <button type="button" class="yt-arrow-btn" data-yt-next aria-label="Nach rechts scrollen">&rsaquo;</button>
+      </div></div>
+      <div class="yt-scroll-track" data-yt-track>
+        {% for album in releases %}
+          {% set items = technical_tracks|selectattr('album_id','equalto',album.id)|list %}
+          {% set covers = items|selectattr('cover_filename')|list or items|selectattr('source_cover_url')|list %}
+          {% set day = release_day(album.release_date) %}
+          <a class="yt-tile" href="{{ public_release_url(album, artist) }}?version=technical">
+            <div class="yt-tile-art-wrap">{% if covers %}<img class="yt-tile-art" src="/tracks/{{ covers[0].id }}/cover" alt="{{ album.title }}" loading="lazy">{% else %}<span class="yt-tile-ph">♫</span>{% endif %}</div>
+            <span class="yt-tile-title">{{ album.title }}</span>
+            <span class="yt-tile-sub">{{ 'Album' if kind == 'album' else 'EP' if kind == 'ep' else 'Single' }} · {{ items|length }} Titel · ♛ {{ 'VIP' if not (items|rejectattr('technical_vip_only')|rejectattr('access_level','equalto','vip')|list) else 'Premium & VIP' }}</span>
+            {% if release_pending(day) %}<span class="yt-tile-sub">Release am {{ day.strftime('%d.%m.%Y') }}</span>{% endif %}
+          </a>
+        {% endfor %}
+        {% for track in singles %}
+          {% set day = track_release_day(track) %}
+          <a class="yt-tile" href="{{ public_release_url(track, track.artist) }}">
+            <div class="yt-tile-art-wrap">{% if track.cover_filename or track.source_cover_url %}<img class="yt-tile-art" src="/tracks/{{ track.id }}/cover" alt="{{ track.title }}" loading="lazy">{% else %}<span class="yt-tile-ph">♫</span>{% endif %}</div>
+            <span class="yt-tile-title">{{ track.title }}</span><span class="yt-tile-sub">Single · ♛ {{ 'VIP' if track.technical_vip_only or track.access_level == 'vip' else 'Premium & VIP' }}</span>
+            {% if release_pending(day) %}<span class="yt-tile-sub">Release am {{ day.strftime('%d.%m.%Y') }}</span>{% endif %}
+          </a>
+        {% endfor %}
+      </div>
+      {% if not releases and not singles %}<p class="muted">Noch keine {{ heading }} als Technik-Version.</p>{% endif %}
+    </section>
+  {% endfor %}
+</div>
+<div data-artist-panel="about" hidden>
+  <section class="panel artist-about">
+    <div class="artist-about-grid">
+      <div>
+        <h2 style="margin-top:0">ℹ️ Über {{ artist.name }}</h2>
+        {% if artist.bio %}
+          <p class="artist-bio" style="white-space:pre-line;line-height:1.65">{{ artist.bio }}</p>
+        {% else %}
+          <p class="muted">Dieser Künstler hat noch keine Beschreibung hinterlegt.</p>
+        {% endif %}
+        {% if artist.website_url or social_links or video_channel or artist.social_fanpage_url %}
+          <h3 style="margin:20px 0 10px;font-size:1rem">Links &amp; Kanäle</h3>
+          <div class="artist-links">
+            {% if artist.website_url %}<a class="button secondary" href="{{ artist.website_url }}" target="_blank" rel="noopener noreferrer">🌐 Website</a>{% endif %}
+            {% if video_channel and video_channel.name %}<a class="button secondary" data-navigation-direct href="{{ video_base }}/@{{ video_channel.name|urlencode }}">▶ SAL Videos Channel</a>{% endif %}
+            {% if artist.social_fanpage_url %}<a class="button secondary" href="{{ artist.social_fanpage_url }}" target="_blank" rel="noopener noreferrer">♥ SAL Social Fanpage</a>{% endif %}
+            {% if artist.label %}<a class="button secondary" href="/labels/{{ artist.label.id }}">🏷️ Label: {{ artist.label.name }}</a>{% endif %}
+            {% for label, url in social_links %}
+              <a class="button secondary" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }}</a>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+      <div>
+        <h3 style="margin-top:0;font-size:1rem">📊 Kanal- &amp; Plattformstatistiken</h3>
+        <div class="artist-stat-list">
+          <div class="artist-stat-item"><span>Abonnenten</span><strong>{{ platform_stats.subscribers }}</strong></div>
+          <div class="artist-stat-item"><span>Music-Wiedergaben</span><strong>{{ platform_stats.music_plays }}</strong></div>
+          <div class="artist-stat-item"><span>Likes (gesamt)</span><strong>{{ platform_stats.likes }}</strong></div>
+          <div class="artist-stat-item"><span>Kommentare</span><strong>{{ platform_stats.comments }}</strong></div>
+          <div class="artist-stat-item"><span>Veröffentlichte Titel</span><strong>{{ tracks|length }}</strong></div>
+          {% if total_sal_videos %}
+          <div class="artist-stat-item"><span>SAL Videos</span><strong>{{ total_sal_videos }}</strong></div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const bar = document.getElementById('artist-tab-bar');
+  if (!bar) return;
+  const tabs = [...bar.querySelectorAll('[data-artist-tab]')];
+  const panels = [...document.querySelectorAll('[data-artist-panel]')];
+  function activate(name, pushHash) {
+    const valid = tabs.some(t => t.dataset.artistTab === name) ? name : 'music';
+    for (const t of tabs) {
+      const on = t.dataset.artistTab === valid;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+    for (const p of panels) {
+      p.hidden = p.dataset.artistPanel !== valid;
+    }
+    if (pushHash) {
+      try {
+        const nextHash = valid === 'music' ? '' : '#' + valid;
+        history.replaceState(null, '', location.pathname + location.search + nextHash);
+      } catch (_) {}
+    }
+  }
+  bar.addEventListener('click', ev => {
+    const btn = ev.target.closest('[data-artist-tab]');
+    if (!btn) return;
+    activate(btn.dataset.artistTab, true);
+  });
+  document.querySelectorAll('[data-artist-tab-jump]').forEach(el => {
+    el.addEventListener('click', ev => {
+      ev.preventDefault();
+      activate(el.dataset.artistTabJump, true);
+      bar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+  const qp = new URLSearchParams(location.search).get('tab');
+  const h = (location.hash || '').replace(/^#/, '');
+  activate(qp || h || 'music', false);
+})();
+</script>
+{% endblock %}

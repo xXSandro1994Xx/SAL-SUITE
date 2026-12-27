@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Anmelden – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="auth-card panel">
+  <h1>Anmelden</h1>
+  {% if error %}<p class="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Benutzername <input name="username" autocomplete="username" required></label>
+    <label>Passwort <input type="password" name="password" autocomplete="current-password" required></label>
+    <button type="submit">Anmelden</button>
+  </form>
+  <p>Mit einem bestehenden SAL-Suite-Konto:</p>
+  <a class="button secondary" href="/sso/start" data-navigation-direct>Mit SAL Login (SSO) anmelden</a>
+  <p>Noch kein Konto? <a href="/register">Registrieren</a></p>
+</section>
+{% endblock %}

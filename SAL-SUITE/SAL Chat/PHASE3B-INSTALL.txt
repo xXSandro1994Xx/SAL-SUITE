@@ -1,0 +1,17 @@
+Phase 3b – Session und Oberfläche
+
+Nach Installation und Container-Neubau zuerst /SALChat/v1/connect/chat im selben Browser-Tab nach Anmeldung testen. Strict-Cookies können bei externen Links fehlen. Die neue Seite bietet einen erneuten Aufruf und die bisherige Anmeldung an. Keine Änderung der Cookie-Sicherheit.
+
+Erst wenn der Test funktioniert, im HTTPS-server-Block von /etc/nginx/sites-enabled/SALSYS.conf ergänzen:
+
+location = /SALChat/ {
+    proxy_pass http://127.0.0.1:8787/;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Prefix /SALChat;
+    proxy_set_header Cookie $http_cookie;
+}
+
+Bestehende /SALChat/ Prefix-Weiterleitung und Connect-Weiterleitungen behalten. nginx -t && systemctl reload nginx. Rücknahme: nur den neuen exakten Block entfernen.
+
+Achtung: SAL-Suite-Login mit Fragment-Ticket kann weiterhin die bisherige index.html benötigen. Daher Standardumschaltung erst nach erfolgreichem Login-Test. Artist-Zusammenführung, externe Avatar-Synchronisierung und echte gemeinsame Nachrichtenidentität sind nicht Bestandteil dieses Patches.

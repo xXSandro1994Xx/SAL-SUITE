@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Playlisten – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="hero"><p class="eyebrow">Deine Bibliothek</p><h1>Playlisten</h1></section>
+<section class="panel">
+  <form action="/playlists" method="post" class="search-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Neue Playlist <input name="name" maxlength="100" required></label><button type="submit">Erstellen</button></form>
+</section>
+<section>{% for playlist in playlists %}<p><a href="/playlists/{{ playlist.id }}">{{ playlist.name }} →</a></p>{% else %}<p class="muted">Noch keine Playlisten vorhanden.</p>{% endfor %}</section>
+{% endblock %}

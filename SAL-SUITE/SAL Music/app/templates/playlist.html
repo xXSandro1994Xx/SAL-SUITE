@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ playlist.name }} – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="hero" data-offline-collection-wrap><p class="eyebrow">Playlist</p><h1>{{ playlist.name }}</h1>
+  {% if entries %}
+  <div class="offline-btn-row">
+    <button type="button" data-queue-name="{{ playlist.name }}" data-play-queue="{% for entry in entries %}{{ entry.track.id }}{% if not loop.last %},{% endif %}{% endfor %}">▶ Playlist abspielen</button>
+    <button type="button" class="secondary" data-offline-playlist-btn="{{ playlist.id }}">⬇ Offline speichern</button>
+    <button type="button" class="secondary" data-offline-cancel hidden>Abbrechen</button>
+  </div>
+  <div class="offline-progress-wrap" data-offline-progress-wrap hidden>
+    <div class="offline-progress-bar"><div class="offline-progress-fill" data-offline-progress-fill></div></div>
+    <small class="muted" data-offline-progress-label></small>
+  </div>
+  {% endif %}
+  {% if playlist.description %}<p>{{ playlist.description }}</p>{% endif %}
+  {% if collaboration_invite %}<p>Einladungslink zum Hinzufügen von Titeln: <a href="/collaborate-playlists/{{ collaboration_invite }}">Einladung öffnen</a></p>{% endif %}
+  {% if collaboration_form %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Titel-ID<input type="number" name="track_id" min="1" required></label><button>Hinzufügen</button></form>{% endif %}
+  {% if share_token %}{% set share_url = '/shared-playlists/' ~ share_token %}{% set share_title = playlist.name %}{% include '_share_button.html' %}{% endif %}
+  {% if can_edit %}
+  <p class="muted">Nur freigegebene Titel werden geteilt. Jeder mit dem Freigabelink kann die Playlist ansehen.</p>
+  <form method="post" action="/playlists/{{ playlist.id }}/sharing"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if share_token %}<button class="secondary" name="action" value="disable">Freigabe und Einladungen beenden</button>{% else %}<button class="secondary" name="action" value="enable">Freigabelink erstellen</button>{% endif %}</form>
+  {% endif %}
+</section>
+<div class="track-list" data-queue-name="{{ playlist.name }}" data-context-queue="{% for entry in entries %}{{ entry.track.id }}{% if not loop.last %},{% endif %}{% endfor %}">
+{% for entry in entries %}
+{% set track = entry.track %}
+<article class="track">
+  <div class="track-info"><strong><a href="/tracks/{{ entry.track.id }}" {% if can_play_track(entry.track, current_user) %}data-play-track="{{ entry.track.id }}"{% endif %}>{{ entry.track.title }}</a></strong><span>{{ entry.track.artist.name }}</span></div>
+  {% include "_track_actions.html" %}
+  {% if can_edit %}<form class="inline" method="post" action="/playlists/{{ playlist.id }}/tracks/{{ entry.track.id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="secondary" name="action" value="remove">Entfernen</button></form>{% endif %}
+</article>
+{% else %}<p class="muted">{% if can_edit %}Noch keine Titel in dieser Playlist. Füge sie über eine Titelseite hinzu.{% else %}Keine veröffentlichten Titel in dieser Playlist.{% endif %}</p>{% endfor %}
+</div>
+{% endblock %}

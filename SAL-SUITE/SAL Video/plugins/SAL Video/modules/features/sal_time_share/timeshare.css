@@ -1,0 +1,200 @@
+/* SAL TimeShare — Live-Zeitpunkt teilen unter dem Video */
+:root {
+  --sal-ts-bg: #ffffff;
+  --sal-ts-surface: #f8fafc;
+  --sal-ts-border: #e2e8f0;
+  --sal-ts-text: #0f172a;
+  --sal-ts-muted: #475569;
+  --sal-ts-btn-bg: #f1f5f9;
+  --sal-ts-btn-hover: #e2e8f0;
+  --sal-ts-accent: #be123c;
+  --sal-ts-accent-hover: #e11d48;
+  --sal-ts-live: #16a34a;
+}
+
+html[data-theme="dark"] {
+  --sal-ts-bg: #16161c;
+  --sal-ts-surface: #1f1f27;
+  --sal-ts-border: #2e2e38;
+  --sal-ts-text: #f4f4f5;
+  --sal-ts-muted: #a1a1aa;
+  --sal-ts-btn-bg: #27272a;
+  --sal-ts-btn-hover: #3f3f46;
+}
+
+.sal-ts-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--sal-ts-border) !important;
+  background: var(--sal-ts-btn-bg) !important;
+  color: var(--sal-ts-text) !important;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.2;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sal-ts-trigger:hover,
+.sal-ts-trigger.is-open {
+  background: var(--sal-ts-accent) !important;
+  border-color: var(--sal-ts-accent-hover) !important;
+  color: #ffffff !important;
+}
+
+.sal-ts-box {
+  margin: 12px 0 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--sal-ts-bg);
+  border: 1px solid var(--sal-ts-border);
+  color: var(--sal-ts-text);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+
+.sal-ts-box[hidden] {
+  display: none !important;
+}
+
+.sal-ts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sal-ts-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.sal-ts-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(22, 163, 74, 0.14);
+  color: var(--sal-ts-live);
+}
+
+.sal-ts-mode-pill.is-manual {
+  background: rgba(190, 18, 60, 0.12);
+  color: var(--sal-ts-accent);
+}
+
+.sal-ts-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--sal-ts-surface);
+  border: 1px solid var(--sal-ts-border);
+}
+
+.sal-ts-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sal-ts-text);
+  margin: 0;
+}
+
+.sal-ts-field input[type="number"] {
+  width: 68px !important;
+  padding: 6px 8px !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--sal-ts-border) !important;
+  background: var(--sal-ts-bg) !important;
+  color: var(--sal-ts-text) !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  text-align: center;
+  margin: 0 !important;
+}
+
+.sal-ts-sync-btn {
+  padding: 6px 11px !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--sal-ts-border) !important;
+  background: var(--sal-ts-btn-bg) !important;
+  color: var(--sal-ts-text) !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+
+.sal-ts-sync-btn:hover {
+  background: var(--sal-ts-btn-hover) !important;
+}
+
+.sal-ts-sync-btn.is-live {
+  background: rgba(22, 163, 74, 0.15) !important;
+  border-color: rgba(22, 163, 74, 0.4) !important;
+  color: var(--sal-ts-live) !important;
+}
+
+.sal-ts-link-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sal-ts-link-input {
+  flex: 1;
+  min-width: 220px;
+  padding: 8px 11px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--sal-ts-border) !important;
+  background: var(--sal-ts-surface) !important;
+  color: var(--sal-ts-text) !important;
+  font-size: 13px !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  margin: 0 !important;
+}
+
+.sal-ts-copy-btn {
+  padding: 8px 15px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--sal-ts-accent-hover) !important;
+  background: var(--sal-ts-accent) !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sal-ts-copy-btn:hover {
+  background: var(--sal-ts-accent-hover) !important;
+}
+
+.sal-ts-status {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--sal-ts-live);
+  font-weight: 600;
+  min-height: 16px;
+}
+
+.sal-ts-status:empty {
+  display: none;
+}

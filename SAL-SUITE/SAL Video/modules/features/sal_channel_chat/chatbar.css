@@ -1,0 +1,147 @@
+/* SAL Videos — Modernes SAL Chat Dock (Crimson/Rose Theme, Video-Calls, Emoji & Dateien) */
+:root {
+  --sal-cc-width: 410px;
+  --sal-cc-wide: 760px;
+  --sal-cc-bg: #ffffff;
+  --sal-cc-border: #e2e8f0;
+  --sal-cc-text: #0f172a;
+  --sal-cc-accent: #e11d48;
+  --sal-cc-grad: linear-gradient(135deg, #881337 0%, #e11d48 100%);
+  --sal-cc-shadow: -8px 0 34px rgba(15, 23, 42, 0.22);
+}
+
+html[data-theme="dark"] {
+  --sal-cc-bg: #111827;
+  --sal-cc-border: #27272a;
+  --sal-cc-text: #f8fafc;
+  --sal-cc-shadow: -10px 0 38px rgba(0, 0, 0, 0.65);
+}
+
+.sal-cc-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: min(var(--sal-cc-width), 96vw);
+  height: 100dvh;
+  z-index: 980;
+  background: var(--sal-cc-bg);
+  color: var(--sal-cc-text);
+  border-left: 1px solid var(--sal-cc-border);
+  box-shadow: var(--sal-cc-shadow);
+  display: flex;
+  flex-direction: column;
+  transform: translateX(0);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), width 0.2s ease;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.sal-cc-panel.is-wide {
+  width: min(var(--sal-cc-wide), 96vw);
+}
+
+.sal-cc-panel.is-collapsed {
+  transform: translateX(100%);
+  box-shadow: none;
+}
+
+.sal-cc-dock-head {
+  height: 46px;
+  padding: 0 12px;
+  background: var(--sal-cc-grad);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sal-cc-dock-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+.sal-cc-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sal-cc-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  font-size: 13px;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+
+.sal-cc-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.sal-cc-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: var(--sal-cc-bg);
+}
+
+.sal-cc-tab {
+  position: fixed;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 979;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 10px;
+  border: 0;
+  border-radius: 16px 0 0 16px;
+  background: var(--sal-cc-grad);
+  color: #ffffff;
+  box-shadow: -4px 6px 22px rgba(225, 29, 72, 0.35);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.sal-cc-tab:hover {
+  filter: brightness(1.1);
+  transform: translateY(-50%) translateX(-2px);
+}
+
+.sal-cc-tab[hidden] {
+  display: none !important;
+}
+
+.sal-cc-tab-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #be123c;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sal-cc-tab-badge[hidden] {
+  display: none !important;
+}

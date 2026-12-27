@@ -1,0 +1,10 @@
+1.1.7a – staging API only. No UI, message attachment or download integration yet.
+Apply over 1.1.6c. Only app/main.py and app/large_files.py are replaced/added.
+POST ./api/large-uploads {"size": plaintext bytes}, header X-SAL-Large-Upload: 1 on every request.
+PUT ./api/large-uploads/{id}/{index}, raw ciphertext with 16-byte GCM tag, index zero-based.
+GET ./api/large-uploads/{id} returns received indices and complete flag.
+DELETE ./api/large-uploads/{id} cancels. Fixed expiry 24h; cleanup on startup and new upload.
+4 MiB blocks, max 2,000,000,000 plaintext bytes, max 8 active uploads and 2 GB reserved per identity.
+Client must encrypt independently with unique nonces and authenticated block metadata; server cannot verify encryption.
+Do not use for production large attachments until message binding, download, client encryption and end-to-end testing are complete.
+PostgreSQL disk usage and reverse proxy request limits must be checked before enabling large uploads.

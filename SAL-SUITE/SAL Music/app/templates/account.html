@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Mein Profil &amp; Kanäle – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="panel"><h2>SAL Login (SSO)</h2><p>Verbinde dein bestehendes Music-Konto mit deinem SAL-Suite-Konto.</p><a class="button secondary" href="/sso/start?link=1" data-navigation-direct>Mit SAL Login verbinden</a></section>
+<style>
+  .sal-portal-wrap{max-width:1080px;margin:0 auto;display:grid;gap:18px}
+  .sal-portal-hero{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:22px 24px;border-radius:18px;background:linear-gradient(135deg,rgba(190,18,60,.18),rgba(30,41,59,.55));border:1px solid var(--line)}
+  .sal-portal-ident{display:flex;align-items:center;gap:16px}
+  .sal-portal-avatar{width:68px;height:68px;border-radius:50%;object-fit:cover;background:#087da9;color:#fff;display:grid;place-items:center;font-size:26px;font-weight:800;flex:none;border:2px solid rgba(255,255,255,.22)}
+  .sal-portal-nav{display:flex;gap:8px;flex-wrap:wrap;padding:10px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+  .sal-portal-nav a{padding:9px 14px;border-radius:10px;font-weight:700;font-size:.9rem;text-decoration:none;color:var(--muted)}
+  .sal-portal-nav a.is-active,.sal-portal-nav a:hover{background:rgba(11,182,250,.18);color:var(--text)}
+  .sal-portal-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+  .sal-stat-box{padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+  .sal-stat-box strong{display:block;font-size:1.35rem;margin-bottom:2px}
+  .sal-stat-box span{font-size:.82rem;color:var(--muted)}
+  .sal-ch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-top:12px}
+  .sal-ch-card{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+  .sal-ch-card-head{display:flex;align-items:center;gap:12px}
+  .sal-ch-card-head img,.sal-ch-card-ph{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none;display:grid;place-items:center;background:#087da9;color:#fff;font-weight:800;font-size:18px}
+  .sal-ch-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .sal-ch-actions a{font-size:.85rem;padding:7px 12px}
+</style>
+
+<div class="sal-portal-wrap">
+  <section class="sal-portal-hero">
+    <div class="sal-portal-ident">
+      {% if active_artist and active_artist.profile_image_filename %}
+        <img class="sal-portal-avatar" src="/media/{{ active_artist.profile_image_filename }}" alt="">
+      {% elif active_label and active_label.profile_image_filename %}
+        <img class="sal-portal-avatar" src="/media/{{ active_label.profile_image_filename }}" alt="">
+      {% else %}
+        <span class="sal-portal-avatar">{{ current_user.username[0]|upper }}</span>
+      {% endif %}
+      <div>
+        <p class="eyebrow" style="margin:0 0 4px">SAL MUSIC · KONTO &amp; PROFIL</p>
+        <h1 style="margin:0 0 4px">{{ active_artist.name if active_artist else current_user.username }}</h1>
+        <small style="color:var(--muted)">
+          Konto: {{ current_user.username }} ·
+          {% if current_user.role == 'admin' %}Administrator{% elif active_artist %}Artist{% elif managed_labels %}Label{% else %}Nutzer{% endif %} ·
+          Abo: {% if current_user.is_vip %}VIP{% elif current_user.is_premium %}Premium{% else %}Standard{% endif %}
+        </small>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      {% if active_artist or active_label %}
+        <form method="post" action="/cp/profile/select" style="margin:0"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button secondary" type="submit">👤 Als Account-Profil nutzen</button></form>
+      {% else %}
+        <span class="button secondary" style="cursor:default;opacity:.9">✓ Account-Profil aktiv</span>
+      {% endif %}
+      {% if active_artist %}<a class="button" href="/cp/artist">🎙️ Artist Studio öffnen</a>{% elif managed_artists %}<a class="button" href="/cp/artist">🎙️ Artist Studio öffnen</a>{% endif %}
+      <a class="button secondary" href="{{ video_base }}/account">▶ SAL Videos Profil</a>
+    </div>
+  </section>
+
+  <nav class="sal-portal-nav" aria-label="Benutzermenü">
+    <a href="/cp/user" class="is-active">👤 Übersicht &amp; Kanäle</a>
+    <a href="/account/password">⚙️ Passwort &amp; Einstellungen</a>
+    <a href="/memberships">💎 Mitgliedschaften</a>
+    <a href="/library">♫ Meine Musik</a>
+    <a href="/playlists">☰ Playlisten</a>
+    <a href="/downloads">⬇ Offline-Musik</a>
+    {% if active_artist %}<a href="/cp/artist">🎙️ Artist Studio</a>{% endif %}
+    {% for managed_label in managed_labels %}<a href="/cp/label?label_id={{ managed_label.id }}">🏷️ Label · {{ managed_label.name }}</a>{% endfor %}
+    {% if current_user.role == 'admin' %}<a href="/cp/admin">⚙ Admin CP</a>{% endif %}
+  </nav>
+
+  <section class="panel">
+    <h2 style="margin-top:0">📊 Dein Konto im Überblick</h2>
+    <div class="sal-portal-stats">
+      <div class="sal-stat-box"><strong>{% if current_user.is_vip %}VIP{% elif current_user.is_premium %}Premium{% else %}Standard{% endif %}</strong><span>Aktive Mitgliedschaft</span></div>
+      <div class="sal-stat-box"><strong>{{ favorite_count|default(0) }}</strong><span>Gespeicherte Favoriten</span></div>
+      <div class="sal-stat-box"><strong>{{ playlist_count|default(0) }}</strong><span>Eigene Playlisten</span></div>
+      <div class="sal-stat-box"><strong>{{ (user_artists|length) if user_artists is defined else 0 }}</strong><span>Artist-Profile</span></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div>
+        <h2 style="margin:0 0 4px">📺 Mein SAL-Video-Kanal</h2>
+        <p class="muted" style="margin:0">Alle Video-Kanäle deines Kontos auf SAL Videos – direkt hier einsehbar und erreichbar.</p>
+      </div>
+      <a class="button secondary" href="{{ video_base }}/studio">🎬 Zum Video-Studio ↗</a>
+    </div>
+    <div id="account-video-channels" data-video-base="{{ video_base }}" class="sal-ch-grid">
+      <p class="muted" style="margin:6px 0 0">Video-Kanäle werden geladen …</p>
+    </div>
+  </section>
+
+  {% if user_artists %}
+  <section class="panel">
+    <h2 style="margin-top:0">🎙️ Meine Artist-Profile</h2>
+    <div class="sal-ch-grid">
+      {% for a in user_artists %}
+      <article class="sal-ch-card">
+        <div class="sal-ch-card-head">
+          {% if a.profile_image_filename %}
+            <img src="/media/{{ a.profile_image_filename }}" alt="">
+          {% else %}
+            <span class="sal-ch-card-ph">{{ a.name[0]|upper }}</span>
+          {% endif %}
+          <div style="min-width:0">
+            <strong style="display:block">{{ a.name }}</strong>
+            <small class="muted">{% if a.handle %}@{{ a.handle }} · {% endif %}{% if a.video_channel_id %}Verknüpft mit SAL Videos{% else %}SAL Music Artist{% endif %}</small>
+          </div>
+        </div>
+        <div class="sal-ch-actions">
+          <a class="button" href="/artists/{{ a.id }}/manage">🎙️ Studio öffnen</a>
+          <a class="button secondary" href="{% if a.handle %}/@{{ a.handle }}{% else %}/artists/{{ a.id }}{% endif %}">👁 Seite ansehen</a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

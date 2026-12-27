@@ -1,0 +1,202 @@
+/* SAL Kanal-Mitgliedschafts-Videos v1.0.0 */
+.sal-mv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px !important;
+  border-radius: 999px !important;
+  border: 1px solid #cbd5e1 !important;
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+
+.sal-mv-btn:hover {
+  border-color: #d97706 !important;
+  color: #b45309 !important;
+}
+
+.sal-mv-btn.is-primary {
+  background: #d97706 !important;
+  border-color: #d97706 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .sal-mv-btn {
+  background: #27272a !important;
+  border-color: #3f3f46 !important;
+  color: #f4f4f5 !important;
+}
+
+html[data-theme="dark"] .sal-mv-btn.is-primary {
+  background: #d97706 !important;
+  border-color: #d97706 !important;
+  color: #ffffff !important;
+}
+
+dialog.sal-mv-dialog {
+  width: min(580px, 95vw);
+  padding: 0;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.34);
+  overflow: hidden;
+}
+
+html[data-theme="dark"] dialog.sal-mv-dialog {
+  background: #141418;
+  color: #f4f4f5;
+  border-color: #2e2e38;
+}
+
+.sal-mv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 18px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+  font-weight: 800;
+}
+
+.sal-mv-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.sal-mv-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.sal-mv-field label {
+  font-weight: 700;
+}
+
+.sal-mv-radio-card {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  cursor: pointer;
+}
+
+.sal-mv-radio-card input[type="radio"] {
+  width: auto !important;
+  margin-top: 3px !important;
+}
+
+.sal-mv-notice {
+  margin: 10px 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(217, 119, 6, 0.14);
+  border: 1px solid rgba(217, 119, 6, 0.42);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sal-mv-lock-box {
+  padding: 28px 20px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #18181b, #27272a);
+  color: #f8fafc;
+  text-align: center;
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  margin: 8px 0;
+}
+
+/* Bei freigeschaltetem Mitglieder-Vorabzugang Countdown/Premiere & Original-Player ausblenden */
+html[data-sal-mv-unlock="1"] .premiere-overlay,
+html[data-sal-mv-unlock="1"] .countdown-overlay,
+html[data-sal-mv-unlock="1"] .video-countdown,
+html[data-sal-mv-unlock="1"] [class*="premiere"],
+html[data-sal-mv-unlock="1"] [class*="countdown"],
+html[data-sal-mv-unlock="1"] #main-player,
+html[data-sal-mv-unlock="1"] #player-controls {
+  display: none !important;
+}
+
+video.sal-mv-player {
+  display: block !important;
+  width: 100% !important;
+  aspect-ratio: 16 / 9;
+  max-height: 78vh;
+  background: #000000;
+  border-radius: 12px;
+  position: relative;
+  z-index: 30;
+  pointer-events: auto !important;
+}
+
+/* Kanal-Raum Bereich für Mitglieder-Videos */
+.sal-mv-room-section {
+  margin: 18px 0;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  background: rgba(217, 119, 6, 0.06);
+}
+
+.sal-mv-room-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.sal-mv-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: #ffffff;
+  color: inherit;
+  text-decoration: none;
+}
+
+html[data-theme="dark"] .sal-mv-card {
+  background: #1b1b22;
+}
+
+.sal-mv-card-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #0f172a;
+}
+
+.sal-mv-card-body {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sal-mv-badge {
+  display: inline-block;
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+html[data-theme="dark"] .sal-mv-badge {
+  background: rgba(217, 119, 6, 0.25);
+  color: #fcd34d;
+}

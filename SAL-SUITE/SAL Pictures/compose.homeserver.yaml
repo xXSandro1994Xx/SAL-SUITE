@@ -1,0 +1,32 @@
+# SAL Pictures – Home-Server Instanz (greift direkt auf den Immich-Ordner zu und stellt ihn per API für den vServer bereit)
+#
+# Start auf dem Home-Server:
+#   IMMICH_LIBRARY_DIR=/pfad/zu/immich/library SAL_PICTURES_NODE_API_KEY=dein-geheimer-schluessel docker compose -f compose.homeserver.yaml up -d --build
+#
+# Danach auf der vServer-Instanz unter "SAL Pictures -> ⚙️ Speicher & API":
+#   - Home-Server URL: https://dein-homeserver.domain (oder VPN/Tailscale/Reverse-Proxy URL)
+#   - Node API-Schlüssel: derselbe Wert wie SAL_PICTURES_NODE_API_KEY
+#   - Upload-Speicherziel: "Über vServer an Home-Server durchreichen (Speicher sparen)"
+
+services:
+  sal-pictures-homeserver:
+    build: .
+    container_name: sal-pictures-homeserver
+    restart: unless-stopped
+    ports:
+      - "${SAL_PICTURES_PORT:-8095}:8000"
+    environment:
+      DATABASE_URL: sqlite:////app/thumbs/sal_pictures_node.sqlite3
+      SAL_PICTURES_DIR: /app/pictures_files
+      SAL_PICTURES_EXTERNAL_DIR: /app/pictures_files
+      SAL_PICTURES_THUMBS_DIR: /app/thumbs
+      SAL_PICTURES_NODE_API_KEY: "${SAL_PICTURES_NODE_API_KEY:?Bitte SAL_PICTURES_NODE_API_KEY setzen}"
+      # Optional: Unterordner im Immich-Ordner für durchgereichte vServer-Uploads (z. B. "sal-uploads")
+      SAL_PICTURES_UPLOAD_SUBDIR: "${SAL_PICTURES_UPLOAD_SUBDIR:-sal-uploads}"
+    volumes:
+      # Derselbe Ordner, auf den auch Immich zugreift:
+      - "${IMMICH_LIBRARY_DIR:-/mnt/immich/library}:/app/pictures_files"
+      - sal-pictures-node-thumbs:/app/thumbs
+
+volumes:
+  sal-pictures-node-thumbs:

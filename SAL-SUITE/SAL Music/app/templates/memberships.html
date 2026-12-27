@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+{% block title %}Mitgliedschaften &amp; Pakete – {{ site_name }}{% endblock %}
+{% block content %}
+<style>
+  .m-pkg-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 14px;padding:8px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+  .m-pkg-tab{appearance:none;background:transparent!important;border:1px solid transparent;border-radius:10px!important;padding:9px 15px!important;font-weight:700;font-size:.92rem;color:var(--muted)!important;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .m-pkg-tab:hover{color:var(--text)!important;background:rgba(255,255,255,.06)!important}
+  .m-pkg-tab.is-active{background:rgba(11,182,250,.2)!important;border-color:rgba(11,182,250,.55);color:#fff!important}
+  .m-pkg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:16px;margin:12px 0}
+  .m-pkg-card{background:#141418;color:#f4f4f5;border:1px solid #2e2e36;border-radius:16px;padding:20px;display:flex;flex-direction:column;position:relative}
+  .m-pkg-card.is-booked{border:2px solid #22c55e;box-shadow:0 0 0 1px rgba(34,197,94,.25)}
+  .m-pkg-booked-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:rgba(34,197,94,.16);color:#4ade80;border:1px solid rgba(34,197,94,.4);font-size:12px;font-weight:800;margin-bottom:8px;width:max-content}
+  .m-pkg-card h3{margin:0 0 6px;font-size:18px}
+  .m-pkg-price{font-size:26px;font-weight:800;margin-bottom:4px}
+  .m-pkg-sub{margin:0 0 12px;color:#a1a1aa;font-size:13.5px}
+  .m-pkg-list{list-style:none;margin:0;padding:12px 0 0;border-top:1px solid #27272a;display:grid;gap:7px;font-size:13.5px;flex:1}
+  .m-pkg-table-wrap{overflow-x:auto;margin-top:12px}
+  .m-pkg-table{width:100%;border-collapse:collapse;font-size:14px}
+  .m-pkg-table th,.m-pkg-table td{text-align:left;padding:10px 12px;border-bottom:1px solid rgba(128,128,128,.25)}
+  .m-cfg{background:#141418;color:#f4f4f5;border:1px solid #2e2e36;border-radius:16px;padding:22px;display:grid;gap:16px;margin-top:10px}
+  .m-cfg-radio{display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid #2e2e36;border-radius:10px;background:#1c1c22;cursor:pointer;color:#f4f4f5}
+  .m-cfg-radio input{width:18px;height:18px;accent-color:#0bb6fa}
+  .m-cfg-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .m-cfg-stat{background:#1c1c22;border:1px solid #2e2e36;border-radius:12px;padding:12px}
+  .m-cfg-stat small{display:block;color:#a1a1aa;font-size:12px}
+  .m-cfg-stat strong{font-size:19px;color:#fff}
+  .m-pkg-notice{padding:12px 15px;border-radius:12px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);color:#bbf7d0;margin-bottom:14px;font-size:.92rem}
+</style>
+
+<section class="hero">
+  <p class="eyebrow">Gemeinsame SAL-Mitgliedschaft</p>
+  <h1>Mitgliedschaften &amp; Creator-Pakete</h1>
+  <p>Dein Paket gilt automatisch <strong>auf SAL Music UND SAL Videos</strong> – inklusive werbefreiem Streaming und <strong>Offline-Downloads im Browser-Cache &amp; in den Apps</strong> ab Premium.</p>
+  {% if current_user %}
+    <p>Aktueller Status: <strong>{{ active_plan }}</strong>{% if active_addon %} · Zusatzpaket: <strong>{{ active_addon }}</strong>{% endif %} · Offline-Downloads: <strong>{{ "Aktiviert" if can_offline else "Ab Premium" }}</strong></p>
+    <p style="display:flex;gap:10px;flex-wrap:wrap">
+      <a class="button" href="{{ video_memberships_url }}">💎 Abos bei SAL Videos verwalten ↗</a>
+      <a class="button secondary" href="/downloads">⬇ Meine Offline-Musik</a>
+      {% if active_plan_slug in ['premium', 'vip', 'community_partner'] %}
+      <button type="button" class="button secondary" data-m-tab-jump="addons">⚡ Creator-Paket dazubuchen</button>
+      {% endif %}
+    </p>
+  {% else %}
+    <p><a class="button" href="/login">Anmelden, um Pakete zu verwalten</a></p>
+  {% endif %}
+</section>
+
+<nav class="m-pkg-tabs" role="tablist" aria-label="Paket-Bereiche" id="music-membership-tabs">
+  <button type="button" class="m-pkg-tab is-active" role="tab" aria-selected="true" data-m-tab="plans">💎 Mitgliedschaften</button>
+  <button type="button" class="m-pkg-tab" role="tab" aria-selected="false" data-m-tab="addons">⚡ Creator-Pakete{% if active_addon %} (Aktiv){% endif %}</button>
+  <button type="button" class="m-pkg-tab" role="tab" aria-selected="false" data-m-tab="configurator">🧮 Paketkonfigurator</button>
+</nav>
+
+<section data-m-panel="plans">
+  <div class="m-pkg-grid">
+    {% for p in plans %}
+    {% set p_rank = plan_ranks.get(p.slug, 0) %}
+    {% set is_current = (current_user and p.slug == active_plan_slug) %}
+    {% set is_included = (current_user and active_plan_rank > p_rank and not p.invite_only) %}
+    {% set p_has_promo = (p.promo_months|default(0) > 0 and p.promo_price_cents|default(0) > 0 and p.promo_price_cents|default(0) < p.price_cents) %}
+    {% set p_trial = p.trial_days|default(0) %}
+    <article class="m-pkg-card{% if is_current %} is-booked{% endif %}">
+      {% if is_current %}<span class="m-pkg-booked-pill">✅ Aktuell gebucht</span>{% elif is_included %}<span class="m-pkg-booked-pill" style="background:rgba(148,163,184,.16);color:#cbd5e1;border-color:rgba(148,163,184,.35)">✓ In deinem Paket enthalten</span>{% endif %}
+      {% if p_trial > 0 and not is_current and not is_included and not p.invite_only %}<span class="m-pkg-booked-pill" style="background:rgba(59,130,246,.18);color:#93c5fd;border-color:rgba(59,130,246,.45)">🎁 {{ p_trial }} Tage kostenlos testen</span>{% endif %}
+      <h3 style="color:{{ p.badge_color }}">{{ p.name }}</h3>
+      <div class="m-pkg-price">{% if p.invite_only %}Auf Einladung{% elif p_has_promo %}<span style="text-decoration:line-through;opacity:.55;font-size:17px;margin-right:6px">{{ eur(p.price_cents) }}</span><span style="color:#fbbf24">{{ eur(p.promo_price_cents) }}</span> <small style="font-size:13px;font-weight:500;opacity:.8">/ Monat</small><div style="font-size:12px;color:#fcd34d;font-weight:600;margin-top:2px">🔥 {{ p.promo_label or 'Aktion' }}: {{ p.promo_months }} Monate (danach {{ eur(p.price_cents) }})</div>{% else %}{{ eur(p.price_cents) }} <small style="font-size:13px;font-weight:500;opacity:.75">/ Monat</small>{% endif %}</div>
+      <p class="m-pkg-sub">{{ p.subtitle }}</p>
+      <ul class="m-pkg-list">
+        <li>✓ Gilt gemeinsam für SAL Music &amp; SAL Videos</li>
+        {% if not p.show_regular_ads %}<li>✓ Keine reguläre Werbung</li>{% else %}<li>✓ Werbefinanziertes Musik- &amp; Videostreaming</li>{% endif %}
+        {% if p.offline_downloads %}<li>✓ Offline-Downloads im Browser-Cache &amp; in den Apps (Musik &amp; Videos)</li>{% endif %}
+        {% if p.movies_access %}<li>✓ Zugang zum Filmbereich (SAL Movies)</li>{% endif %}
+        <li>✓ {{ p.storage_gb }} GB Speicher · {{ p.video_limit }} Videos · {{ p.channel_limit }} Kanäle</li>
+        <li>✓ Bis {{ p.max_resolution }} Videoqualität</li>
+      </ul>
+      {% if is_current %}
+        <div style="margin:14px 0 0;display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="button secondary" data-m-tab-jump="addons">⚡ Creator-Paket dazubuchen →</button>
+          {% if p.slug in ['premium', 'vip'] %}
+          <form method="post" action="{{ video_base_url }}/memberships/cancel-plan" style="margin:0" onsubmit="return confirm('Mitgliedschaft wirklich kündigen? Eine aktive automatische PayPal-Zahlung wird dabei ebenfalls beendet.')">
+            <button type="submit" class="button secondary" style="background:#7f1d1d;border-color:#991b1b;color:#fff">✕ Abo kündigen</button>
+          </form>
+          {% endif %}
+        </div>
+      {% elif not p.invite_only and p.price_cents > 0 and not is_included %}
+        {% if current_user %}
+        <div style="margin:14px 0 0;display:flex;gap:8px;flex-wrap:wrap">
+          {% if p_trial > 0 %}
+          <form method="post" action="{{ video_base_url }}/memberships/start-trial" style="margin:0">
+            <input type="hidden" name="kind" value="membership"><input type="hidden" name="slug" value="{{ p.slug }}">
+            <button type="submit" class="button" style="background:#2563eb;border-color:#2563eb">🎁 {{ p_trial }} Tage gratis testen</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{{ video_base_url }}/memberships/pay-with-coins" style="margin:0" onsubmit="return confirm('{{ p.name }} jetzt direkt mit deinem SAL-Coins-Guthaben bezahlen?')">
+            <input type="hidden" name="kind" value="{{ p.slug }}">
+            <button type="submit" class="button" style="background:#15803d;border-color:#15803d">🪙 Mit SAL Coins zahlen</button>
+          </form>
+          <form method="post" action="{{ video_base_url }}/paypal/checkout" style="margin:0">
+            <input type="hidden" name="kind" value="{{ p.slug }}">
+            <button type="submit" class="button" style="background:#003087;border-color:#003087">{% if active_plan_rank > 0 %}⬆ Upgraden mit PayPal{% else %}💳 Mit PayPal buchen{% endif %}</button>
+          </form>
+          <form method="post" action="{{ video_base_url }}/bank-orders" style="margin:0">
+            <input type="hidden" name="plan" value="{{ p.slug }}">
+            <button type="submit" class="button secondary">🏦 Per Vorkasse</button>
+          </form>
+        </div>
+        {% else %}
+        <p style="margin:14px 0 0"><a class="button" href="/login">Anmelden zum Buchen</a></p>
+        {% endif %}
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section data-m-panel="addons" hidden>
+  {% if current_user and active_plan_slug in ['premium', 'vip', 'community_partner'] %}
+  <div class="m-pkg-notice">
+    ✅ Deine Mitgliedschaft <strong>{{ active_plan }}</strong> ist bereits aktiv – du kannst hier direkt ein Creator-Paket als Erweiterung dazubuchen (ohne doppelte Mitgliedschaftskosten).
+  </div>
+  {% endif %}
+  <div class="m-pkg-grid">
+    {% for a in addons %}
+    {% set addon_booked = (current_user and active_addon == a.slug) %}
+    {% set a_has_promo = (a.promo_months|default(0) > 0 and a.promo_price_cents|default(0) > 0 and a.promo_price_cents|default(0) < a.price_cents) %}
+    {% set a_trial = a.trial_days|default(0) %}
+    <article class="m-pkg-card{% if addon_booked %} is-booked{% endif %}">
+      {% if addon_booked %}<span class="m-pkg-booked-pill">✅ Aktuell gebucht</span>{% endif %}
+      {% if a_trial > 0 and not addon_booked %}<span class="m-pkg-booked-pill" style="background:rgba(59,130,246,.18);color:#93c5fd;border-color:rgba(59,130,246,.45)">🎁 {{ a_trial }} Tage kostenlos testen</span>{% endif %}
+      <h3>⚡ {{ a.name }}</h3>
+      <div class="m-pkg-price">{% if a_has_promo %}<span style="text-decoration:line-through;opacity:.55;font-size:17px;margin-right:6px">+{{ eur(a.price_cents) }}</span><span style="color:#fbbf24">+{{ eur(a.promo_price_cents) }}</span> <small style="font-size:13px;font-weight:500;opacity:.8">/ Monat</small><div style="font-size:12px;color:#fcd34d;font-weight:600;margin-top:2px">🔥 {{ a.promo_label or 'Aktion' }}: {{ a.promo_months }} Monate (danach +{{ eur(a.price_cents) }})</div>{% else %}+{{ eur(a.price_cents) }} <small style="font-size:13px;font-weight:500;opacity:.75">/ Monat</small>{% endif %}</div>
+      <p class="m-pkg-sub">Jederzeit zusätzlich zur bestehenden Mitgliedschaft buchbar</p>
+      <ul class="m-pkg-list">
+        <li>✓ +{{ a.extra_storage_gb }} GB zusätzlicher Speicher</li>
+        <li>✓ +{{ a.extra_videos }} zusätzliche Videos · +{{ a.extra_channels }} Kanäle</li>
+        <li>✓ Bis {{ a.max_resolution }} Videoqualität</li>
+        <li>✓ Bezahlte Werbung: {{ "✅ Ja" if a.allow_paid_ads else "Nein" }}</li>
+        <li>✓ Kanal-Mitgliedschaften verkaufen: {{ "✅ Ja" if a.allow_channel_memberships else "Nein" }}</li>
+        <li>✓ Livestream: {% if a.livestream_enabled %}{% if a.livestream_weekly_minutes %}{{ a.livestream_weekly_minutes }} Min./Woche{% else %}Unbegrenzt{% endif %} ({{ a.livestream_window_start }}–{{ a.livestream_window_end }}){% else %}Nein{% endif %}</li>
+      </ul>
+      {% if addon_booked %}
+        <div style="margin:14px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <form method="post" action="{{ video_base_url }}/memberships/cancel-addon" style="margin:0" onsubmit="return confirm('Creator-Zusatzpaket wirklich kündigen? Eine aktive automatische PayPal-Zahlung wird dabei ebenfalls beendet.')">
+            <button type="submit" class="button secondary" style="background:#7f1d1d;border-color:#991b1b;color:#fff">✕ Creator-Paket kündigen</button>
+          </form>
+        </div>
+      {% else %}
+        {% if current_user %}
+        <div style="margin:14px 0 0;display:flex;gap:8px;flex-wrap:wrap">
+          {% if a_trial > 0 %}
+          <form method="post" action="{{ video_base_url }}/memberships/start-trial" style="margin:0">
+            <input type="hidden" name="kind" value="addon"><input type="hidden" name="slug" value="{{ a.slug }}">
+            <button type="submit" class="button" style="background:#2563eb;border-color:#2563eb">🎁 {{ a_trial }} Tage gratis testen</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{{ video_base_url }}/memberships/pay-with-coins" style="margin:0" onsubmit="return confirm('Creator-Paket {{ a.name }} jetzt direkt mit deinem SAL-Coins-Guthaben zubuchen?')">
+            <input type="hidden" name="kind" value="creator_addon">
+            <input type="hidden" name="reference_id" value="{{ a.slug }}">
+            <button type="submit" class="button" style="background:#15803d;border-color:#15803d">🪙 Mit SAL Coins zubuchen</button>
+          </form>
+          <form method="post" action="{{ video_base_url }}/paypal/checkout" style="margin:0">
+            <input type="hidden" name="kind" value="creator_addon">
+            <input type="hidden" name="reference_id" value="{{ a.slug }}">
+            <button type="submit" class="button" style="background:#0f766e;border-color:#0f766e">💳 Mit PayPal zubuchen</button>
+          </form>
+          <form method="post" action="{{ video_base_url }}/packages/order" style="margin:0">
+            <input type="hidden" name="membership_slug" value="{{ safe_order_m_slug }}">
+            <input type="hidden" name="addon_slug" value="{{ a.slug }}">
+            <button type="submit" class="button secondary">🏦 Per Vorkasse</button>
+          </form>
+        </div>
+        {% else %}
+        <p style="margin:14px 0 0"><a class="button" href="/login">Anmelden zum Zubuchen</a></p>
+        {% endif %}
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  <details style="margin-top:12px">
+    <summary style="cursor:pointer;font-weight:700;padding:8px 0">📊 Detailvergleich der Creator-Pakete einblenden</summary>
+    <div class="m-pkg-table-wrap">
+      <table class="m-pkg-table">
+        <thead><tr><th>Funktion</th>{% for a in addons %}<th>{{ a.name }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          <tr><td><strong>Preis / Monat</strong></td>{% for a in addons %}<td><strong>{{ eur(a.price_cents) }}</strong></td>{% endfor %}</tr>
+          <tr><td><strong>Zusätzlicher Speicher</strong></td>{% for a in addons %}<td>+{{ a.extra_storage_gb }} GB</td>{% endfor %}</tr>
+          <tr><td><strong>Zusätzliche Videos</strong></td>{% for a in addons %}<td>+{{ a.extra_videos }}</td>{% endfor %}</tr>
+          <tr><td><strong>Zusätzliche Kanäle</strong></td>{% for a in addons %}<td>+{{ a.extra_channels }}</td>{% endfor %}</tr>
+          <tr><td><strong>Videoqualität</strong></td>{% for a in addons %}<td>{{ a.max_resolution }}</td>{% endfor %}</tr>
+          <tr><td><strong>Bezahlte Werbung (pro Video)</strong></td>{% for a in addons %}<td>{{ "✅ Ja" if a.allow_paid_ads else "Nein" }}</td>{% endfor %}</tr>
+          <tr><td><strong>Kanal-Mitgliedschaften verkaufen</strong></td>{% for a in addons %}<td>{{ "✅ Ja" if a.allow_channel_memberships else "Nein" }}</td>{% endfor %}</tr>
+          <tr><td><strong>Livestream-Kontingent</strong></td>{% for a in addons %}<td>{% if a.livestream_enabled %}{% if a.livestream_weekly_minutes %}{{ a.livestream_weekly_minutes }} Min./Woche{% else %}Unbegrenzt{% endif %} ({{ a.livestream_window_start }}–{{ a.livestream_window_end }}){% else %}Nein{% endif %}</td>{% endfor %}</tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
+
+<section data-m-panel="configurator" hidden>
+  <div class="m-cfg" id="music-pkg-cfg">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px">
+      <div style="display:grid;gap:8px">
+        <strong>Mitgliedschaft</strong>
+        {% for p in plans if not p.invite_only %}
+        {% set is_cur = (current_user and p.slug == active_plan_slug) %}
+        <label class="m-cfg-radio"><input type="radio" name="m_plan" value="{{ p.slug }}" {% if is_cur or (not active_plan_slug and loop.first) or (active_plan_slug == 'community_partner' and loop.last) %}checked{% endif %}><span><strong>{{ p.name }}</strong> · {% if is_cur %}<span style="color:#4ade80">Bereits gebucht (0,00 € Aufpreis)</span>{% else %}{{ eur(p.price_cents) }}{% endif %}</span></label>
+        {% endfor %}
+      </div>
+      <div style="display:grid;gap:8px">
+        <strong>Creator-Erweiterung</strong>
+        <label class="m-cfg-radio"><input type="radio" name="m_addon" value="" {% if not active_addon %}checked{% endif %}><span><strong>Keine Erweiterung</strong> · +0,00 €</span></label>
+        {% for a in addons %}
+        <label class="m-cfg-radio"><input type="radio" name="m_addon" value="{{ a.slug }}" {% if active_addon == a.slug %}checked{% endif %}><span><strong>{{ a.name }}</strong> · {% if active_addon == a.slug %}<span style="color:#4ade80">Bereits gebucht</span>{% else %}+{{ eur(a.price_cents) }}{% endif %}</span></label>
+        {% endfor %}
+      </div>
+    </div>
+    <div style="border-top:1px solid #27272a;padding-top:14px">
+      <small style="color:#a1a1aa">Fällige Zubuchung / Upgrade (gilt auf SAL Music &amp; SAL Videos)</small>
+      <div style="font-size:28px;font-weight:800;margin:4px 0 4px"><span id="m-cfg-total">0,00 €</span> <small style="font-size:14px;color:#a1a1aa">pro Monat</small></div>
+      <small id="m-cfg-note" style="display:block;color:#4ade80;margin-bottom:12px"></small>
+      <div class="m-cfg-stats">
+        <div class="m-cfg-stat"><small>Speicherplatz</small><strong id="m-cfg-storage">5 GB</strong></div>
+        <div class="m-cfg-stat"><small>Videos</small><strong id="m-cfg-videos">150</strong></div>
+        <div class="m-cfg-stat"><small>Eigene Kanäle</small><strong id="m-cfg-channels">1</strong></div>
+        <div class="m-cfg-stat"><small>Videoqualität</small><strong id="m-cfg-res">1080p</strong></div>
+      </div>
+      <div id="m-cfg-checks" style="display:grid;gap:6px;margin-top:12px;font-size:13.5px"></div>
+      {% if current_user %}
+      <div style="margin:14px 0 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <form method="post" action="{{ video_base_url }}/memberships/pay-with-coins" id="m-cfg-coins-form" style="margin:0" onsubmit="return confirm('Auswahl jetzt direkt mit deinem SAL-Coins-Guthaben bezahlen?')">
+          <input type="hidden" name="kind" value="package_bundle">
+          <input type="hidden" name="reference_id" id="m-cfg-coins-ref" value="">
+          <button type="submit" class="button" id="m-cfg-coins-btn" style="background:#15803d;border-color:#15803d">🪙 Mit SAL Coins bezahlen</button>
+        </form>
+        <form method="post" action="{{ video_base_url }}/paypal/checkout" id="m-cfg-paypal-form" style="margin:0">
+          <input type="hidden" name="kind" value="package_bundle">
+          <input type="hidden" name="reference_id" id="m-cfg-paypal-ref" value="">
+          <button type="submit" class="button" id="m-cfg-paypal-btn" style="background:#003087;border-color:#003087">💳 Auswahl mit PayPal buchen</button>
+        </form>
+        <form method="post" action="{{ video_base_url }}/packages/order" id="m-cfg-bank-form" style="margin:0">
+          <input type="hidden" name="membership_slug" id="m-cfg-bank-m" value="">
+          <input type="hidden" name="addon_slug" id="m-cfg-bank-a" value="">
+          <button type="submit" class="button secondary" id="m-cfg-bank-btn">🏦 Per Vorkasse anfragen</button>
+        </form>
+      </div>
+      {% else %}
+      <p style="margin:14px 0 0"><a class="button" href="/login">Anmelden, um Paket zu buchen</a></p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<script>
+(() => {
+  const tabBar = document.getElementById('music-membership-tabs');
+  if (tabBar) {
+    const tabs = [...tabBar.querySelectorAll('[data-m-tab]')];
+    const panels = [...document.querySelectorAll('[data-m-panel]')];
+    const activate = name => {
+      const valid = tabs.some(t => t.dataset.mTab === name) ? name : 'plans';
+      tabs.forEach(t => {
+        const on = t.dataset.mTab === valid;
+        t.classList.toggle('is-active', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      panels.forEach(p => { p.hidden = p.dataset.mPanel !== valid; });
+    };
+    tabBar.addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-m-tab]');
+      if (btn) activate(btn.dataset.mTab);
+    });
+    document.querySelectorAll('[data-m-tab-jump]').forEach(el => {
+      el.addEventListener('click', () => {
+        activate(el.dataset.mTabJump);
+        tabBar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+    const qp = new URLSearchParams(location.search).get('tab');
+    activate(qp || 'plans');
+  }
+
+  const data = {{ cfg_json | safe }};
+  const resOrder = { '720p': 1, '1080p': 2, '1440p': 3, '4K': 4 };
+  const planRank = { free: 0, premium: 1, vip: 2, community_partner: 3 };
+  const root = document.getElementById('music-pkg-cfg');
+  if (!root) return;
+  const noteEl = document.getElementById('m-cfg-note');
+  const ppBtn = document.getElementById('m-cfg-paypal-btn');
+  const ppRef = document.getElementById('m-cfg-paypal-ref');
+  const coinsBtn = document.getElementById('m-cfg-coins-btn');
+  const coinsRef = document.getElementById('m-cfg-coins-ref');
+  const bkBtn = document.getElementById('m-cfg-bank-btn');
+  const bkM = document.getElementById('m-cfg-bank-m');
+  const bkA = document.getElementById('m-cfg-bank-a');
+  const eur = c => Math.floor(c / 100) + ',' + String(c % 100).padStart(2, '0') + ' €';
+  function update() {
+    const mSlug = root.querySelector('input[name=m_plan]:checked')?.value || 'free';
+    const aSlug = root.querySelector('input[name=m_addon]:checked')?.value || '';
+    const m = data.plans[mSlug] || Object.values(data.plans)[0];
+    const a = aSlug ? data.addons[aSlug] : null;
+    const mAlready = (data.active_plan_rank >= 0) && ((planRank[mSlug] || 0) <= data.active_plan_rank);
+    const aAlready = Boolean(aSlug && aSlug === data.active_addon_slug);
+    const mCharge = mAlready ? 0 : (m?.price_cents || 0);
+    const aCharge = (a && !aAlready) ? (a.price_cents || 0) : 0;
+    const dueTotal = mCharge + aCharge;
+    document.getElementById('m-cfg-total').textContent = eur(dueTotal);
+    if (noteEl) {
+      if (dueTotal <= 0) noteEl.textContent = '✓ Diese Auswahl ist bereits in deinem Konto aktiv.';
+      else if (mAlready && a && !aAlready) noteEl.textContent = `✓ ${m?.name || 'Mitgliedschaft'} bereits gebucht – du zahlst nur das Creator-Zusatzpaket (${a.name}).`;
+      else noteEl.textContent = '';
+    }
+    document.getElementById('m-cfg-storage').textContent = ((m?.storage_gb || 0) + (a?.extra_storage_gb || 0)) + ' GB';
+    document.getElementById('m-cfg-videos').textContent = String((m?.video_limit || 0) + (a?.extra_videos || 0));
+    document.getElementById('m-cfg-channels').textContent = String((m?.channel_limit || 0) + (a?.extra_channels || 0));
+    const bestRes = (resOrder[a?.max_resolution] || 0) > (resOrder[m?.max_resolution] || 0) ? a.max_resolution : (m?.max_resolution || '1080p');
+    document.getElementById('m-cfg-res').textContent = bestRes;
+    if (ppRef) ppRef.value = mSlug + ':' + aSlug;
+    if (coinsRef) coinsRef.value = mSlug + ':' + aSlug;
+    if (bkM) bkM.value = mSlug;
+    if (bkA) bkA.value = aSlug;
+    if (ppBtn) ppBtn.disabled = dueTotal <= 0;
+    if (coinsBtn) coinsBtn.disabled = dueTotal <= 0;
+    if (bkBtn) bkBtn.disabled = dueTotal <= 0;
+    const checks = [
+      [!m?.show_regular_ads, 'Keine reguläre Werbung (SAL Music & SAL Videos)'],
+      [Boolean(m?.offline_downloads), 'Offline-Downloads im Browser-Cache & in den Apps (Musik & Videos)'],
+      [Boolean(m?.movies_access), 'Zugang zum Filmbereich (SAL Movies)'],
+      [Boolean(m?.allow_paid_ads || a?.allow_paid_ads), 'Bezahlte Werbung schalten (freie Video-Auswahl)'],
+      [Boolean(m?.allow_channel_memberships || a?.allow_channel_memberships), 'Kanal-Mitgliedschaften verkaufen'],
+      [Boolean(m?.livestream_enabled || a?.livestream_enabled), 'Livestream-Funktion mit Kontingent & Zeitfenster']
+    ];
+    document.getElementById('m-cfg-checks').innerHTML = checks.map(([ok, t]) => '<div style="color:' + (ok ? '#4ade80' : '#94a3b8') + '">' + (ok ? '✓ ' : '✕ ') + t + '</div>').join('');
+  }
+  root.addEventListener('change', update);
+  update();
+})();
+</script>
+{% endblock %}

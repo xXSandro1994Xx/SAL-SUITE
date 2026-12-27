@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e40af">
+  <title>SAL Chat</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png?v=2">
+  <link rel="icon" type="image/png" href="./icon-192.png?v=2">
+  <link rel="stylesheet" href="./style.css?v=143">
+  <link rel="stylesheet" href="./mail-settings.css?v=20261213-2">
+  <style>
+    #conversationStage:has(#emailStage:not([hidden])) > #emptyState,
+    #conversationStage:has(#emailStage:not([hidden])) > #conversationView { display: none !important; }
+  </style>
+<style>
+html[data-sal-chat-layout="classic"] #messagesList .msg-row:not(.is-call-event):not(.is-system-event),html[data-sal-chat-layout="compact"] #messagesList .msg-row:not(.is-call-event):not(.is-system-event),html[data-sal-chat-layout="minimal"] #messagesList .msg-row:not(.is-call-event):not(.is-system-event){align-self:stretch;max-width:100%;flex-direction:row}
+html:is([data-sal-chat-layout="classic"],[data-sal-chat-layout="compact"],[data-sal-chat-layout="minimal"]) #messagesList .msg-content-col{flex:1;align-items:stretch}
+html:is([data-sal-chat-layout="classic"],[data-sal-chat-layout="compact"],[data-sal-chat-layout="minimal"]) #messagesList .msg-bubble{background:var(--bubble-theirs);color:var(--bubble-theirs-text);border-radius:4px;box-shadow:none}
+html:is([data-sal-chat-layout="compact"],[data-sal-chat-layout="minimal"]) #messagesList .msg-bubble{background:transparent;border:0}
+html[data-sal-chat-layout="compact"] #messagesList .msg-bubble{padding:3px 8px}
+html[data-sal-chat-layout="compact"] #messagesList .msg-row{padding-top:2px}
+html[data-sal-chat-layout="modern"] #messagesList .msg-bubble{border-radius:22px;padding:14px 18px}
+html[data-sal-chat-avatars="no"] #messagesList .msg-avatar-col{display:none}
+</style>
+
+<style id="sal-compact-topbar">
+#topbar .topbar-right { gap:6px; flex:0 0 auto; }
+#topbar #designBtn:not([hidden]), #topbar #adminToggleBtn:not([hidden]), #topbar #installBtn:not([hidden]), #topbar #themeToggle:not([hidden]) { box-sizing:border-box; width:36px; height:36px; min-width:36px; padding:0; display:inline-grid; place-items:center; font-size:19px; line-height:1; }
+#topbar #myTopName, #topbar #myProfileBtn > span:last-child { display:none; }
+#topbar #myProfileBtn { width:36px; height:36px; padding:2px; box-sizing:border-box; display:grid; place-items:center; }
+#topbar #myTopAvatar { width:30px; height:30px; flex:none; }
+@media(max-width:740px) {
+ #topbar { padding:0 6px; gap:4px; }
+ #topbar .topbar-left, #topbar .topbar-right { gap:4px; }
+ #topbar .topbar-left { min-width:0; }
+ #topbar .brand { gap:4px; font-size:15px; white-space:nowrap; }
+ #topbar .brand-badge { padding:3px 5px; font-size:12px; }
+ #topbar .conn-pill { padding:4px; flex:none; }
+ #topbar #connLabel { display:none; }
+ #topbar .profile-dropdown { max-width:calc(100vw - 12px); }
+}
+@media(max-width:360px) {
+ #topbar .topbar-right { gap:2px; }
+ #topbar #designBtn:not([hidden]), #topbar #adminToggleBtn:not([hidden]), #topbar #installBtn:not([hidden]), #topbar #themeToggle:not([hidden]), #topbar #myProfileBtn { width:32px; min-width:32px; height:34px; }
+}
+</style>
+</head>
+<body>
+  <!-- Mobile Android APK Download Banner (only shown in mobile web browsers) -->
+  <div id="apkDownloadBanner" class="apk-banner" hidden>
+    <div class="apk-banner-info">
+      <img src="./icon-192.png?v=2" alt="SAL Chat" width="34" height="34" class="apk-banner-icon">
+      <div>
+        <strong>SAL Chat Android-App</strong>
+        <small>Schneller chatten, Video-Calls &amp; Push-Meldungen</small>
+      </div>
+    </div>
+    <div class="apk-banner-actions">
+      <a href="https://example.local/app-downloads/SAL-Chat.apk" download="SAL-Chat.apk" class="apk-download-btn">⬇ APK laden</a>
+      <button type="button" id="apkBannerClose" class="apk-close-btn" aria-label="Schließen">✕</button>
+    </div>
+  </div>
+  <!-- Top App Bar -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-left">
+      <button type="button" class="icon-btn sal-rail-toggle" id="mobileSidebarToggle" aria-label="Seitenleiste öffnen" aria-controls="salNavRail" aria-expanded="false" hidden>☰</button>
+      <div class="brand">
+        <span class="brand-badge">SAL</span>
+        <span class="brand-title">Chat</span>
+      </div>
+      <span class="conn-pill" id="connStatus" hidden title="Echtzeit-Verbindung">
+        <span class="conn-dot"></span>
+        <span id="connLabel">Live</span>
+      </span>
+    </div>
+
+    <div class="topbar-right">
+      <!-- Multi-Identity Circular Switcher (Suite, Music Artist, Video Channel, Social Fanpage) -->
+      <div class="identity-switcher" id="identityBar" hidden aria-label="Aktives Profil wechseln"></div>
+
+      <button type="button" class="ghost-btn" id="designBtn" hidden title="Größe, Schrift &amp; Design anpassen" aria-label="Design anpassen">🎨</button>
+      <button type="button" class="icon-btn" id="themeToggle" title="Design wechseln (Hell / Dunkel)" aria-label="Design wechseln">🌙</button>
+      <button type="button" class="ghost-btn" id="installBtn" hidden aria-label="App installieren" title="App installieren">⬇</button>
+      <button type="button" class="ghost-btn" id="adminToggleBtn" hidden aria-label="Verwaltung" title="Verwaltung">⚙</button>
+
+      <div class="profile-menu-wrap" id="profileMenuWrap" hidden>
+        <button type="button" class="profile-chip" id="myProfileBtn" aria-haspopup="menu" aria-expanded="false" title="Profilmenü öffnen" aria-label="Profilmenü öffnen">
+          <span class="avatar avatar-xs" id="myTopAvatar"></span>
+          <span id="myTopName">Profil</span>
+          <span style="font-size:10px;opacity:.85;">▾</span>
+        </button>
+        <div id="profileDropdown" class="profile-dropdown" hidden role="menu"></div>
+      </div>
+
+      <button type="button" class="icon-btn" id="logoutBtn" hidden title="Abmelden" aria-label="Abmelden" style="display:none">⎋</button>
+    </div>
+  </header>
+
+  <!-- Authentication View (Zero-Reload SPA Login / Register) -->
+  <div id="startupNotice" role="status" style="padding:16px;text-align:center;position:fixed;top:72px;left:12px;right:12px;z-index:10000;background:#172638;color:white;border-radius:12px">SAL Chat wird geladen …</div>
+  <section id="authView" class="auth-screen" hidden>
+    <div class="auth-card">
+      <div class="auth-logo-wrap">
+        <img src="./icon-192.png" alt="SAL Chat" width="60" height="60" class="auth-logo">
+      </div>
+      <h1>SAL Chat</h1>
+      <p id="authSubtitle" class="muted">Vernetzt mit SAL Suite, Videos, Music &amp; Social.</p>
+
+      <a href="./api/auth/suite-start" class="suite-sso-btn" id="suiteSsoLink">
+        <span>🔐</span> Mit SAL Suite anmelden
+      </a>
+
+      <div class="auth-divider"><span>oder lokales Konto</span></div>
+
+      <form id="authForm" class="stack-form">
+        <label>
+          <span>Benutzername</span>
+          <input name="name" autocomplete="username" required pattern="[a-zA-Z0-9._\-]{3,32}" placeholder="z. B. sandro">
+        </label>
+        <label>
+          <span>Passwort</span>
+          <input type="password" name="password" autocomplete="current-password" required placeholder="••••••••••••">
+        </label>
+        <label id="authEmailWrap" hidden>
+          <span>E-Mail (optional für Wiederherstellung)</span>
+          <input type="email" name="email" autocomplete="email" placeholder="admin@example.local">
+        </label>
+        <label id="authInviteWrap" hidden>
+          <span>Einladungscode</span>
+          <input name="invite" placeholder="Einladungscode eingeben">
+        </label>
+        <button type="submit" class="btn-primary btn-block" id="authSubmitBtn">Anmelden</button>
+      </form>
+
+      <div class="auth-footer-actions">
+        <button type="button" class="link-btn" id="authModeSwitch">Neues Konto erstellen</button>
+      </div>
+      <div id="authLegal" class="auth-legal muted"></div>
+    </div>
+  </section>
+
+  <!-- Main Chat Workspace -->
+  <main id="appWorkspace" class="workspace" hidden>
+    <!-- Left Navigation Rail (Providers, Favorites, Groups, Custom Folders/Spaces) -->
+    <nav id="salNavRail" class="nav-rail" aria-label="Bereiche und Ordner">
+      <button type="button" class="rail-btn is-active" data-rail="all" data-nav-label="Chats" title="Alle SAL Chats">
+        <span class="rail-label">SAL</span>
+      </button>
+      <button type="button" class="rail-btn" data-rail="favorites" data-nav-label="Favoriten" title="Favoriten">
+        <span>★</span>
+      </button>
+      <button type="button" class="rail-btn" data-rail="rooms" data-nav-label="Gruppen" title="Gruppen-Chats">
+        <span>👥</span>
+      </button>
+      <button type="button" class="rail-btn" id="openStatusRailBtn" data-nav-label="Status" title="24h Status / Stories">
+        <span>⭕</span>
+      </button>
+
+      <div class="rail-divider"></div>
+      <div id="spacesRailList" class="rail-stack"></div>
+      <button type="button" class="rail-btn rail-add" id="newSpaceBtn" data-nav-label="Neuer Ordner" title="Neuen Ordner / Space erstellen">＋</button>
+
+      <div class="rail-spacer"></div>
+      <button type="button" class="rail-btn rail-ab" data-rail="addressbook" data-nav-label="Kontakte" title="Adressbuch &amp; CardDAV">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          <circle cx="12" cy="9" r="2.5"/>
+          <path d="M8.5 15c.8-1.6 2.1-2.3 3.5-2.3s2.7.7 3.5 2.3"/>
+        </svg>
+      </button>
+      <button type="button" class="rail-btn rail-email" data-rail="email" data-nav-label="E-Mail" title="E-Mail Postfächer (IMAP / SMTP)">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="16" rx="3"/>
+          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+        </svg>
+      </button>
+      <button type="button" class="rail-btn" data-rail="phone" data-nav-label="Telefon" title="Telefon" aria-label="Telefon">☎</button>
+      <button type="button" class="rail-btn rail-wa" data-rail="whatsapp" data-nav-label="WhatsApp" title="WhatsApp verbinden (QR-Code / Telefonnummer)">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
+          <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.97 1.38-.51.08-1.16.11-1.88-.12-.44-.14-1-.33-1.72-.64-3.03-1.31-5.01-4.36-5.16-4.56-.15-.2-1.23-1.64-1.23-3.13 0-1.49.78-2.22 1.06-2.53.28-.3.6-.38.8-.38.2 0 .4.01.58.01.19.01.44-.07.68.52.25.6.86 2.09.93 2.24.08.15.13.33.03.53-.1.2-.15.33-.3.5-.15.18-.32.39-.45.53-.15.15-.31.31-.13.61.18.3.78 1.29 1.68 2.09 1.15 1.03 2.12 1.35 2.43 1.5.3.15.48.13.66-.08.18-.2.76-.88.96-1.19.2-.3.4-.25.68-.15.28.1 1.77.83 2.07.98.3.15.5.23.58.35.07.13.07.73-.17 1.41z"/>
+        </svg>
+      </button>
+      <div id="externalInboxesRail" class="rail-stack"></div>
+    </nav>
+    <button type="button" id="salRailEdge" aria-label="Seitenleiste öffnen" aria-controls="salNavRail" aria-expanded="false" hidden>›</button>
+
+    <!-- Chat & Contact Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-title-row">
+          <h2 id="sidebarHeading">Chats</h2>
+          <span class="badge-count" id="totalUnreadBadge" hidden>0</span>
+        </div>
+        <div class="sidebar-actions">
+          <button type="button" class="icon-btn" id="pushPermBtn" title="Browser-Benachrichtigungen aktivieren">🔔</button>
+          <button type="button" class="btn-primary btn-sm" id="newChatModalBtn" title="Neuer Chat oder neue Gruppe">＋ Neu</button>
+        </div>
+      </div>
+
+      <!-- Inline Folder / Space Bar when a custom Space is selected -->
+      <div id="activeSpaceBar" class="space-edit-bar" hidden>
+        <input type="text" id="activeSpaceNameInput" class="inline-input" aria-label="Ordner umbenennen" title="Direkt bearbeiten (Enter zum Speichern)">
+        <button type="button" class="icon-btn icon-btn-sm" id="editSpaceMembersBtn" title="Chats zuordnen">✎</button>
+        <button type="button" class="icon-btn icon-btn-sm danger-text" id="deleteSpaceBtn" title="Ordner löschen">🗑</button>
+      </div>
+
+      <!-- WhatsApp-Style 24h Status Ring Strip -->
+      <div id="statusStrip" class="status-strip" aria-label="24-Stunden Status"></div>
+
+      <div class="sidebar-search">
+        <input type="search" id="chatSearchInput" placeholder="Name, Telefon, E-Mail, @Kanal …" autocomplete="off">
+      </div>
+
+      <div class="filter-pills" id="sidebarFilterPills">
+        <button type="button" class="pill is-active" data-filter="all">Alle</button>
+        <button type="button" class="pill" data-filter="unread">Ungelesen</button>
+        <button type="button" class="pill" data-filter="groups">Gruppen</button>
+        <button type="button" class="pill" data-filter="own">Eigene Kanäle</button>
+      </div>
+
+      <div class="chat-list" id="chatList" role="list"></div>
+    </aside>
+
+    <div class="split-resizer" id="sidebarResizer" title="Kontaktliste anpassen" aria-hidden="true"></div>
+
+    <!-- Active Conversation Stage -->
+    <section class="stage" id="conversationStage">
+      <!-- Empty Welcome State -->
+      <div id="emptyState" class="empty-stage">
+        <div class="empty-card">
+          <div class="empty-icon">💬</div>
+          <h2>Willkommen in SAL Chat</h2>
+          <p class="muted">Wähle links eine Unterhaltung oder starte einen Einzel-/Gruppenchat sowie Audio- &amp; Video-Anrufe ohne Seiten-Neuladen.</p>
+          <div class="empty-actions">
+            <button type="button" class="btn-primary" id="emptyNewGroupBtn">＋ Gruppenchat erstellen</button>
+            <button type="button" class="btn-secondary" id="emptyEditProfileBtn">Mein Profil anpassen</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WhatsApp Multi-Device Connection & Live Chat View -->
+      <div id="whatsappStage" class="wa-stage" hidden></div>
+
+      <!-- Per-Profile Address Book & CardDAV Sync View -->
+      <div id="addressBookStage" class="ab-stage" hidden></div>
+
+      <!-- 3-Pane Email Client Stage (Messages List + Preview / Composer) -->
+      <div id="phoneStage" hidden></div>
+      <div id="emailStage" class="email-stage" hidden></div>
+
+      <!-- Active Conversation View -->
+      <div id="conversationView" class="conversation-view" hidden>
+        <header class="conv-header">
+          <button type="button" class="icon-btn mobile-back" id="mobileBackBtn" aria-label="Zurück zur Liste">←</button>
+          <div class="conv-peer" id="convPeerClick" title="Details anzeigen">
+            <div id="convAvatarWrap"></div>
+            <div class="conv-peer-meta">
+              <div class="conv-title-line">
+                <h3 id="convTitle" class="conv-title"></h3>
+                <input type="text" id="convTitleInlineInput" class="inline-title-input" hidden maxlength="80">
+                <button type="button" class="icon-btn icon-btn-xs" id="convInlineRenameBtn" hidden title="Gruppenname direkt ändern">✎</button>
+              </div>
+              <div class="conv-subtitle" id="convSubtitle"></div>
+            </div>
+          </div>
+
+          <div class="conv-toolbar">
+            <button type="button" class="call-action-btn" id="startAudioCallBtn" title="Audio-Anruf starten">
+              <span>📞</span><span class="hide-sm">Anrufen</span>
+            </button>
+            <button type="button" class="call-action-btn call-video-btn" id="startVideoCallBtn" title="Video-Chat starten">
+              <span>🎥</span><span class="hide-sm">Video</span>
+            </button>
+            <button type="button" class="icon-btn" id="toggleFavoriteConvBtn" title="Als Favorit markieren">☆</button>
+            <button type="button" class="icon-btn" id="openSearchBtn" title="Nachrichten suchen" aria-label="Nachrichten suchen">⌕</button>
+            <button type="button" class="icon-btn" id="openThreadsBtn" hidden title="Threads öffnen">🧵</button>
+            <button type="button" class="icon-btn" id="openInfoBtn" title="Details &amp; Einstellungen">ℹ️</button>
+          </div>
+        </header>
+
+        <!-- Active Live Call Join Banner (shown when a call is ongoing in this chat) -->
+        <div id="convActiveCallBanner" class="active-call-banner" hidden>
+          <div class="acb-info">
+            <span class="pulse-dot"></span>
+            <strong id="acbLabel">Laufender Anruf</strong>
+            <span id="acbParticipants" class="muted"></span>
+          </div>
+          <div class="acb-actions">
+            <button type="button" class="btn-success btn-sm" id="acbJoinAudioBtn">📞 Audio beitreten</button>
+            <button type="button" class="btn-primary btn-sm" id="acbJoinVideoBtn">🎥 Mit Video beitreten</button>
+          </div>
+        </div>
+
+        <!-- Messages Stream -->
+        <div class="messages-viewport" id="messagesViewport">
+          <div class="load-older-wrap" id="loadOlderWrap" hidden>
+            <button type="button" class="ghost-btn btn-sm" id="loadOlderBtn">Frühere Nachrichten laden</button>
+          </div>
+          <div id="messagesList" class="messages-list"></div>
+        </div>
+
+        <!-- Typing Indicator -->
+        <div id="typingBar" class="typing-bar" hidden></div>
+
+        <!-- Reply & Attachment Context Bars -->
+        <div id="replyPreviewBar" class="context-bar" hidden>
+          <div class="context-bar-text">
+            <strong>↩ Antwort an <span id="replyTargetName"></span>:</strong>
+            <span id="replyTargetSnippet" class="muted"></span>
+          </div>
+          <button type="button" class="icon-btn icon-btn-xs" id="cancelReplyBtn" aria-label="Antwort abbrechen">✕</button>
+        </div>
+
+        <div id="attachmentPreviewBar" class="context-bar" hidden>
+          <div class="context-bar-text">
+            <strong>📎 Anhang bereit:</strong>
+            <span id="attachmentNameLabel"></span>
+          </div>
+          <button type="button" class="icon-btn icon-btn-xs" id="cancelAttachmentBtn" aria-label="Anhang entfernen">✕</button>
+        </div>
+
+        <!-- Rich Message Composer -->
+        <form id="composerForm" class="composer">
+          <input type="file" id="fileAttachmentInput" multiple hidden>
+          <button type="button" class="icon-btn" id="attachFileBtn" title="Datei oder Bild anhängen">📎</button>
+
+          <div class="emoji-popover-wrap">
+            <button type="button" class="icon-btn" id="emojiToggleBtn" title="Emoji einfügen">😊</button>
+            <div id="emojiPickerPopover" class="emoji-popover" hidden></div>
+          </div>
+
+          <textarea id="composerInput" rows="1" maxlength="16000" placeholder="Nachricht schreiben … (Enter zum Senden, Shift+Enter für Zeilenumbruch)"></textarea>
+
+          <button type="button" class="icon-btn" id="voiceRecordBtn" title="Sprachnachricht aufnehmen">🎤</button>
+          <button type="submit" class="btn-primary send-btn" id="sendMessageBtn" title="Senden">Senden ➤</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Right Collapsible Drawer (Details, Inline Profile/Group Edit & Threads) -->
+    <div class="split-resizer" id="drawerResizer" title="Seitenleiste anpassen" aria-hidden="true" hidden></div>
+    <aside id="rightDrawer" class="right-drawer" hidden>
+      <div class="drawer-header">
+        <div class="drawer-tabs">
+          <button type="button" class="drawer-tab is-active" data-dtab="info">Details</button>
+          <button type="button" class="drawer-tab" data-dtab="threads">Threads</button>
+          <button type="button" class="drawer-tab" data-dtab="media">Medien</button>
+          <button type="button" class="drawer-tab" data-dtab="pins">Pins</button>
+          <button type="button" class="drawer-tab" data-dtab="search">Suche</button>
+        </div>
+        <button type="button" class="icon-btn icon-btn-sm" id="closeDrawerBtn" aria-label="Seitenleiste schließen">✕</button>
+      </div>
+      <div id="drawerInfoPane" class="drawer-body"></div>
+      <div id="drawerThreadsPane" class="drawer-body" hidden></div>
+      <div id="drawerMediaPane" class="drawer-body" hidden></div>
+      <div id="drawerHistoryPane" class="drawer-body" hidden></div>
+    </aside>
+    <nav id="mobileBottomNav" aria-label="Hauptnavigation">
+      <button type="button" data-mobile-nav="all" class="is-active"><span aria-hidden="true">💬</span>Chats</button>
+      <button type="button" data-mobile-nav="whatsapp"><span aria-hidden="true">🟢</span>WhatsApp</button>
+      <button type="button" data-mobile-nav="email"><span aria-hidden="true">✉️</span>Mail</button>
+      <button type="button" data-mobile-nav="phone"><span aria-hidden="true">☎</span>Telefon</button>
+      <button type="button" data-mobile-nav="services"><span aria-hidden="true">☰</span>Mehr</button>
+    </nav>
+  </main>
+
+  <!-- Centered AJAX Admin Popup with Left Sidebar Navigation -->
+  <div id="adminDrawer" class="modal-backdrop" hidden>
+    <div class="admin-popup" role="dialog" aria-modal="true" aria-label="SAL Chat Admin-Panel">
+      <aside class="admin-popup-nav">
+        <div class="admin-nav-brand">
+          <span>⚙</span>
+          <strong>SAL Admin</strong>
+        </div>
+        <nav id="adminTabs" class="admin-nav-list">
+          <button type="button" class="admin-nav-item" data-atab="overview">📊 Übersicht</button>
+          <button type="button" class="admin-nav-item is-active" data-atab="users">👥 Benutzer</button>
+          <button type="button" class="admin-nav-item" data-atab="groups">🛡️ Rechtegruppen</button>
+          <button type="button" class="admin-nav-item" data-atab="general">🎨 Branding &amp; Zugang</button>
+          <button type="button" class="admin-nav-item" data-atab="calls">📞 Calls &amp; TURN</button>
+          <button type="button" class="admin-nav-item" data-atab="platforms">🔌 Plattform-APIs</button>
+          <button type="button" class="admin-nav-item" data-atab="whatsapp">💬 WhatsApp Bridge</button>
+          <button type="button" class="admin-nav-item" data-atab="smtp">📧 E-Mail / SMTP</button>
+          <button type="button" class="admin-nav-item" data-atab="seo">🔍 SEO &amp; Wachstum</button>
+        </nav>
+      </aside>
+      <div class="admin-popup-main">
+        <header class="admin-popup-head">
+          <h2 id="adminSectionTitle">Benutzerverwaltung</h2>
+          <button type="button" class="icon-btn icon-btn-sm" id="closeAdminDrawerBtn" aria-label="Schließen">✕</button>
+        </header>
+        <div id="adminDrawerContent" class="admin-drawer-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen WhatsApp-Style Status Story Viewer -->
+  <div id="statusViewerOverlay" class="status-viewer" hidden></div>
+
+  <!-- Modal: New Direct Chat / New Group Chat / Folder Assignment -->
+  <div id="modalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal-card" id="modalCard" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 id="modalTitle">Neuer Chat</h3>
+        <button type="button" class="icon-btn icon-btn-sm" id="closeModalBtn">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Spacious Profile, Platform-Linking & User Design Studio Modal -->
+  <div id="studioBackdrop" class="modal-backdrop" hidden>
+    <div class="modal-card studio-modal" role="dialog" aria-modal="true" aria-labelledby="studioTitle">
+      <div class="modal-head">
+        <h3 id="studioTitle">Profil, Plattformen &amp; Design</h3>
+        <button type="button" class="icon-btn icon-btn-sm" id="closeStudioBtn">✕</button>
+      </div>
+      <div class="studio-tabs" id="studioTabs">
+        <button type="button" class="pill is-active" data-stab="profile">👤 Profil &amp; Bilder</button>
+        <button type="button" class="pill" data-stab="platforms">🔗 Plattform-Verknüpfung</button>
+        <button type="button" class="pill" data-stab="design">🎨 Design &amp; Größe</button>
+        <button type="button" class="pill" data-stab="appsecurity" hidden>App-Sicherheit</button>
+      </div>
+      <div id="studioBody" class="studio-body"></div>
+    </div>
+  </div>
+
+  <!-- Incoming Call Ringing Popup -->
+  <div id="incomingCallToast" class="incoming-call-card" hidden role="alertdialog" aria-labelledby="incCallerName">
+    <div class="inc-ring-avatar" id="incCallerAvatar">📞</div>
+    <div class="inc-meta">
+      <span class="inc-eyebrow" id="incCallTypeLabel">Eingehender Anruf</span>
+      <strong id="incCallerName">Kontakt</strong>
+      <small id="incCallScopeLabel" class="muted"></small>
+    </div>
+    <div class="inc-actions">
+      <button type="button" class="call-btn call-btn-accept" id="incAcceptAudioBtn" title="Mit Audio annehmen">📞</button>
+      <button type="button" class="call-btn call-btn-video" id="incAcceptVideoBtn" title="Mit Video annehmen">🎥</button>
+      <button type="button" class="call-btn call-btn-decline" id="incDeclineBtn" title="Ablehnen">✕</button>
+    </div>
+  </div>
+
+  <!-- Full Audio / Video Call Overlay (1:1 & Multi-Party Group Grid + Spotlight) -->
+  <section id="callStageOverlay" class="call-overlay" hidden aria-label="Aktiver Anruf">
+    <header class="call-overlay-head">
+      <div class="call-head-info">
+        <span class="pulse-dot"></span>
+        <strong id="callStageTitle">Anruf</strong>
+        <span id="callTimerLabel" class="call-timer">00:00</span>
+        <span id="callParticipantCount" class="call-count-pill">1</span>
+      </div>
+      <div class="call-head-actions">
+        <button type="button" class="ghost-btn btn-sm" id="minimizeCallBtn" title="Minimieren und weiterchatten">🗕 Minimieren</button>
+      </div>
+    </header>
+
+    <div id="callVideoGrid" class="call-grid"></div>
+
+    <footer class="call-controls-dock">
+      <button type="button" class="dock-btn" id="callToggleMicBtn" title="Mikrofon stummschalten / aktivieren">
+        <span id="callMicIcon">🎤</span>
+        <small>Mikro</small>
+      </button>
+      <button type="button" class="dock-btn" id="callToggleCamBtn" title="Kamera ein- / ausschalten">
+        <span id="callCamIcon">🎥</span>
+        <small>Kamera</small>
+      </button>
+      <button type="button" class="dock-btn" id="callSwitchCamBtn" title="Front- und Rückkamera wechseln" aria-label="Kamera wechseln" hidden>
+        <span>🔄</span><small>Wechseln</small>
+      </button>
+      <button type="button" class="dock-btn" id="callToggleScreenBtn" title="Bildschirm teilen">
+        <span>🖥️</span>
+        <small>Bildschirm</small>
+      </button>
+      <button type="button" class="dock-btn" id="callOrientationBtn" title="Videoformat (Auto / Hochformat / Querformat / Einpassen)">
+        <span>📐</span>
+        <small id="callOrientationLabel">Auto</small>
+      </button>
+      <button type="button" class="dock-btn" id="callBgBtn" title="Hintergrund weichzeichnen oder entfernen">
+        <span>🎭</span>
+        <small id="callBgLabel">Hintergr.</small>
+      </button>
+      <div class="device-menu-wrap">
+        <button type="button" class="dock-btn" id="callDevicesBtn" title="Audio- &amp; Video-Geräte wechseln">
+          <span>🎛️</span>
+          <small>Geräte</small>
+        </button>
+        <div id="callDevicesPopover" class="devices-popover" hidden>
+          <label>Mikrofon<select id="micDeviceSelect"></select></label>
+          <label>Kamera<select id="camDeviceSelect"></select></label>
+        </div>
+      </div>
+      <button type="button" class="dock-btn dock-btn-hangup" id="callHangupBtn" title="Auflegen">
+        <span>☎️</span>
+        <small>Auflegen</small>
+      </button>
+    </footer>
+  </section>
+
+  <!-- Floating Draggable Mini-Call Bar (when minimized while chatting) -->
+  <div id="miniCallBar" class="mini-call-bar" hidden>
+    <div class="mini-call-video-wrap" id="miniCallVideoSlot"></div>
+    <div class="mini-call-info" id="miniCallExpandClick" title="Anruf vergrößern">
+      <strong id="miniCallTitle">Laufender Anruf</strong>
+      <span id="miniCallTimer">00:00</span>
+    </div>
+    <div class="mini-call-actions">
+      <button type="button" class="icon-btn icon-btn-sm" id="miniCallMicBtn" title="Mikrofon">🎤</button>
+      <button type="button" class="icon-btn icon-btn-sm" id="miniCallCamBtn" title="Kamera">🎥</button>
+      <button type="button" class="icon-btn icon-btn-sm" id="miniCallExpandBtn" title="Maximieren">⤢</button>
+      <button type="button" class="icon-btn icon-btn-sm mini-hangup" id="miniCallHangupBtn" title="Auflegen">✕</button>
+    </div>
+  </div>
+
+  <!-- Non-blocking Toast Notification Stack -->
+  <div id="toastContainer" class="toast-container" role="status" aria-live="polite"></div>
+
+  <script src="./calls.js?v=150fix1" defer></script>
+  <script src="./mail-settings.js?v=20261222-1" defer></script>
+  <script src="./contact-links.js?v=1" defer></script>
+  <script src="./features.js?v=salmail42" defer></script>
+  <script src="./sal-crypto.js?v=3b" defer></script>
+  <script src="./sal-crypto-files.js?v=117b" defer></script>
+  <script src="./sal-crypto-text.js?v=116c" defer></script>
+  <script src="./sal-crypto-recovery.js?v=sync116c" defer></script>
+  <link rel="stylesheet" href="./phone.css?v=4fix1">
+  <script src="./jssip.js?v=1" defer></script>
+  <script src="./phone.js?v=4fix2" defer></script>
+  <script src="./app.js?v=143" defer></script>
+</body>
+</html>

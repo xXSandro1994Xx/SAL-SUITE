@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>SAL Passwortmanager</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="22" height="22">
+      <span>SAL Passwortmanager</span>
+    </div>
+    <button id="open-vault-btn" class="ghost-btn" title="Web-Tresor öffnen">↗ Tresor</button>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="current" role="tab">Aktuelle Seite</button>
+    <button class="tab" data-tab="vault" role="tab">Tresor</button>
+    <button class="tab" data-tab="generator" role="tab">Generator</button>
+    <button class="tab" data-tab="settings" role="tab">⚙</button>
+  </nav>
+
+  <div id="status-bar" class="status-bar" hidden></div>
+
+  <main>
+    <!-- Tab 1: Current Site -->
+    <section id="tab-current" class="panel active">
+      <div class="site-head">
+        <div id="current-host" class="host-label">Seite wird geladen …</div>
+        <button id="toggle-add-btn" class="primary-sm" type="button">+ Speichern</button>
+      </div>
+
+      <form id="quick-add-form" class="card add-form" hidden>
+        <strong>Login für diese Seite speichern</strong>
+        <label>Name<input name="name" required maxlength="200" placeholder="z. B. GitHub"></label>
+        <label>Benutzername / E-Mail<input name="username" maxlength="320"></label>
+        <label>Passwort
+          <div class="row">
+            <input name="password" id="quick-pw" type="password" required maxlength="1000">
+            <button type="button" id="quick-gen">🎲</button>
+          </div>
+        </label>
+        <label>Website<input name="uri" type="url" maxlength="2048"></label>
+        <div class="row end">
+          <button type="button" id="quick-cancel" class="ghost-btn">Abbrechen</button>
+          <button type="submit" class="primary-sm">Speichern</button>
+        </div>
+      </form>
+
+      <div id="current-list" class="list"></div>
+      <p class="hint">Tipp: Mit <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>L</kbd> füllst du den obersten passenden Login sofort ein.</p>
+    </section>
+
+    <!-- Tab 2: Full Vault -->
+    <section id="tab-vault" class="panel">
+      <div class="row search-row">
+        <input id="vault-search" type="search" placeholder="Alle Passwörter durchsuchen …">
+        <select id="vault-folder">
+          <option value="">Alle Ordner</option>
+        </select>
+      </div>
+      <div id="vault-list" class="list"></div>
+    </section>
+
+    <!-- Tab 3: Password Generator -->
+    <section id="tab-generator" class="panel">
+      <div class="card">
+        <div class="gen-output" id="gen-output"></div>
+        <div class="row" style="margin-top:10px">
+          <button type="button" id="gen-copy" class="primary-sm" style="flex:1">Passwort kopieren</button>
+          <button type="button" id="gen-refresh" class="ghost-btn">↻ Neu</button>
+        </div>
+      </div>
+      <div class="card gen-controls">
+        <label>Länge: <strong id="gen-len-val">20</strong>
+          <input id="gen-len" type="range" min="8" max="64" value="20">
+        </label>
+        <label class="check"><input id="gen-upper" type="checkbox" checked> Großbuchstaben (A–Z)</label>
+        <label class="check"><input id="gen-lower" type="checkbox" checked> Kleinbuchstaben (a–z)</label>
+        <label class="check"><input id="gen-num" type="checkbox" checked> Zahlen (0–9)</label>
+        <label class="check"><input id="gen-sym" type="checkbox" checked> Sonderzeichen (!@#$…)</label>
+      </div>
+    </section>
+
+    <!-- Tab 4: Settings -->
+    <section id="tab-settings" class="panel">
+      <form id="settings-form" class="card settings-form">
+        <label>SAL-Server-Adresse
+          <input id="set-server" type="url" placeholder="https://example.local" required>
+        </label>
+        <label>Erweiterungs-Token <small>(empfohlen – aus Passwortmanager → Einstellungen)</small>
+          <input id="set-token" type="password" placeholder="salpw_...">
+        </label>
+        <label class="check">
+          <input id="set-inline" type="checkbox" checked>
+          Schlüssel-Symbol direkt in Login-Feldern anzeigen
+        </label>
+        <label class="check">
+          <input id="set-saveprompt" type="checkbox" checked>
+          Beim Anmelden fragen, ob neue Passwörter gespeichert werden sollen
+        </label>
+        <label class="check">
+          <input id="set-passkeys" type="checkbox" checked>
+          Passkeys (WebAuthn) im SAL-Tresor speichern &amp; zum Anmelden anbieten
+        </label>
+        <div class="row end">
+          <button type="button" id="test-conn-btn" class="ghost-btn">Verbindung testen</button>
+          <button type="submit" class="primary-sm">Speichern</button>
+        </div>
+        <p id="settings-msg" class="settings-msg"></p>
+      </form>
+    </section>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>

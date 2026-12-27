@@ -1,0 +1,265 @@
+/* SAL Übertragungen & Co-Inhaber */
+:root {
+  --sal-ct-bg: #ffffff;
+  --sal-ct-surface: #f8fafc;
+  --sal-ct-border: #e2e8f0;
+  --sal-ct-text: #0f172a;
+  --sal-ct-muted: #475569;
+  --sal-ct-accent: #be123c;
+  --sal-ct-accent-hover: #e11d48;
+}
+
+html[data-theme="dark"] {
+  --sal-ct-bg: #16161c;
+  --sal-ct-surface: #1f1f27;
+  --sal-ct-border: #2e2e38;
+  --sal-ct-text: #f4f4f5;
+  --sal-ct-muted: #a1a1aa;
+}
+
+.sal-ct-card {
+  margin: 16px 0 22px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: var(--sal-ct-bg);
+  border: 1px solid var(--sal-ct-border);
+  color: var(--sal-ct-text);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+
+.sal-ct-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.sal-ct-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.sal-ct-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.sal-ct-tab {
+  padding: 6px 13px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--sal-ct-border) !important;
+  background: var(--sal-ct-surface) !important;
+  color: var(--sal-ct-text) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+
+.sal-ct-tab.is-active {
+  background: var(--sal-ct-accent) !important;
+  border-color: var(--sal-ct-accent-hover) !important;
+  color: #ffffff !important;
+}
+
+.sal-ct-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(190, 18, 60, 0.12);
+  color: #be123c;
+}
+
+.sal-ct-badge.is-co {
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
+}
+
+.sal-ct-badge.is-ok {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.sal-ct-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sal-ct-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: var(--sal-ct-surface);
+  border: 1px solid var(--sal-ct-border);
+}
+
+.sal-ct-row-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 220px;
+  flex: 1;
+}
+
+.sal-ct-row-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sal-ct-row-meta {
+  font-size: 12px;
+  color: var(--sal-ct-muted);
+}
+
+.sal-ct-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sal-ct-btn {
+  padding: 6px 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--sal-ct-border) !important;
+  background: var(--sal-ct-bg) !important;
+  color: var(--sal-ct-text) !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+
+.sal-ct-btn:hover {
+  border-color: var(--sal-ct-accent) !important;
+}
+
+.sal-ct-btn.is-primary {
+  background: var(--sal-ct-accent) !important;
+  border-color: var(--sal-ct-accent-hover) !important;
+  color: #ffffff !important;
+}
+
+.sal-ct-btn.is-ok {
+  background: #15803d !important;
+  border-color: #16a34a !important;
+  color: #ffffff !important;
+}
+
+.sal-ct-btn.is-danger {
+  background: #b91c1c !important;
+  border-color: #dc2626 !important;
+  color: #ffffff !important;
+}
+
+.sal-ct-empty {
+  padding: 18px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--sal-ct-muted);
+  border: 1px dashed var(--sal-ct-border);
+  border-radius: 10px;
+}
+
+/* Modal für Übertragung */
+dialog.sal-ct-dialog {
+  width: min(500px, 94vw);
+  padding: 0;
+  border-radius: 16px;
+  border: 1px solid var(--sal-ct-border);
+  background: var(--sal-ct-bg);
+  color: var(--sal-ct-text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+dialog.sal-ct-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.sal-ct-dlg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--sal-ct-border);
+  font-weight: 800;
+}
+
+.sal-ct-dlg-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Upload-Dialog Co-Inhaber Box */
+.sal-ct-upload-box {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(37, 99, 235, 0.08);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sal-ct-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sal-ct-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sal-ct-chip button {
+  border: none !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  padding: 0 2px !important;
+  cursor: pointer;
+  font-weight: 900;
+}
+
+
+/* Kompakter Filter direkt über der Studio-Videotabelle */
+.sal-ct-filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+
+.sal-ct-filter-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sal-ct-muted);
+  margin-right: 4px;
+}
+
+.sal-ct-co-row {
+  background: rgba(37, 99, 235, 0.04);
+}

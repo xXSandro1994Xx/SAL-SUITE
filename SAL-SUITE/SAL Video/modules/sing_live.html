@@ -1,0 +1,1260 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sing einen Song – Online-Karaoke Livestream · SAL Videos</title>
+<style>
+:root{
+  --bg:#080c17;--panel:#111827;--panel2:#1e293b;--border:rgba(255,255,255,.11);
+  --text:#f8fafc;--muted:#94a3b8;--accent:#8b5cf6;--accent2:#ec4899;--mint:#5eead4;--ok:#22c55e;--danger:#ef4444;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(circle at top,#1b1742 0%,#080c17 55%);color:var(--text);min-height:100vh}
+a{color:inherit;text-decoration:none}
+button,input,select{font:inherit}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:rgba(8,12,23,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:30;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(139,92,246,.22);border:1px solid rgba(139,92,246,.45);color:#e9d5ff}
+.pill.live{background:rgba(239,68,68,.24);border-color:rgba(239,68,68,.6);color:#fecaca}
+.pill.mint{background:rgba(45,212,191,.18);border-color:rgba(94,234,212,.45);color:#99f6e4}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 14px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);cursor:pointer;font-weight:650;transition:.15s}
+.btn:hover{filter:brightness(1.14)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#fff}
+.btn.ok{background:#16a34a;border:none;color:#fff}
+.btn.danger{background:#dc2626;border:none;color:#fff}
+.btn.sm{padding:6px 10px;font-size:12.5px;border-radius:8px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.wrap{max-width:1520px;margin:0 auto;padding:16px}
+
+/* Lobby */
+.lobby-grid{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+@media(max-width:920px){.lobby-grid{grid-template-columns:1fr}}
+.card{background:rgba(17,24,39,.92);border:1px solid var(--border);border-radius:16px;padding:16px}
+.card h2,.card h3{margin:0 0 10px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:11px;font-size:13.5px;color:var(--muted)}
+.field input,.field select{padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:#0b1120;color:var(--text)}
+.rooms-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.room-tile{background:linear-gradient(160deg,#1e1b4b,#111827);border:1px solid rgba(139,92,246,.35);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px}
+
+/* Livestream Stage Layout */
+.stage-layout{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:16px;align-items:start}
+@media(max-width:1140px){.stage-layout{grid-template-columns:1fr}}
+.stage-box{position:relative;aspect-ratio:16/9;min-height:440px;width:100%;border-radius:18px;overflow:hidden;background:#030712;border:1px solid rgba(139,92,246,.42);box-shadow:0 18px 50px rgba(0,0,0,.55)}
+
+/* Sänger-Spotlight GROSS im Vordergrund */
+.spotlight-grid{position:absolute;inset:0;display:grid;gap:4px;background:#030712;z-index:2}
+.spotlight-grid.cnt-1{grid-template-columns:1fr}
+.spotlight-grid.cnt-2{grid-template-columns:1fr 1fr}
+.spotlight-grid.cnt-3,.spotlight-grid.cnt-4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.cam-tile{position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(circle at 35% 30%,#27215e,#090d1a 75%);display:flex;align-items:center;justify-content:center}
+.cam-tile video{width:100%;height:100%;object-fit:cover;display:block}
+.cam-tile.is-local video{transform:scaleX(-1)}
+.cam-tile-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:18px;color:#cbd5e1}
+.cam-tile-avatar{width:84px;height:84px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;font-size:34px;font-weight:900;color:#fff;box-shadow:0 8px 26px rgba(139,92,246,.45)}
+.cam-tile-name{position:absolute;left:12px;bottom:12px;padding:5px 11px;border-radius:999px;background:rgba(5,9,20,.78);border:1px solid rgba(255,255,255,.18);font-size:13px;font-weight:750;display:flex;align-items:center;gap:6px;z-index:4}
+.cam-dot{width:8px;height:8px;border-radius:50%;background:#ef4444;display:inline-block}
+
+/* Media / Video Layer (kompaktes PiP oben rechts, damit Sänger groß im Vordergrund bleibt – oder tauschbar!) */
+.media-pip{position:absolute;right:14px;top:60px;width:270px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000;border:2px solid rgba(94,234,212,.6);box-shadow:0 12px 32px rgba(0,0,0,.7);z-index:9;transition:all .2s}
+.media-pip[hidden]{display:none!important}
+.media-pip video,.media-pip iframe,.media-pip #ytStageHost{width:100%;height:100%;border:0;object-fit:contain;display:block}
+.media-pip-tag{position:absolute;left:7px;top:7px;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:rgba(0,0,0,.75);color:#99f6e4;pointer-events:none;z-index:3}
+/* Swap mode: Video groß im Hintergrund, Sänger als PiP unten rechts */
+.stage-box.video-main .media-pip{inset:0;width:100%;height:100%;top:0;right:0;border-radius:0;border:0;z-index:2}
+.stage-box.video-main .spotlight-grid{inset:auto;right:14px;bottom:56px;width:280px;height:190px;border-radius:14px;overflow:hidden;border:2px solid rgba(236,72,153,.85);box-shadow:0 12px 30px rgba(0,0,0,.7);z-index:10}
+
+/* Stage Overlays */
+.stage-top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;z-index:12;pointer-events:none}
+.stage-top>*{pointer-events:auto}
+.stage-info-card{background:rgba(5,9,20,.78);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:8px 13px;max-width:64%}
+.stage-info-title{font-size:15px;font-weight:800;line-height:1.2}
+.stage-info-sub{font-size:12.5px;color:#cbd5e1;margin-top:2px}
+
+.lyrics-overlay{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);width:min(86%,860px);text-align:center;z-index:11;pointer-events:none;display:grid;gap:6px;justify-items:center}
+.lyric-active{font-size:clamp(20px,2.5vw,34px);font-weight:900;line-height:1.22;color:#fff;background:rgba(5,9,20,.76);padding:8px 20px;border-radius:14px;border:1px solid rgba(255,255,255,.14);text-shadow:0 2px 12px rgba(0,0,0,.9)}
+.lyric-active:empty{display:none}
+.lyric-next{font-size:clamp(14px,1.5vw,20px);font-weight:650;color:rgba(226,232,240,.9);background:rgba(5,9,20,.58);padding:4px 14px;border-radius:10px}
+.lyric-next:empty{display:none}
+
+.stage-bottom{position:absolute;left:12px;right:12px;bottom:10px;display:flex;align-items:center;gap:10px;z-index:12}
+.stage-progress{flex:1;height:6px;background:rgba(255,255,255,.18);border-radius:999px;overflow:hidden}
+.stage-progress-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--mint),var(--accent2));transition:width .25s linear}
+
+.backstage-strip{position:absolute;left:12px;bottom:52px;display:flex;gap:8px;z-index:10;max-width:45%;overflow-x:auto}
+.mini-cam{width:110px;aspect-ratio:4/3;border-radius:10px;overflow:hidden;border:1.5px solid rgba(255,255,255,.25);background:#0b1120;position:relative;flex:none}
+.mini-cam video{width:100%;height:100%;object-fit:cover}
+.mini-cam span{position:absolute;left:4px;bottom:4px;font-size:10px;font-weight:700;background:rgba(0,0,0,.72);padding:1px 5px;border-radius:6px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.float-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:15}
+.float-emoji{position:absolute;bottom:34px;font-size:32px;animation:floatUp 2.6s ease-out forwards}
+@keyframes floatUp{0%{transform:translateY(0) scale(.8);opacity:1}100%{transform:translateY(-280px) scale(1.4);opacity:0}}
+
+.controls-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:11px 14px;background:rgba(17,24,39,.92);border:1px solid var(--border);border-radius:14px}
+.ctrl-group{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.star-btn{background:transparent;border:1px solid rgba(250,204,21,.4);color:#fde047;border-radius:8px;padding:5px 9px;cursor:pointer;font-weight:700}
+.star-btn:hover{background:rgba(250,204,21,.22)}
+
+/* Sidebar */
+.side-tabs{display:flex;gap:6px;margin-bottom:12px}
+.side-tabs button{flex:1;padding:8px 6px;border-radius:10px;border:1px solid var(--border);background:#0b1120;color:var(--muted);cursor:pointer;font-weight:700;font-size:12.5px}
+.side-tabs button.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none}
+.src-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px}
+.src-tabs button{padding:7px 4px;border-radius:9px;border:1px solid var(--border);background:#0b1120;color:var(--muted);cursor:pointer;font-weight:700;font-size:11.5px;text-align:center}
+.src-tabs button.active{background:#153435;border-color:var(--mint);color:var(--mint)}
+.mode-pick{display:flex;gap:6px;margin-bottom:10px;align-items:center;flex-wrap:wrap;background:#0b1120;border:1px solid var(--border);border-radius:10px;padding:7px 9px;font-size:12.5px}
+.list-scroll{max-height:410px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.row-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;border-radius:11px;background:#0b1120;border:1px solid var(--border)}
+.row-item.on-stage{border-color:#ec4899;background:rgba(236,72,153,.14)}
+.src-badge{display:inline-block;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:750;background:#1e293b;color:#cbd5e1;margin-right:4px}
+.src-badge.yt{background:#4c1d2c;color:#fda4af}
+.src-badge.sal{background:#1e1b4b;color:#c4b5fd}
+.src-badge.ch{background:#064e3b;color:#6ee7b7}
+.src-badge.up{background:#3b1d0a;color:#fde68a}
+.preview-box{margin-bottom:10px;padding:8px;border-radius:12px;background:#090e1c;border:1px solid #334155}
+.preview-box iframe,.preview-box video{width:100%;aspect-ratio:16/9;border:0;border-radius:8px;display:block}
+.preview-box audio{width:100%}
+.chat-box{height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:8px;background:#0b1120;border-radius:10px;border:1px solid var(--border);margin-bottom:8px;font-size:13px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1e293b;border:1px solid var(--mint);color:#fff;padding:10px 18px;border-radius:12px;font-weight:650;z-index:99;display:none;max-width:92vw}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span>🎙️ Sing einen Song</span>
+    <span class="pill mint">Online-Karaoke Live</span>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <a class="btn sm" href="__PREFIX__/sing-live">🏠 Lobby</a>
+    <a class="btn sm" href="__PREFIX__/karaoke">🎤 Karaoke</a>
+    <a class="btn sm" href="__PREFIX__/">← SAL Videos</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- LOBBY VIEW -->
+  <section id="lobbyView" hidden>
+    <div class="lobby-grid">
+      <div class="card">
+        <h2>🎙️ Online-Karaoke Livestream starten</h2>
+        <p style="color:var(--muted);font-size:13.5px;margin-top:0">Singt live abwechselnd oder gemeinsam im Duett – der aktive Sänger ist immer groß im Vordergrund! Musik aus YouTube, SAL Music, Kanälen oder eigenem Audio/Video-Upload.</p>
+        <form id="createRoomForm">
+          <label class="field">Titel der Live-Show
+            <input id="roomTitleInput" maxlength="80" placeholder="z. B. Online-Karaoke Freitagabend!" required>
+          </label>
+          <label class="field">Ablauf-Modus
+            <select id="roomModeInput">
+              <option value="rotation">🔄 Im Wechsel (Solo &amp; optionale Duette)</option>
+              <option value="open_duet">🤝 Gemeinsam singen (offene Duett-Session)</option>
+            </select>
+          </label>
+          <label class="field">Sichtbarkeit
+            <select id="roomVisInput">
+              <option value="public">🌍 Öffentlich (in der Lobby sichtbar)</option>
+              <option value="unlisted">🔗 Nur per Einladungs-Link</option>
+            </select>
+          </label>
+          <button type="submit" class="btn primary" style="width:100%">🔴 Livestream jetzt eröffnen</button>
+        </form>
+        <p id="lobbyLoginHint" style="color:#fbbf24;font-size:13px;margin:10px 0 0" hidden>Zum Starten einer eigenen Show bitte zuerst in SAL Videos anmelden. Mitsingen &amp; Zuschauen geht auch als Gast!</p>
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <h2 style="margin:0">🔴 Aktuelle Online-Karaoke Shows</h2>
+          <button type="button" class="btn sm" id="refreshRoomsBtn">🔄 Aktualisieren</button>
+        </div>
+        <div id="roomsGrid" class="rooms-grid">
+          <p style="color:var(--muted)">Lade aktive Räume …</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROOM / LIVESTREAM STAGE VIEW -->
+  <section id="roomView" hidden>
+    <div class="stage-layout">
+      <div>
+        <div class="stage-box" id="stageBox">
+          <div class="float-layer" id="floatLayer"></div>
+
+          <!-- SÄNGER GROSS IM VORDERGRUND (Solo 1x, Duett 2x, Gruppe bis 4x) -->
+          <div class="spotlight-grid cnt-1" id="spotlightGrid">
+            <div class="cam-tile">
+              <div class="cam-tile-empty">
+                <div class="cam-tile-avatar">🎤</div>
+                <strong style="font-size:18px">Bühne bereit!</strong>
+                <span style="font-size:13.5px;color:#94a3b8">Schalte unten deine Kamera ein &amp; melde rechts einen Song an.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- MUSIKVIDEO / YOUTUBE PIP (kompakt oben rechts, Sänger bleibt groß im Vordergrund) -->
+          <div class="media-pip" id="mediaPip" hidden>
+            <span class="media-pip-tag" id="mediaPipTag">🎬 Musikvideo</span>
+            <video id="stageVideoEl" playsinline hidden></video>
+            <div id="ytStageHost" hidden></div>
+          </div>
+
+          <!-- WEITERE GÄSTE-KAMERAS (Backstage-Streifen) -->
+          <div class="backstage-strip" id="backstageStrip"></div>
+
+          <!-- TOP OVERLAY -->
+          <div class="stage-top">
+            <div class="stage-info-card">
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px">
+                <span class="pill live">🔴 LIVE</span>
+                <span class="pill" id="stageViewerCount">👥 1</span>
+                <span class="pill mint" id="stageSingerBadge">🎤 Bühne frei</span>
+              </div>
+              <div class="stage-info-title" id="stageSongTitle">Noch kein Song aktiv</div>
+              <div class="stage-info-sub" id="stageSongArtist">Wähle rechts Musik von YouTube, SAL Music, Kanal oder Upload</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn sm" id="swapStageBtn" hidden title="Video und Sänger-Vordergrund tauschen">🔄 Tauschen</button>
+              <button type="button" class="btn sm" id="copyInviteBtn">🔗 Einladen</button>
+              <button type="button" class="btn sm" id="fullscreenBtn">⛶ Vollbild</button>
+              <button type="button" class="btn sm danger" id="endRoomBtn" hidden>⏹️ Beenden</button>
+            </div>
+          </div>
+
+          <!-- KARAOKE LYRICS OVERLAY -->
+          <div class="lyrics-overlay" id="lyricsOverlay">
+            <div class="lyric-active" id="lyricActive"></div>
+            <div class="lyric-next" id="lyricNext"></div>
+          </div>
+
+          <!-- PROGRESS BAR -->
+          <div class="stage-bottom">
+            <div class="stage-progress"><div class="stage-progress-fill" id="stageProgressFill"></div></div>
+            <small id="stageTimeLabel" style="color:#e2e8f0;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.6);padding:2px 7px;border-radius:8px">0:00</small>
+          </div>
+        </div>
+
+        <!-- CONTROLS BAR -->
+        <div class="controls-bar">
+          <div class="ctrl-group">
+            <button type="button" class="btn ok sm" id="toggleCamBtn">📷 Kamera &amp; Mikro an</button>
+            <button type="button" class="btn sm" id="toggleMuteBtn" hidden>🎙️ Mikro aktiv</button>
+            <button type="button" class="btn primary sm" id="joinActiveDuetBtn" hidden>🤝 Live mitsingen!</button>
+            <span id="hostControls" style="display:none;gap:6px;align-items:center;flex-wrap:wrap">
+              <button type="button" class="btn primary sm" id="hostPlayBtn">▶️ Start</button>
+              <button type="button" class="btn sm" id="hostPauseBtn">⏸️ Pause</button>
+              <button type="button" class="btn sm" id="hostNextBtn">⏭️ Nächster Sänger</button>
+              <label id="vocalVolWrap" style="font-size:12px;color:var(--muted);display:none;align-items:center;gap:4px">
+                Stimme <input type="range" id="vocalVolSlider" min="0" max="100" value="15" style="width:72px">
+              </label>
+            </span>
+          </div>
+          <div class="ctrl-group">
+            <button type="button" class="btn sm" data-react="👏">👏</button>
+            <button type="button" class="btn sm" data-react="🔥">🔥</button>
+            <button type="button" class="btn sm" data-react="⭐">⭐</button>
+            <button type="button" class="btn sm" data-react="❤️">❤️</button>
+            <button type="button" class="btn sm" data-react="🎤">🎤</button>
+            <span style="margin-left:4px;display:inline-flex;gap:3px;align-items:center" title="Auftritt bewerten">
+              <button type="button" class="star-btn" data-stars="1">1★</button>
+              <button type="button" class="star-btn" data-stars="3">3★</button>
+              <button type="button" class="star-btn" data-stars="5">5★</button>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- SIDEBAR -->
+      <aside class="card">
+        <div class="side-tabs">
+          <button type="button" class="active" data-stab="music">🎵 Musik</button>
+          <button type="button" data-stab="queue">📋 Bühne (<span id="qCountBadge">0</span>)</button>
+          <button type="button" data-stab="chat">💬 Chat</button>
+        </div>
+
+        <!-- TAB 1: MUSIK-QUELLEN -->
+        <div id="paneMusic">
+          <label class="field" style="margin-bottom:8px">Dein Bühnenname
+            <input id="singerNameInput" maxlength="40" placeholder="Dein Name / Künstlername">
+          </label>
+          <div class="mode-pick">
+            <label style="display:flex;align-items:center;gap:5px;cursor:pointer">
+              <input type="radio" name="singStyle" value="solo" checked> 👤 Solo (im Wechsel)
+            </label>
+            <label style="display:flex;align-items:center;gap:5px;cursor:pointer">
+              <input type="radio" name="singStyle" value="duet"> 🤝 Duett / Zusammen
+            </label>
+            <select id="duetSizeSel" hidden style="padding:3px 6px;border-radius:7px;background:#1e293b;color:#fff;border:1px solid var(--border)">
+              <option value="2">2 Sänger</option>
+              <option value="3">3 Sänger</option>
+              <option value="4">4 Sänger</option>
+            </select>
+          </div>
+
+          <div class="src-tabs">
+            <button type="button" class="active" data-msrc="youtube">📺 YouTube</button>
+            <button type="button" data-msrc="sal">🎵 SAL Music</button>
+            <button type="button" data-msrc="channel">📁 Kanäle</button>
+            <button type="button" data-msrc="upload">⬆ Upload</button>
+          </div>
+
+          <div id="previewSlot"></div>
+
+          <!-- YouTube -->
+          <div id="srcPaneYoutube">
+            <div style="display:flex;gap:6px;margin-bottom:8px">
+              <input id="ytSearchInput" placeholder="Song oder Karaoke auf YouTube suchen …" style="flex:1;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:#0b1120;color:#fff">
+              <button type="button" class="btn primary sm" id="ytSearchBtn">🔍</button>
+            </div>
+            <div id="ytResultsList" class="list-scroll"><p style="color:var(--muted);font-size:13px">Gib einen Songnamen ein, um YouTube-Karaoke oder Musikvideos zu finden.</p></div>
+          </div>
+
+          <!-- SAL Music -->
+          <div id="srcPaneSal" hidden>
+            <div style="display:flex;gap:6px;margin-bottom:8px">
+              <input id="salSearchInput" placeholder="SAL Music durchsuchen …" style="flex:1;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:#0b1120;color:#fff">
+              <button type="button" class="btn primary sm" id="salSearchBtn">🔍</button>
+            </div>
+            <div id="salResultsList" class="list-scroll"><p style="color:var(--muted);font-size:13px">Durchsuche SAL Music nach Songs &amp; Instrumentals.</p></div>
+          </div>
+
+          <!-- Kanäle (Eigener & Öffentlich) -->
+          <div id="srcPaneChannel" hidden>
+            <div style="display:flex;gap:6px;margin-bottom:8px">
+              <button type="button" class="btn sm primary" id="chScopePublicBtn" style="flex:1">🌍 Öffentliche Kanäle</button>
+              <button type="button" class="btn sm" id="chScopeMineBtn" style="flex:1">🔒 Eigener Kanal</button>
+            </div>
+            <input id="chSearchInput" placeholder="Kanal-Videos filtern …" style="width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:#0b1120;color:#fff;margin-bottom:8px">
+            <div id="chResultsList" class="list-scroll"><p style="color:var(--muted);font-size:13px">Lade Kanal-Videos …</p></div>
+          </div>
+
+          <!-- Upload (WAV, MP3, Video) -->
+          <div id="srcPaneUpload" hidden>
+            <p style="color:var(--muted);font-size:12.5px;margin:0 0 8px">Lade direkt eine eigene <strong>Audio-Datei</strong> (WAV, MP3, M4A, OGG, FLAC) oder ein <strong>Video</strong> (MP4, WebM, MOV · max. 150 MB) hoch.</p>
+            <label class="field">Songtitel (optional)
+              <input id="upTitleInput" maxlength="120" placeholder="z. B. Mein Karaoke-Track">
+            </label>
+            <label class="field">Datei auswählen (Audio oder Video)
+              <input type="file" id="upFileInput" accept="audio/*,video/*,.wav,.mp3,.m4a,.ogg,.flac,.mp4,.webm,.mov">
+            </label>
+            <button type="button" class="btn primary" id="upSubmitBtn" style="width:100%">⬆ Hochladen &amp; auf Warteliste setzen</button>
+            <p id="upStatusText" style="color:var(--muted);font-size:12.5px;margin:8px 0 0"></p>
+          </div>
+        </div>
+
+        <!-- TAB 2: WARTELISTE & TEILNEHMER -->
+        <div id="paneQueue" hidden>
+          <div id="queueList" class="list-scroll"><p style="color:var(--muted)">Noch keine Songs angemeldet.</p></div>
+          <hr style="border:0;border-top:1px solid var(--border);margin:14px 0">
+          <h4 style="margin:0 0 8px">👥 Gäste im Raum (<span id="peersCountLbl">0</span>)</h4>
+          <div id="peersList" style="display:flex;flex-direction:column;gap:6px;max-height:180px;overflow-y:auto"></div>
+        </div>
+
+        <!-- TAB 3: CHAT & RANKING -->
+        <div id="paneChat" hidden>
+          <h4 style="margin:0 0 8px">🏆 Live-Bestenliste</h4>
+          <div id="scoreboardList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px"></div>
+          <h4 style="margin:0 0 8px">💬 Live-Chat</h4>
+          <div id="chatBox" class="chat-box"></div>
+          <form id="chatForm" style="display:flex;gap:6px">
+            <input id="chatInput" maxlength="240" placeholder="Nachricht in die Show …" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:#0b1120;color:#fff">
+            <button type="submit" class="btn primary sm">➤</button>
+          </form>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<audio id="instAudio" crossorigin="anonymous" preload="auto"></audio>
+<audio id="vocAudio" crossorigin="anonymous" preload="auto"></audio>
+<audio id="plainAudio" crossorigin="anonymous" preload="auto"></audio>
+<div class="toast" id="toast"></div>
+
+<script>
+const BOOT = __SING_LIVE_BOOT__;
+const PREFIX = BOOT.prefix || '';
+const ROOM_CODE = BOOT.room_code || '';
+const PEER_ID = (() => {
+  let id = sessionStorage.getItem('sal_sing_peer');
+  if (!id) {
+    id = 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+    sessionStorage.setItem('sal_sing_peer', id);
+  }
+  return id;
+})();
+
+const $ = id => document.getElementById(id);
+function esc(s){return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(t._tm);t._tm=setTimeout(()=>t.style.display='none',3500);}
+async function api(path, opts={}){
+  const r = await fetch(PREFIX + path, {
+    method: opts.method || 'GET',
+    headers: opts.body ? {'Content-Type':'application/json'} : undefined,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+    credentials: 'same-origin'
+  });
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.detail || d.error || ('HTTP ' + r.status));
+  return d;
+}
+
+const SRC_LABEL = {
+  youtube: '<span class="src-badge yt">📺 YouTube</span>',
+  sal_music: '<span class="src-badge sal">🎵 SAL Music</span>',
+  karaoke: '<span class="src-badge ch">🎤 Karaoke</span>',
+  channel_video: '<span class="src-badge ch">📁 Kanal</span>',
+  upload_audio: '<span class="src-badge up">⬆ Audio</span>',
+  upload_video: '<span class="src-badge up">⬆ Video</span>',
+};
+
+// ---------------- LOBBY ----------------
+async function initLobby(){
+  $('lobbyView').hidden = false;
+  if (!BOOT.user) $('lobbyLoginHint').hidden = false;
+  async function loadRooms(){
+    try {
+      const {rooms} = await api('/api/sing-live/rooms');
+      if (!rooms.length) {
+        $('roomsGrid').innerHTML = '<p style="color:var(--muted)">Aktuell läuft noch keine öffentliche Show. Starte links den ersten Online-Karaoke-Livestream!</p>';
+        return;
+      }
+      $('roomsGrid').innerHTML = rooms.map(r => `
+        <div class="room-tile">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="pill live">🔴 LIVE</span>
+            <span style="font-size:12px;color:var(--muted)">👥 ${r.viewers||0} · 📋 ${r.waiting_count||0}</span>
+          </div>
+          <strong style="font-size:17px">${esc(r.title)}</strong>
+          <small style="color:var(--muted)">Host: ${esc(r.host_name)} · ${r.mode==='open_duet'?'🤝 Offenes Duett':'🔄 Im Wechsel'}</small>
+          <small style="color:#e2e8f0">${r.active_song_title ? '🎤 ' + esc(r.active_singer_name) + ' singt: ' + esc(r.active_song_title) : '🎵 Bühne frei – Song anmelden!'}</small>
+          <a class="btn primary sm" href="${PREFIX}/sing-live/${esc(r.code)}" style="margin-top:6px">🎙️ Mitsingen / Zuschauen</a>
+        </div>
+      `).join('');
+    } catch(e){ $('roomsGrid').innerHTML = '<p style="color:#fca5a5">'+esc(e.message)+'</p>'; }
+  }
+  $('refreshRoomsBtn').onclick = loadRooms;
+  $('createRoomForm').onsubmit = async ev => {
+    ev.preventDefault();
+    try {
+      const res = await api('/api/sing-live/rooms', {
+        method:'POST',
+        body:{
+          title:$('roomTitleInput').value.trim(),
+          visibility:$('roomVisInput').value,
+          mode:$('roomModeInput').value
+        }
+      });
+      location.href = res.url;
+    } catch(e){ toast(e.message); }
+  };
+  loadRooms();
+}
+
+// ---------------- YOUTUBE IFRAME API ----------------
+let ytApiReady = false, ytPlayer = null, ytLoadedId = '';
+window.onYouTubeIframeAPIReady = () => { ytApiReady = true; };
+function ensureYtApi(){
+  if (window.YT && window.YT.Player) { ytApiReady = true; return; }
+  if (document.getElementById('ytIframeApiScript')) return;
+  const s = document.createElement('script');
+  s.id = 'ytIframeApiScript';
+  s.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(s);
+}
+
+// ---------------- LIVE ROOM ----------------
+let roomState = null;
+let loadedMediaKey = '';
+let lyrics = [];
+let lastSignalId = 0;
+let localStream = null;
+let micMuted = false;
+const senderPcs = new Map();     // remotePeerId -> RTCPeerConnection (sending our cam)
+const receiverPcs = new Map();   // remotePeerId -> RTCPeerConnection (receiving their cam)
+const remoteStreams = new Map(); // remotePeerId -> MediaStream
+const ICE_CFG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+function myDisplayName(){ return $('singerNameInput')?.value.trim() || BOOT.user?.name || 'Gast'; }
+function peerName(pid){
+  if (pid === PEER_ID) return myDisplayName();
+  const r = roomState?.room;
+  if (r?.active_singer_peer === pid && r.active_singer_name) return r.active_singer_name;
+  const co = (r?.active_co_singers_list || []).find(c => c.peer_id === pid);
+  if (co?.name) return co.name;
+  const p = (roomState?.peers || []).find(x => x.peer_id === pid);
+  return p?.display_name || 'Gast';
+}
+
+function spawnEmoji(emoji){
+  const el = document.createElement('div');
+  el.className = 'float-emoji';
+  el.textContent = emoji;
+  el.style.left = (15 + Math.random()*65) + '%';
+  $('floatLayer').appendChild(el);
+  setTimeout(()=>el.remove(), 2700);
+}
+
+function appendChat(sender, text){
+  const box = $('chatBox');
+  const div = document.createElement('div');
+  div.innerHTML = `<strong style="color:#c4b5fd">${esc(sender)}:</strong> ${esc(text)}`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendSignal(toPeer, kind, payload){
+  try {
+    await api(`/api/sing-live/rooms/${ROOM_CODE}/signal`, {
+      method:'POST',
+      body:{from_peer:PEER_ID, to_peer:toPeer, kind, payload}
+    });
+  } catch(_){}
+}
+
+function closeAllSenderPcs(){
+  for (const pc of senderPcs.values()) { try { pc.close(); } catch(_){} }
+  senderPcs.clear();
+}
+
+async function createOfferForPeer(remotePeerId){
+  if (!localStream || remotePeerId === PEER_ID) return;
+  if (senderPcs.has(remotePeerId)) { try { senderPcs.get(remotePeerId).close(); } catch(_){} }
+  const pc = new RTCPeerConnection(ICE_CFG);
+  senderPcs.set(remotePeerId, pc);
+  localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  pc.onicecandidate = ev => { if (ev.candidate) sendSignal(remotePeerId, 'ice', {candidate: ev.candidate, dir:'s2r'}); };
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await sendSignal(remotePeerId, 'offer', {sdp: pc.localDescription});
+}
+
+function renderSpotlight(){
+  const grid = $('spotlightGrid');
+  const strip = $('backstageStrip');
+  if (!grid) return;
+  const r = roomState?.room;
+  // Build ordered list of active stage singers (main + co-singers)
+  const stagePeers = [];
+  if (r?.active_singer_peer) stagePeers.push({peer_id: r.active_singer_peer, name: r.active_singer_name || peerName(r.active_singer_peer)});
+  for (const c of (r?.active_co_singers_list || [])) {
+    if (c.peer_id && !stagePeers.some(x => x.peer_id === c.peer_id)) {
+      stagePeers.push({peer_id: c.peer_id, name: c.name || peerName(c.peer_id)});
+    }
+  }
+  // If nobody is officially on stage yet, show whoever has an active camera (starting with local or remote)
+  let spotlightList = stagePeers.slice(0, 4);
+  if (!spotlightList.length) {
+    if (localStream) spotlightList.push({peer_id: PEER_ID, name: myDisplayName()});
+    for (const pid of remoteStreams.keys()) {
+      if (spotlightList.length < 4) spotlightList.push({peer_id: pid, name: peerName(pid)});
+    }
+  }
+
+  const cnt = Math.max(1, Math.min(4, spotlightList.length));
+  grid.className = 'spotlight-grid cnt-' + cnt;
+
+  if (!spotlightList.length) {
+    grid.innerHTML = `<div class="cam-tile"><div class="cam-tile-empty"><div class="cam-tile-avatar">🎤</div><strong style="font-size:19px">Bühne bereit!</strong><span style="font-size:13.5px;color:#94a3b8">Schalte unten deine Kamera ein &amp; wähle rechts Musik aus YouTube, SAL Music, Kanälen oder Upload.</span></div></div>`;
+  } else {
+    grid.innerHTML = '';
+    for (const sp of spotlightList) {
+      const tile = document.createElement('div');
+      const isMe = sp.peer_id === PEER_ID;
+      tile.className = 'cam-tile' + (isMe ? ' is-local' : '');
+      const stream = isMe ? localStream : remoteStreams.get(sp.peer_id);
+      const hasVideo = Boolean(stream && stream.getVideoTracks().length > 0);
+      if (hasVideo) {
+        const v = document.createElement('video');
+        v.autoplay = true;
+        v.playsInline = true;
+        v.muted = isMe;
+        v.srcObject = stream;
+        tile.appendChild(v);
+      } else {
+        const init = Array.from(sp.name || 'S')[0] || '🎤';
+        const hint = stream ? '🎙️ Live über Mikrofon (ohne Kamera)' : (isMe ? 'Klicke unten auf „Kamera & Mikro an“' : 'Warte auf Kamera-/Mikro-Signal …');
+        tile.innerHTML = `<div class="cam-tile-empty"><div class="cam-tile-avatar">${esc(init.toUpperCase())}</div><strong>${esc(sp.name)}</strong><span style="font-size:12.5px;color:#94a3b8">${hint}</span></div>`;
+        if (stream && !isMe) {
+          const a = document.createElement('audio');
+          a.autoplay = true;
+          a.srcObject = stream;
+          tile.appendChild(a);
+        }
+      }
+      const badge = document.createElement('div');
+      badge.className = 'cam-tile-name';
+      badge.innerHTML = `<span class="cam-dot"></span><span>${esc(sp.name)}${isMe ? ' (Du)' : ''}</span>`;
+      tile.appendChild(badge);
+      grid.appendChild(tile);
+    }
+  }
+
+  // Backstage strip: active cameras not currently in spotlight
+  if (strip) {
+    strip.innerHTML = '';
+    const spotIds = new Set(spotlightList.map(x => x.peer_id));
+    const extras = [];
+    if (localStream && !spotIds.has(PEER_ID)) extras.push({peer_id: PEER_ID, name: myDisplayName() + ' (Du)', stream: localStream, local: true});
+    for (const [pid, st] of remoteStreams.entries()) {
+      if (!spotIds.has(pid)) extras.push({peer_id: pid, name: peerName(pid), stream: st, local: false});
+    }
+    for (const ex of extras.slice(0, 4)) {
+      const box = document.createElement('div');
+      box.className = 'mini-cam';
+      const v = document.createElement('video');
+      v.autoplay = true; v.playsInline = true; v.muted = ex.local;
+      v.srcObject = ex.stream;
+      const lbl = document.createElement('span');
+      lbl.textContent = ex.name;
+      box.appendChild(v); box.appendChild(lbl);
+      strip.appendChild(box);
+    }
+  }
+}
+
+async function startLocalCamera(){
+  if (localStream) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast('Dein Browser erlaubt hier keinen Kamera-/Mikrofonzugriff (HTTPS erforderlich).');
+    return;
+  }
+  let audioOnly = false;
+  let lastErr = null;
+  const attempts = [
+    { video: { width: { ideal: 960 }, height: { ideal: 540 }, facingMode: 'user' }, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } },
+    { video: true, audio: true },
+    { video: false, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } },
+  ];
+  for (let i = 0; i < attempts.length; i++) {
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia(attempts[i]);
+      audioOnly = i === 2;
+      break;
+    } catch (e) {
+      lastErr = e;
+      if (e && (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError')) break;
+    }
+  }
+  if (!localStream) {
+    const msg = lastErr?.message || String(lastErr || 'Unbekannter Fehler');
+    toast('Kamera/Mikro blockiert oder belegt: ' + msg + ' (Tipp: andere Tabs/OBS schließen oder Browser-Berechtigung erlauben).');
+    return;
+  }
+  $('toggleCamBtn').textContent = audioOnly ? '🎙️ Nur Mikro aus' : '📷 Kamera aus';
+  $('toggleCamBtn').className = 'btn danger sm';
+  $('toggleMuteBtn').hidden = false;
+  renderSpotlight();
+  await sendSignal('*', 'cam_ready', { name: myDisplayName(), audio_only: audioOnly });
+  if (roomState?.peers) {
+    for (const p of roomState.peers) {
+      if (p.peer_id !== PEER_ID) createOfferForPeer(p.peer_id).catch(()=>{});
+    }
+  }
+  if (audioOnly) {
+    toast('🎙️ Kamera war belegt/nicht verfügbar – Mikrofon läuft live ohne Kamera!');
+  } else {
+    toast('📷 Kamera & Mikrofon sind LIVE!');
+  }
+}
+
+async function stopLocalCamera(){
+  if (!localStream) return;
+  localStream.getTracks().forEach(t => t.stop());
+  localStream = null;
+  closeAllSenderPcs();
+  $('toggleCamBtn').textContent = '📷 Kamera & Mikro an';
+  $('toggleCamBtn').className = 'btn ok sm';
+  $('toggleMuteBtn').hidden = true;
+  renderSpotlight();
+  await sendSignal('*', 'cam_stop', {});
+}
+
+async function handleSignal(sig){
+  if (sig.kind === 'reaction') { spawnEmoji(sig.payload?.emoji || '👏'); return; }
+  if (sig.kind === 'chat') { appendChat(sig.payload?.sender || 'Gast', sig.payload?.text || ''); return; }
+  if (sig.kind === 'stage_change') {
+    const coList = sig.payload?.co_singers || [];
+    const onStageNow = sig.payload?.singer_peer === PEER_ID || coList.some(c => c.peer_id === PEER_ID);
+    if (onStageNow && !localStream) {
+      toast('🎤 Du bist jetzt groß auf der Bühne! Kamera wird gestartet …');
+      startLocalCamera();
+    }
+    return;
+  }
+  if (sig.kind === 'viewer_join' && localStream) {
+    createOfferForPeer(sig.from_peer).catch(()=>{});
+    return;
+  }
+  if (sig.kind === 'cam_ready') {
+    await sendSignal(sig.from_peer, 'viewer_join', {});
+    return;
+  }
+  if (sig.kind === 'cam_stop') {
+    if (receiverPcs.has(sig.from_peer)) { try { receiverPcs.get(sig.from_peer).close(); } catch(_){} receiverPcs.delete(sig.from_peer); }
+    remoteStreams.delete(sig.from_peer);
+    renderSpotlight();
+    return;
+  }
+  if (sig.kind === 'offer') {
+    if (receiverPcs.has(sig.from_peer)) { try { receiverPcs.get(sig.from_peer).close(); } catch(_){} }
+    const pc = new RTCPeerConnection(ICE_CFG);
+    receiverPcs.set(sig.from_peer, pc);
+    pc.ontrack = ev => {
+      if (ev.streams && ev.streams[0]) {
+        remoteStreams.set(sig.from_peer, ev.streams[0]);
+        renderSpotlight();
+      }
+    };
+    pc.onicecandidate = ev => { if (ev.candidate) sendSignal(sig.from_peer, 'ice', {candidate: ev.candidate, dir:'r2s'}); };
+    await pc.setRemoteDescription(new RTCSessionDescription(sig.payload.sdp));
+    const ans = await pc.createAnswer();
+    await pc.setLocalDescription(ans);
+    await sendSignal(sig.from_peer, 'answer', {sdp: pc.localDescription});
+    return;
+  }
+  if (sig.kind === 'answer' && senderPcs.has(sig.from_peer)) {
+    const pc = senderPcs.get(sig.from_peer);
+    try { await pc.setRemoteDescription(new RTCSessionDescription(sig.payload.sdp)); } catch(_){}
+    return;
+  }
+  if (sig.kind === 'ice' && sig.payload?.candidate) {
+    const dir = sig.payload.dir;
+    const pc = dir === 'r2s' ? senderPcs.get(sig.from_peer) : (receiverPcs.get(sig.from_peer) || senderPcs.get(sig.from_peer));
+    if (pc) { try { await pc.addIceCandidate(new RTCIceCandidate(sig.payload.candidate)); } catch(_){} }
+  }
+}
+
+function stopAllMediaPlayers(){
+  for (const id of ['instAudio', 'vocAudio', 'plainAudio']) {
+    const a = $(id);
+    if (a) { a.pause(); a.removeAttribute('src'); a.load(); }
+  }
+  const v = $('stageVideoEl');
+  if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.hidden = true; }
+  if (ytPlayer) { try { ytPlayer.destroy(); } catch(_){} ytPlayer = null; ytLoadedId = ''; }
+  if ($('ytStageHost')) { $('ytStageHost').innerHTML = ''; $('ytStageHost').hidden = true; }
+  if ($('mediaPip')) $('mediaPip').hidden = true;
+  if ($('swapStageBtn')) $('swapStageBtn').hidden = true;
+}
+
+function currentPlaybackSeconds(){
+  const r = roomState?.room;
+  if (!r) return 0;
+  const st = r.active_source_type || 'karaoke';
+  if (st === 'karaoke' && roomState?.active_has_stems) return $('instAudio').currentTime || 0;
+  if (st === 'channel_video' || st === 'upload_video') return $('stageVideoEl').currentTime || 0;
+  if (st === 'sal_music' || st === 'upload_audio') return $('plainAudio').currentTime || 0;
+  if (st === 'youtube' && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') return ytPlayer.getCurrentTime() || 0;
+  return 0;
+}
+
+function currentPlaybackDuration(){
+  const r = roomState?.room;
+  if (!r) return 0;
+  const st = r.active_source_type || 'karaoke';
+  if (st === 'karaoke' && roomState?.active_has_stems) return $('instAudio').duration || 0;
+  if (st === 'channel_video' || st === 'upload_video') return $('stageVideoEl').duration || 0;
+  if (st === 'sal_music' || st === 'upload_audio') return $('plainAudio').duration || 0;
+  if (st === 'youtube' && ytPlayer && typeof ytPlayer.getDuration === 'function') return ytPlayer.getDuration() || 0;
+  return 0;
+}
+
+function syncAudioAndLyrics(state){
+  const r = state.room;
+  const st = r.active_source_type || 'karaoke';
+  const ref = r.active_source_ref || r.active_video_id || '';
+  const key = ref ? (st + ':' + ref + ':' + (state.active_has_stems ? '1' : '0')) : '';
+
+  if ($('vocalVolWrap')) $('vocalVolWrap').style.display = (st === 'karaoke' && state.active_has_stems) ? 'flex' : 'none';
+
+  if (key !== loadedMediaKey) {
+    stopAllMediaPlayers();
+    loadedMediaKey = key;
+    if (ref) {
+      if (st === 'karaoke' && state.active_has_stems) {
+        $('instAudio').src = `${PREFIX}/karaoke/tracks/${encodeURIComponent(ref)}/instrumental`;
+        $('vocAudio').src = `${PREFIX}/karaoke/tracks/${encodeURIComponent(ref)}/vocals`;
+        $('instAudio').load(); $('vocAudio').load();
+      } else if (st === 'channel_video' || st === 'upload_video') {
+        const v = $('stageVideoEl');
+        v.src = st === 'upload_video'
+          ? `${PREFIX}/api/sing-live/uploads/${encodeURIComponent(ROOM_CODE)}/${encodeURIComponent(ref)}`
+          : `${PREFIX}/media/${encodeURIComponent(ref)}`;
+        v.hidden = false;
+        $('mediaPip').hidden = false;
+        $('mediaPipTag').textContent = st === 'upload_video' ? '⬆ Video-Upload' : '📁 Kanal-Video';
+        $('swapStageBtn').hidden = false;
+        v.load();
+      } else if (st === 'sal_music' || st === 'upload_audio') {
+        $('plainAudio').src = st === 'sal_music'
+          ? `/SALMUSIC/stream/public/${encodeURIComponent(ref)}`
+          : `${PREFIX}/api/sing-live/uploads/${encodeURIComponent(ROOM_CODE)}/${encodeURIComponent(ref)}`;
+        $('plainAudio').load();
+      } else if (st === 'youtube') {
+        ensureYtApi();
+        $('mediaPip').hidden = false;
+        $('mediaPipTag').textContent = '📺 YouTube';
+        $('swapStageBtn').hidden = false;
+        $('ytStageHost').hidden = false;
+        $('ytStageHost').innerHTML = '<div id="ytPlayerMount" style="width:100%;height:100%"></div>';
+        const mountYt = () => {
+          if (loadedMediaKey !== key) return;
+          if (!window.YT || !window.YT.Player) { setTimeout(mountYt, 250); return; }
+          ytLoadedId = ref;
+          ytPlayer = new YT.Player('ytPlayerMount', {
+            videoId: ref,
+            playerVars: { autoplay: 0, controls: 1, modestbranding: 1, rel: 0, origin: location.origin },
+            events: {
+              onReady: () => syncMediaPlayhead(roomState)
+            }
+          });
+        };
+        mountYt();
+      }
+    }
+  }
+  syncMediaPlayhead(state);
+}
+
+function syncMediaPlayhead(state){
+  if (!state) return;
+  const r = state.room;
+  const st = r.active_source_type || 'karaoke';
+  const ref = r.active_source_ref || r.active_video_id || '';
+  if (!ref) return;
+  const playing = r.playback_state === 'playing';
+  const elapsed = playing ? Math.max(0, (state.server_now_ms - Number(r.playback_started_ms || state.server_now_ms)) / 1000) : 0;
+  const target = Number(r.playback_offset_sec || 0) + elapsed;
+
+  if (st === 'karaoke' && state.active_has_stems) {
+    const inst = $('instAudio'), voc = $('vocAudio');
+    voc.volume = Math.max(0, Math.min(1, (r.vocal_volume ?? 15) / 100));
+    if ($('vocalVolSlider')) $('vocalVolSlider').value = r.vocal_volume ?? 15;
+    if (Math.abs((inst.currentTime || 0) - target) > 0.8) { try { inst.currentTime = target; voc.currentTime = target; } catch(_){} }
+    if (playing) { if (inst.paused) { inst.play().catch(()=>{}); voc.play().catch(()=>{}); } }
+    else { if (!inst.paused) { inst.pause(); voc.pause(); } }
+  } else if (st === 'channel_video' || st === 'upload_video') {
+    const v = $('stageVideoEl');
+    if (Math.abs((v.currentTime || 0) - target) > 0.9) { try { v.currentTime = target; } catch(_){} }
+    if (playing) { if (v.paused) v.play().catch(()=>{}); }
+    else { if (!v.paused) v.pause(); }
+  } else if (st === 'sal_music' || st === 'upload_audio') {
+    const a = $('plainAudio');
+    if (Math.abs((a.currentTime || 0) - target) > 0.9) { try { a.currentTime = target; } catch(_){} }
+    if (playing) { if (a.paused) a.play().catch(()=>{}); }
+    else { if (!a.paused) a.pause(); }
+  } else if (st === 'youtube' && ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
+    const cur = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
+    if (Math.abs(cur - target) > 1.5 && ytPlayer.seekTo) { try { ytPlayer.seekTo(target, true); } catch(_){} }
+    const ps = ytPlayer.getPlayerState();
+    if (playing && ps !== 1) { try { ytPlayer.playVideo(); } catch(_){} }
+    else if (!playing && ps === 1) { try { ytPlayer.pauseVideo(); } catch(_){} }
+  }
+}
+
+function renderLyricsTick(){
+  const t = currentPlaybackSeconds();
+  const dur = currentPlaybackDuration();
+  if (dur > 0) {
+    $('stageProgressFill').style.width = Math.min(100, (t / dur) * 100).toFixed(1) + '%';
+    const m = Math.floor(t/60), s = Math.floor(t%60);
+    $('stageTimeLabel').textContent = `${m}:${String(s).padStart(2,'0')}`;
+  } else {
+    $('stageProgressFill').style.width = '0%';
+    $('stageTimeLabel').textContent = '0:00';
+  }
+  if (!lyrics.length) {
+    $('lyricActive').textContent = '';
+    $('lyricNext').textContent = '';
+    return;
+  }
+  let idx = -1;
+  for (let i = 0; i < lyrics.length; i++) {
+    if (t >= Number(lyrics[i].time || 0)) idx = i;
+    else break;
+  }
+  $('lyricActive').textContent = idx >= 0 ? (lyrics[idx].text || '') : '🎵 Bereit zum Mitsingen …';
+  $('lyricNext').textContent = (idx + 1 < lyrics.length) ? (lyrics[idx+1].text || '') : '';
+}
+
+function openPreview(type, ref, title){
+  const slot = $('previewSlot');
+  if (!slot) return;
+  let body = '';
+  if (type === 'youtube') {
+    body = `<iframe allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/${esc(ref)}?autoplay=1"></iframe>`;
+  } else if (type === 'sal_music') {
+    body = `<audio controls autoplay src="/SALMUSIC/stream/public/${encodeURIComponent(ref)}"></audio>`;
+  } else if (type === 'channel') {
+    body = `<video controls autoplay src="${PREFIX}/media/${encodeURIComponent(ref)}"></video>`;
+  }
+  slot.innerHTML = `<div class="preview-box"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><strong style="font-size:12.5px">🎧 ${esc(title)}</strong><button type="button" class="btn sm" onclick="document.getElementById('previewSlot').innerHTML=''">✕</button></div>${body}</div>`;
+}
+
+async function enqueueSong(sourceType, sourceRef, songTitle, songArtist){
+  const style = document.querySelector('input[name="singStyle"]:checked')?.value || 'solo';
+  const duetOpen = style === 'duet';
+  const maxSingers = duetOpen ? Number($('duetSizeSel').value || 2) : 1;
+  try {
+    await api(`/api/sing-live/rooms/${ROOM_CODE}/queue`, {
+      method:'POST',
+      body:{
+        source_type: sourceType,
+        source_ref: String(sourceRef),
+        song_title: songTitle,
+        song_artist: songArtist || '',
+        peer_id: PEER_ID,
+        singer_name: myDisplayName(),
+        duet_open: duetOpen,
+        max_singers: maxSingers
+      }
+    });
+    toast(duetOpen ? '🤝 Duett-Song auf die Warteliste gesetzt!' : '🎤 Song auf die Warteliste gesetzt!');
+    $('previewSlot').innerHTML = '';
+    if (typeof pollState === 'function') await pollState();
+  } catch(e){ toast(e.message); }
+}
+
+let pollState = async () => {};
+
+async function initRoom(){
+  $('roomView').hidden = false;
+  if (BOOT.user?.name) $('singerNameInput').value = BOOT.user.name;
+
+  document.querySelectorAll('input[name="singStyle"]').forEach(r => {
+    r.onchange = () => { $('duetSizeSel').hidden = r.value !== 'duet' || !r.checked; };
+  });
+
+  // Main sidebar tabs
+  document.querySelectorAll('[data-stab]').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('[data-stab]').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      const tab = btn.dataset.stab;
+      $('paneMusic').hidden = tab !== 'music';
+      $('paneQueue').hidden = tab !== 'queue';
+      $('paneChat').hidden = tab !== 'chat';
+    };
+  });
+
+  // Music source sub-tabs
+  let chScope = 'public';
+  document.querySelectorAll('[data-msrc]').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('[data-msrc]').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      const src = btn.dataset.msrc;
+      $('srcPaneYoutube').hidden = src !== 'youtube';
+      $('srcPaneSal').hidden = src !== 'sal';
+      $('srcPaneChannel').hidden = src !== 'channel';
+      $('srcPaneUpload').hidden = src !== 'upload';
+      if (src === 'channel') loadChannelVideos();
+    };
+  });
+
+  $('swapStageBtn').onclick = () => $('stageBox').classList.toggle('video-main');
+  $('copyInviteBtn').onclick = () => { navigator.clipboard?.writeText(location.href); toast('🔗 Einladungs-Link kopiert!'); };
+  $('fullscreenBtn').onclick = () => {
+    const box = $('stageBox');
+    if (document.fullscreenElement) document.exitFullscreen();
+    else box.requestFullscreen?.();
+  };
+  $('toggleCamBtn').onclick = () => localStream ? stopLocalCamera() : startLocalCamera();
+  $('toggleMuteBtn').onclick = () => {
+    if (!localStream) return;
+    micMuted = !micMuted;
+    localStream.getAudioTracks().forEach(t => t.enabled = !micMuted);
+    $('toggleMuteBtn').textContent = micMuted ? '🔇 Mikro stumm' : '🎙️ Mikro aktiv';
+  };
+
+  const stageAction = (action, extra={}) => api(`/api/sing-live/rooms/${ROOM_CODE}/stage`, {method:'POST', body:{action, ...extra}}).then(pollState).catch(e=>toast(e.message));
+  $('hostPlayBtn').onclick = () => stageAction('play', {offset_sec: currentPlaybackSeconds()});
+  $('hostPauseBtn').onclick = () => stageAction('pause', {offset_sec: currentPlaybackSeconds()});
+  $('hostNextBtn').onclick = () => stageAction('next');
+  $('vocalVolSlider').onchange = () => stageAction('vocal_volume', {vocal_volume: Number($('vocalVolSlider').value)});
+  $('endRoomBtn').onclick = async () => {
+    if (!confirm('Online-Karaoke Livestream wirklich beenden?')) return;
+    await api(`/api/sing-live/rooms/${ROOM_CODE}/end`, {method:'POST'});
+    location.href = `${PREFIX}/sing-live`;
+  };
+
+  $('joinActiveDuetBtn').onclick = async () => {
+    const qid = roomState?.room?.active_queue_id;
+    if (!qid) return;
+    try {
+      await api(`/api/sing-live/rooms/${ROOM_CODE}/queue/${encodeURIComponent(qid)}/join`, {
+        method:'POST', body:{peer_id:PEER_ID, singer_name:myDisplayName()}
+      });
+      toast('🤝 Du singst jetzt live mit auf der Bühne!');
+      if (!localStream) startLocalCamera();
+      pollState();
+    } catch(e){ toast(e.message); }
+  };
+
+  // Reactions & Stars
+  document.querySelectorAll('[data-react]').forEach(b => {
+    b.onclick = () => {
+      spawnEmoji(b.dataset.react);
+      api(`/api/sing-live/rooms/${ROOM_CODE}/react`, {method:'POST', body:{peer_id:PEER_ID, kind:'reaction', emoji:b.dataset.react}}).catch(()=>{});
+    };
+  });
+  document.querySelectorAll('[data-stars]').forEach(b => {
+    b.onclick = async () => {
+      try {
+        await api(`/api/sing-live/rooms/${ROOM_CODE}/vote`, {method:'POST', body:{peer_id:PEER_ID, stars:Number(b.dataset.stars)}});
+        toast(`⭐ ${b.dataset.stars} Sterne vergeben!`);
+        pollState();
+      } catch(e){ toast(e.message); }
+    };
+  });
+
+  // Chat
+  $('chatForm').onsubmit = async ev => {
+    ev.preventDefault();
+    const txt = $('chatInput').value.trim();
+    if (!txt) return;
+    $('chatInput').value = '';
+    const sender = myDisplayName();
+    appendChat(sender, txt);
+    api(`/api/sing-live/rooms/${ROOM_CODE}/react`, {method:'POST', body:{peer_id:PEER_ID, kind:'chat', sender, text:txt}}).catch(()=>{});
+  };
+
+  // --- SOURCE 1: YOUTUBE ---
+  async function searchYt(){
+    const q = $('ytSearchInput').value.trim();
+    if (q.length < 2) return toast('Bitte mindestens 2 Zeichen eingeben.');
+    $('ytResultsList').innerHTML = '<p style="color:var(--muted)">Suche auf YouTube …</p>';
+    try {
+      const res = await api('/api/sing-live/youtube-search?q=' + encodeURIComponent(q));
+      const items = res.items || [];
+      if (!items.length) {
+        $('ytResultsList').innerHTML = '<p style="color:var(--muted)">Keine passenden YouTube-Videos gefunden.</p>';
+        return;
+      }
+      $('ytResultsList').innerHTML = items.map(it => `
+        <div class="row-item">
+          <div style="min-width:0">
+            <div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</div>
+            <small style="color:var(--muted)">📺 ${esc(it.channel||'YouTube')} ${it.duration?'· '+esc(it.duration):''}</small>
+          </div>
+          <div style="display:flex;gap:4px;flex:none">
+            <button type="button" class="btn sm" data-ytprev="${esc(it.youtube_id)}" data-ttl="${esc(it.title)}">🎧</button>
+            <button type="button" class="btn primary sm" data-ytadd="${esc(it.youtube_id)}" data-ttl="${esc(it.title)}" data-ch="${esc(it.channel||'YouTube')}">🎤</button>
+          </div>
+        </div>
+      `).join('');
+      $('ytResultsList').querySelectorAll('[data-ytprev]').forEach(b => b.onclick = () => openPreview('youtube', b.dataset.ytprev, b.dataset.ttl));
+      $('ytResultsList').querySelectorAll('[data-ytadd]').forEach(b => b.onclick = () => enqueueSong('youtube', b.dataset.ytadd, b.dataset.ttl, b.dataset.ch));
+    } catch(e){ $('ytResultsList').innerHTML = '<p style="color:#fca5a5">'+esc(e.message)+'</p>'; }
+  }
+  $('ytSearchBtn').onclick = searchYt;
+  $('ytSearchInput').onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); searchYt(); } };
+
+  // --- SOURCE 2: SAL MUSIC ---
+  async function searchSal(){
+    const q = $('salSearchInput').value.trim();
+    if (q.length < 2) return toast('Bitte mindestens 2 Zeichen eingeben.');
+    $('salResultsList').innerHTML = '<p style="color:var(--muted)">Suche in SAL Music …</p>';
+    try {
+      const r = await fetch('/SALMUSIC/api/search/studio-tracks?q=' + encodeURIComponent(q));
+      if (!r.ok) throw new Error('SAL Music nicht erreichbar.');
+      const items = await r.json();
+      if (!items.length) {
+        $('salResultsList').innerHTML = '<p style="color:var(--muted)">Keine SAL-Music-Titel gefunden.</p>';
+        return;
+      }
+      $('salResultsList').innerHTML = items.map(t => `
+        <div class="row-item">
+          <div style="min-width:0">
+            <div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.title)}</div>
+            <small style="color:var(--muted)">🎵 ${esc(t.artist||'SAL Music')}</small>
+          </div>
+          <div style="display:flex;gap:4px;flex:none">
+            <button type="button" class="btn sm" data-salprev="${Number(t.id)}" data-ttl="${esc(t.artist+' – '+t.title)}">🎧</button>
+            <button type="button" class="btn primary sm" data-saladd="${Number(t.id)}" data-ttl="${esc(t.title)}" data-art="${esc(t.artist||'SAL Music')}">🎤</button>
+          </div>
+        </div>
+      `).join('');
+      $('salResultsList').querySelectorAll('[data-salprev]').forEach(b => b.onclick = () => openPreview('sal_music', b.dataset.salprev, b.dataset.ttl));
+      $('salResultsList').querySelectorAll('[data-saladd]').forEach(b => b.onclick = () => enqueueSong('sal_music', b.dataset.saladd, b.dataset.ttl, b.dataset.art));
+    } catch(e){ $('salResultsList').innerHTML = '<p style="color:#fca5a5">'+esc(e.message)+'</p>'; }
+  }
+  $('salSearchBtn').onclick = searchSal;
+  $('salSearchInput').onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); searchSal(); } };
+
+  // --- SOURCE 3: KANÄLE (ÖFFENTLICH & EIGENER KANAL) ---
+  async function loadChannelVideos(){
+    const q = $('chSearchInput').value.trim();
+    $('chResultsList').innerHTML = '<p style="color:var(--muted)">Lade Kanal-Videos …</p>';
+    try {
+      const {songs} = await api(`/api/sing-live/songs?scope=${chScope}` + (q ? '&q=' + encodeURIComponent(q) : ''));
+      if (!songs.length) {
+        $('chResultsList').innerHTML = `<p style="color:var(--muted)">${chScope==='mine'?'Keine Videos in deinem eigenen Kanal gefunden (bist du angemeldet?).':'Keine öffentlichen Kanal-Videos gefunden.'}</p>`;
+        return;
+      }
+      $('chResultsList').innerHTML = songs.map(s => `
+        <div class="row-item">
+          <div style="min-width:0">
+            <div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s.has_stems?'🎤 ':'🎬 '}${esc(s.title)}</div>
+            <small style="color:var(--muted)">${esc(s.artist||'Kanal')} ${s.has_lyrics?'· 📝 Text':''} ${s.visibility==='private'?'· 🔒 Privat':''}</small>
+          </div>
+          <div style="display:flex;gap:4px;flex:none">
+            <button type="button" class="btn sm" data-chprev="${esc(s.video_id)}" data-ttl="${esc(s.title)}">🎧</button>
+            <button type="button" class="btn primary sm" data-chadd="${esc(s.video_id)}" data-stype="${esc(s.source_type)}" data-ttl="${esc(s.title)}" data-art="${esc(s.artist||'')}">🎤</button>
+          </div>
+        </div>
+      `).join('');
+      $('chResultsList').querySelectorAll('[data-chprev]').forEach(b => b.onclick = () => openPreview('channel', b.dataset.chprev, b.dataset.ttl));
+      $('chResultsList').querySelectorAll('[data-chadd]').forEach(b => b.onclick = () => enqueueSong(b.dataset.stype, b.dataset.chadd, b.dataset.ttl, b.dataset.art));
+    } catch(e){ $('chResultsList').innerHTML = '<p style="color:#fca5a5">'+esc(e.message)+'</p>'; }
+  }
+  $('chScopePublicBtn').onclick = () => { chScope='public'; $('chScopePublicBtn').classList.add('primary'); $('chScopeMineBtn').classList.remove('primary'); loadChannelVideos(); };
+  $('chScopeMineBtn').onclick = () => { chScope='mine'; $('chScopeMineBtn').classList.add('primary'); $('chScopePublicBtn').classList.remove('primary'); loadChannelVideos(); };
+  let chTm; $('chSearchInput').oninput = () => { clearTimeout(chTm); chTm = setTimeout(loadChannelVideos, 250); };
+
+  // --- SOURCE 4: UPLOAD (WAV, MP3, VIDEO) ---
+  $('upSubmitBtn').onclick = async () => {
+    const file = $('upFileInput').files?.[0];
+    if (!file) return toast('Bitte eine Audio- oder Videodatei auswählen.');
+    $('upSubmitBtn').disabled = true;
+    $('upStatusText').textContent = '⏳ Lade Datei hoch …';
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      if ($('upTitleInput').value.trim()) fd.append('title', $('upTitleInput').value.trim());
+      const r = await fetch(`${PREFIX}/api/sing-live/rooms/${encodeURIComponent(ROOM_CODE)}/upload`, {
+        method:'POST', body:fd, credentials:'same-origin'
+      });
+      const d = await r.json().catch(()=>({}));
+      if (!r.ok) throw new Error(d.detail || 'Upload fehlgeschlagen.');
+      $('upFileInput').value = '';
+      $('upTitleInput').value = '';
+      $('upStatusText').textContent = '✅ Hochgeladen: ' + d.title;
+      await enqueueSong(d.source_type, d.source_ref, d.title, d.source_type === 'upload_video' ? 'Video-Upload' : 'Audio-Upload');
+    } catch(e){
+      $('upStatusText').textContent = '❌ ' + e.message;
+      toast(e.message);
+    } finally {
+      $('upSubmitBtn').disabled = false;
+    }
+  };
+
+  // --- STATE POLLING ---
+  pollState = async function(){
+    try {
+      const st = await api(`/api/sing-live/rooms/${ROOM_CODE}/state`);
+      roomState = st;
+      lyrics = st.lyrics || [];
+      const r = st.room;
+      $('stageViewerCount').textContent = '👥 ' + (st.peers?.length || 1);
+      $('hostControls').style.display = st.is_host ? 'inline-flex' : 'none';
+      $('endRoomBtn').hidden = !st.is_host;
+
+      const coNames = (r.active_co_singers_list || []).map(c => c.name).filter(Boolean);
+      const allActiveNames = [r.active_singer_name, ...coNames].filter(Boolean);
+      const activeQ = (st.queue || []).find(q => q.id === r.active_queue_id);
+      const alreadyOnStage = r.active_singer_peer === PEER_ID || (r.active_co_singers_list || []).some(c => c.peer_id === PEER_ID);
+      const canJoinActive = Boolean(activeQ && !alreadyOnStage && (activeQ.duet_open || r.mode === 'open_duet') && (1 + coNames.length) < Math.max(2, activeQ.max_singers || 2));
+      $('joinActiveDuetBtn').hidden = !canJoinActive;
+
+      if (r.active_source_ref || r.active_video_id) {
+        $('stageSingerBadge').textContent = '🎤 ' + (allActiveNames.join(' & ') || r.host_name);
+        $('stageSongTitle').textContent = r.active_song_title || 'Live-Auftritt';
+        $('stageSongArtist').textContent = (r.active_song_artist || 'Online-Karaoke') + (coNames.length ? ' · 🤝 Duett/Gruppe' : '');
+      } else {
+        $('stageSingerBadge').textContent = '🎤 Bühne frei';
+        $('stageSongTitle').textContent = r.title || 'Sing einen Song';
+        $('stageSongArtist').textContent = 'Wähle rechts Musik (YouTube, SAL Music, Kanal oder Upload)';
+      }
+
+      const waiting = (st.queue || []).filter(q => q.status === 'waiting' || q.status === 'on_stage');
+      $('qCountBadge').textContent = waiting.length;
+      $('queueList').innerHTML = waiting.length ? waiting.map(q => {
+        const qCo = q.co_singers_list || [];
+        const singersTxt = [q.singer_name, ...qCo.map(c=>c.name)].join(' & ');
+        const isIn = q.singer_peer === PEER_ID || qCo.some(c => c.peer_id === PEER_ID);
+        const canJoin = !isIn && (q.duet_open || r.mode === 'open_duet') && (1 + qCo.length) < Math.max(2, q.max_singers || 2);
+        const srcTag = SRC_LABEL[q.source_type] || '';
+        return `
+        <div class="row-item ${q.status==='on_stage'?'on-stage':''}">
+          <div style="min-width:0">
+            <div>${q.status==='on_stage'?'🔴 ':''}<strong>${esc(singersTxt)}</strong> ${q.duet_open?`<span class="pill mint" style="padding:1px 6px;font-size:10px">${1+qCo.length}/${Math.max(2,q.max_singers||2)}</span>`:''}</div>
+            <div style="font-size:12.5px;color:#cbd5e1;margin-top:2px">${srcTag}${esc(q.song_title)}</div>
+            ${q.score_count ? `<small style="color:#fde047">⭐ ${(q.score_sum/q.score_count).toFixed(1)} (${q.score_count})</small>` : ''}
+          </div>
+          <div style="display:flex;gap:4px;flex:none;flex-wrap:wrap">
+            ${canJoin ? `<button type="button" class="btn ok sm" data-joinq="${esc(q.id)}">🤝 Mitsingen</button>` : ''}
+            ${st.is_host && q.status!=='on_stage' ? `<button type="button" class="btn primary sm" data-promote="${esc(q.id)}">🎤 Bühne</button>` : ''}
+            ${st.is_host ? `<button type="button" class="btn danger sm" data-remq="${esc(q.id)}">✕</button>` : ''}
+          </div>
+        </div>`;
+      }).join('') : '<p style="color:var(--muted)">Noch keine Songs angemeldet.</p>';
+
+      $('queueList').querySelectorAll('[data-promote]').forEach(b => b.onclick = () => stageAction('promote', {queue_id:b.dataset.promote}));
+      $('queueList').querySelectorAll('[data-remq]').forEach(b => b.onclick = () => stageAction('remove', {queue_id:b.dataset.remq}));
+      $('queueList').querySelectorAll('[data-joinq]').forEach(b => b.onclick = async () => {
+        try {
+          await api(`/api/sing-live/rooms/${ROOM_CODE}/queue/${encodeURIComponent(b.dataset.joinq)}/join`, {
+            method:'POST', body:{peer_id:PEER_ID, singer_name:myDisplayName()}
+          });
+          toast('🤝 Du bist dem Duett beigetreten!');
+          pollState();
+        } catch(e){ toast(e.message); }
+      });
+
+      // Peers list (host can pull anyone on stage as co-singer!)
+      const peers = st.peers || [];
+      $('peersCountLbl').textContent = peers.length;
+      const coIds = new Set((r.active_co_singers_list || []).map(c => c.peer_id));
+      $('peersList').innerHTML = peers.map(p => {
+        const isMain = p.peer_id === r.active_singer_peer;
+        const isCo = coIds.has(p.peer_id);
+        return `<div class="row-item" style="padding:7px 9px">
+          <span style="font-size:13px">${p.cam_active?'📷 ':'👤 '}<strong>${esc(p.display_name)}</strong>${isMain?' <small style="color:#f472b6">(Bühne)</small>':isCo?' <small style="color:#5eead4">(Duett)</small>':''}</span>
+          ${st.is_host && !isMain ? (isCo
+            ? `<button type="button" class="btn danger sm" data-rmco="${esc(p.peer_id)}">− Runter</button>`
+            : `<button type="button" class="btn ok sm" data-addco="${esc(p.peer_id)}" data-nm="${esc(p.display_name)}">+ Auf Bühne</button>`) : ''}
+        </div>`;
+      }).join('');
+      $('peersList').querySelectorAll('[data-addco]').forEach(b => b.onclick = () => stageAction('add_cosinger', {peer_id:b.dataset.addco, name:b.dataset.nm}));
+      $('peersList').querySelectorAll('[data-rmco]').forEach(b => b.onclick = () => stageAction('remove_cosinger', {peer_id:b.dataset.rmco}));
+
+      $('scoreboardList').innerHTML = (st.scoreboard || []).length ? st.scoreboard.map((s,i)=>`
+        <div class="row-item">
+          <span><strong>#${i+1} ${esc(s.singer_name)}</strong> · <small style="color:var(--muted)">${esc(s.song_title)}</small></span>
+          <span style="color:#fde047;font-weight:800">⭐ ${(s.score_sum/Math.max(1,s.score_count)).toFixed(1)}</span>
+        </div>
+      `).join('') : '<p style="color:var(--muted);font-size:13px;margin:0">Noch keine Bewertungen.</p>';
+
+      renderSpotlight();
+      syncAudioAndLyrics(st);
+    } catch(_){}
+  }
+
+  async function pollSignals(){
+    try {
+      const res = await api(`/api/sing-live/rooms/${ROOM_CODE}/signals?peer_id=${encodeURIComponent(PEER_ID)}&since_id=${lastSignalId}`);
+      lastSignalId = res.last_id || lastSignalId;
+      for (const sig of (res.signals || [])) {
+        await handleSignal(sig);
+      }
+    } catch(_){}
+  }
+
+  async function sendHeartbeat(){
+    api(`/api/sing-live/rooms/${ROOM_CODE}/heartbeat`, {
+      method:'POST', body:{peer_id:PEER_ID, display_name:myDisplayName(), cam_active:Boolean(localStream)}
+    }).catch(()=>{});
+  }
+
+  await sendHeartbeat();
+  await sendSignal('*', 'viewer_join', {});
+  await pollState();
+  setInterval(pollState, 2500);
+  setInterval(pollSignals, 1000);
+  setInterval(sendHeartbeat, 10000);
+  setInterval(renderLyricsTick, 120);
+}
+
+if (ROOM_CODE) initRoom();
+else initLobby();
+</script>
+</body>
+</html>

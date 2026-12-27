@@ -1,0 +1,556 @@
+{% extends "base.html" %}
+{% block title %}Verwaltung – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">Administration</p>
+  <h1>Admin-Verwaltung</h1>
+  <p>Benutzer, Künstler, Veröffentlichungen und Website verwalten.</p>
+</section>
+<div class="admin-roadmap-progress"><span>Roadmap · {{ settings.roadmap_progress if settings else 0 }}%</span><progress max="100" value="{{ settings.roadmap_progress if settings else 0 }}"></progress></div>
+<div class="admin-layout">
+<nav class="admin-menu" aria-label="Admin CP">
+  <a href="#freigaben">Freigaben <span>{{ pending|length }}</span></a>
+  <a href="#benutzer">Benutzer</a>
+  <a href="#artist-list">Künstler</a>
+  <a href="#kuenstler">MusicBrainz-Import</a>
+  <a href="#labels">Labels</a>
+  <a href="#kanalliste">Kanalliste</a>
+  <a href="#gruppen">Gruppenrechte</a>
+  <a href="#video-statistics">Video-Statistiken</a>
+  <a href="#admin-upload">Musik hochladen</a>
+  <a href="#api-keys">API &amp; Schnittstellen</a>
+  <a href="#platform-links">Plattform-Verknüpfungen</a>
+  <a href="#legal">Allgemeine Einstellungen · Rechtliches</a>
+  <a href="#website">Website &amp; Roadmap</a>
+  <a href="#speicher">💾 Speicher &amp; Komprimierung</a>
+  <a href="#ai-lyrics">🎙️ KI-Songtexte</a>
+  <a href="#seo">🔍 SEO &amp; Wachstum</a>
+  <a href="#module">🧩 Module &amp; Plugins</a>
+</nav>
+<div class="admin-content">
+<section class="panel" id="api-keys" data-cp-panel="api-keys">
+<h2>API &amp; Schnittstellen</h2>
+<iframe title="API-Schlüsselverwaltung" src="/admin/profile-api-keys" style="width:100%;min-height:540px;border:0" referrerpolicy="no-referrer"></iframe>
+</section>
+<section class="panel" id="platform-links" data-cp-panel="platform-links">
+  <h2>Plattform-Verknüpfungen · SAL Videos &amp; SAL Social</h2><p><a class="button" href="/admin/profile-api-keys">API-Schlüssel verwalten (SAL Chat und weitere Dienste)</a></p>
+  <form method="post" action="/admin/platform-links" class="form-grid" data-admin-ajax>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Öffentliche Basis-URL <input type="url" name="video_public_url" required maxlength="500" value="{{ video_base }}"></label>
+    <label>SAL Social – öffentliche Basis-URL <input type="url" name="social_public_url" required maxlength="500" value="{{ social_base }}"></label>
+    <p><a href="{{ social_base }}" target="_blank" rel="noopener">SAL Social öffnen</a></p>
+    <p>Video: {{ video_base }}/watch/VIDEO_ID<br>Channel: {{ video_base }}/@CHANNEL</p>
+    <p>Interne API (Docker-Konfiguration): {{ video_internal_url }}</p>
+    <p>Alter Umgebungswert: {{ video_legacy_url or 'Nicht gesetzt' }}</p>
+    <div class="form-actions"><button>Speichern</button><output data-admin-status></output></div>
+  </form>
+</section>
+<section class="panel" id="freigaben" data-cp-panel="freigaben" data-admin-refresh>
+  <h2>Uploads zur Freigabe</h2>
+  {% if pending %}
+  <div class="admin-table-wrap"><table class="admin-table">
+    <thead><tr><th scope="col">Titel</th><th scope="col">Künstler · Album</th><th scope="col">Ablehnungsgrund</th><th scope="col">Aktion</th></tr></thead>
+    <tbody>
+    {% for track in pending %}
+    <tr>
+      <td><strong><a href="/tracks/{{ track.id }}">{{ track.title }}</a></strong></td>
+      <td>{{ track.artist.name }}{% if track.album %}<small>{{ track.album.title }}</small>{% endif %}</td>
+      <td>
+        <form id="review-{{ track.id }}" method="post" action="/admin/tracks/{{ track.id }}/review" data-admin-ajax>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        </form>
+        <input form="review-{{ track.id }}" name="reason" maxlength="1000" placeholder="Bei Ablehnung erforderlich" aria-label="Ablehnungsgrund für {{ track.title }}">
+      </td>
+      <td class="row-actions">
+        <button form="review-{{ track.id }}" name="action" value="approve">Freigeben</button>
+        <button form="review-{{ track.id }}" name="action" value="reject" class="secondary">Ablehnen</button>
+        <output data-admin-status></output>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Keine offenen Uploads.</p>{% endif %}
+</section>
+
+<section class="panel" id="benutzer" data-cp-panel="benutzer" data-admin-refresh>
+  <div class="admin-toolbar">
+    <div><h2>Benutzerverwaltung</h2><p class="muted">Konten, Rollen, Mitgliedschaften und Profilzuordnungen verwalten.</p></div>
+    <button type="button" data-dialog-open="dlg-user-create">＋ Benutzer erstellen</button>
+  </div>
+  <dialog id="dlg-user-create" class="admin-dialog">
+    <h2>Benutzer erstellen</h2>
+    <form method="post" action="/admin/users" class="form-grid" data-admin-ajax data-admin-reset>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Benutzername <input name="username" minlength="3" maxlength="50" required></label>
+      <label>Passwort <input type="password" name="password" minlength="12" maxlength="200" required autocomplete="new-password"></label>
+      <div class="form-actions"><button>Benutzer erstellen</button><button type="button" class="secondary" data-dialog-close>Abbrechen</button><output data-admin-status></output></div>
+    </form>
+  </dialog>
+  <label>Benutzer suchen <input type="search" data-admin-search="admin-user-list" placeholder="Benutzername suchen"></label>
+  <div class="admin-table-wrap"><table class="admin-table" id="admin-user-list">
+  <thead><tr><th scope="col">Benutzer</th><th scope="col">Rolle, Status und Passwort</th><th scope="col">Künstlerprofil</th><th scope="col">Labels</th><th scope="col">Aktionen</th></tr></thead>
+  <tbody>
+  {% for user in users %}
+  <tr>
+    <td>
+      <form id="user-{{ user.id }}" method="post" action="/admin/users/{{ user.id }}/settings" data-admin-ajax>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      </form>
+      <strong>{{ user.username }}</strong>
+    </td>
+    <td>
+      <label>Rolle <select form="user-{{ user.id }}" name="role"><option value="user" {% if user.role == 'user' %}selected{% endif %}>Benutzer</option><option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Administrator</option></select></label>
+      <label><input form="user-{{ user.id }}" type="checkbox" name="is_premium" value="1" {% if user.is_premium %}checked{% endif %}> Premium</label>
+      <label><input form="user-{{ user.id }}" type="checkbox" name="is_vip" value="1" {% if user.is_vip %}checked{% endif %}> VIP</label>
+      <label>Neues Passwort <input form="user-{{ user.id }}" type="password" name="password" minlength="12" maxlength="200" autocomplete="new-password" placeholder="Unverändert lassen"></label>
+    </td>
+    <td>
+      {% for artist in artists %}{% if artist_account_ids.get(artist.id) == user.id %}
+      <form method="post" action="/admin/users/{{ user.id }}/artist" data-admin-ajax><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="artist_id" value="{{ artist.id }}">{{ artist.name }} <button name="action" value="remove" class="secondary">Entfernen</button></form>
+      {% endif %}{% endfor %}
+      {% if artists %}<form method="post" action="/admin/users/{{ user.id }}/artist" data-admin-ajax><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><select name="artist_id" required aria-label="Künstlerprofil für {{ user.username }}"><option value="">Bitte auswählen</option>{% for artist in artists %}{% if not artist_account_ids.get(artist.id) %}<option value="{{ artist.id }}">{{ artist.name }}</option>{% endif %}{% endfor %}</select><button name="action" value="add">Zuordnen</button></form>{% else %}<span class="muted">Keine Künstler vorhanden.</span>{% endif %}
+    </td>
+    <td>
+      {% for label in labels %}{% if label.linked_user_id == user.id or user.id in label_managers.get(label.id, [])|map(attribute='id')|list %}
+      <form method="post" action="/admin/users/{{ user.id }}/label" data-admin-ajax><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="label_id" value="{{ label.id }}">{{ label.name }} <button name="action" value="remove" class="secondary">Entfernen</button></form>
+      {% endif %}{% endfor %}
+      {% if labels %}<form method="post" action="/admin/users/{{ user.id }}/label" data-admin-ajax><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><select name="label_id" aria-label="Label für {{ user.username }}">{% for label in labels %}<option value="{{ label.id }}">{{ label.name }}</option>{% endfor %}</select><button name="action" value="add">Zuordnen</button></form>{% else %}<span class="muted">Keine Labels vorhanden.</span>{% endif %}
+    </td>
+    <td class="row-actions">
+      <button form="user-{{ user.id }}">Speichern</button>
+      {% if user.id != current_user.id %}<form method="post" action="/admin/users/{{ user.id }}/delete" data-admin-ajax onsubmit="return confirm('Konto löschen? Playlists, Kommentare und Kontodaten werden gelöscht. Künstler und Labels bleiben erhalten; die Suite-Verknüpfung wird getrennt.')"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="danger">Löschen</button></form>{% else %}<span class="muted">Eigenes Konto</span>{% endif %}
+      <output data-admin-status></output>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="panel" id="kuenstler" data-cp-panel="kuenstler">
+  <h2>MusicBrainz-Import</h2>
+  <p class="muted">Öffentliche Musikdatenbank durchsuchen und ein Künstlerprofil übernehmen.</p>
+  <form method="get" action="/admin#kuenstler" class="search-form">
+    <label>Künstlername <input name="q" value="{{ query }}" placeholder="z. B. Künstlername" required></label>
+    <button type="submit">MusicBrainz durchsuchen</button>
+  </form>
+  {% if search_error %}<p class="alert">{{ search_error }}</p>{% endif %}
+  {% if results %}
+  <div class="admin-table-wrap"><table class="admin-table">
+    <thead><tr><th scope="col">Künstler</th><th scope="col">Konto</th><th scope="col">Aktion</th></tr></thead>
+    <tbody>
+    {% for result in results %}
+    <tr>
+      <td><strong>{{ result.name }}</strong>{% if result.disambiguation %}<small>{{ result.disambiguation }}</small>{% endif %}</td>
+      <td>
+        <form id="mb-{{ loop.index }}" method="post" action="/admin/artists" data-admin-ajax>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="name" value="{{ result.name }}">
+          <input type="hidden" name="musicbrainz_id" value="{{ result.id }}">
+        </form>
+        <select form="mb-{{ loop.index }}" name="user_id" aria-label="Konto für {{ result.name }}"><option value="">Keinem Konto zuordnen</option>{% for user in users %}<option value="{{ user.id }}">{{ user.username }}</option>{% endfor %}</select>
+      </td>
+      <td class="row-actions"><button form="mb-{{ loop.index }}" type="submit">Profil übernehmen</button><output data-admin-status></output></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% elif query and not search_error %}<p class="muted">Keine passenden Künstler gefunden.</p>{% endif %}
+</section>
+
+<section class="panel" id="artist-list" data-cp-panel="artist-list" data-admin-refresh>
+  <div class="admin-toolbar">
+    <div><h2>Künstler</h2><p class="muted">Profile und Verknüpfungen verwalten. Zusatzwerte bleiben getrennt von tatsächlichen Ereignissen.</p></div>
+    <button type="button" data-dialog-open="dlg-artist-create">＋ Künstlerprofil anlegen</button>
+  </div>
+  <dialog id="dlg-artist-create" class="admin-dialog">
+    <h2>Eigenes Künstlerprofil anlegen</h2>
+    <form method="post" action="/admin/artists" class="form-grid" data-admin-ajax data-admin-reset>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Name <input name="name" maxlength="150" required></label>
+      <label>MusicBrainz-ID (optional) <input name="musicbrainz_id" placeholder="UUID"></label>
+      <label>Konto verknüpfen (optional)
+        <select name="user_id"><option value="">Keinem Konto zuordnen</option>{% for user in users %}<option value="{{ user.id }}">{{ user.username }}</option>{% endfor %}</select>
+      </label>
+      <label>Kurzbeschreibung <textarea name="bio" rows="3"></textarea></label>
+      <div class="form-actions"><button type="submit">Profil anlegen</button><button type="button" class="secondary" data-dialog-close>Abbrechen</button><output data-admin-status></output></div>
+    </form>
+  </dialog>
+  <label>Künstler suchen <input type="search" data-admin-search="artist-admin-table" placeholder="Name, Konto oder Label"></label>
+  {% if artists %}
+  <div class="admin-table-wrap"><table class="admin-table" id="artist-admin-table">
+    <thead><tr><th scope="col">Künstler</th><th scope="col">Verwaltendes Konto</th><th scope="col">Label</th><th scope="col">SAL Videos Channel</th><th scope="col">Zusatzwerte</th><th scope="col">Aktionen</th></tr></thead>
+    <tbody>
+    {% for artist in artists %}
+    <tr>
+      <td><a href="{% if artist.handle %}/@{{ artist.handle }}{% else %}/artists/{{ artist.id }}{% endif %}"><strong>{{ artist.name }}</strong></a></td>
+      <td>
+        <form id="artist-account-{{ artist.id }}" method="post" action="/admin/artists/{{ artist.id }}/link" data-admin-ajax><input type="hidden" name="csrf_token" value="{{ csrf_token }}"></form>
+        <select name="user_id" form="artist-account-{{ artist.id }}" aria-label="Verwaltendes Konto für {{ artist.name }}">
+          <option value="">Keinem Konto zuordnen</option>
+          {% for user in users %}<option value="{{ user.id }}" {% if artist_account_ids.get(artist.id) == user.id %}selected{% endif %}>{{ user.username }}</option>{% endfor %}
+        </select>
+        <button form="artist-account-{{ artist.id }}" type="submit">Konto speichern</button>
+      </td>
+      <td>
+        <form method="post" action="/admin/artists/{{ artist.id }}/label" data-admin-ajax>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <select name="label_id" aria-label="Label für {{ artist.name }}"><option value="">Kein Label</option>{% for label in labels %}<option value="{{ label.id }}" {% if artist.label_id == label.id %}selected{% endif %}>{{ label.name }}</option>{% endfor %}</select>
+          <button>Label speichern</button>
+        </form>
+      </td>
+      <td>
+        {% if video_channels %}
+        <form id="artist-channel-{{ artist.id }}" method="post" action="/admin/artists/{{ artist.id }}/video-channel" data-admin-ajax><input type="hidden" name="csrf_token" value="{{ csrf_token }}"></form>
+        <select name="channel_id" form="artist-channel-{{ artist.id }}" aria-label="SAL Videos Channel für {{ artist.name }}">
+          <option value="">Nicht mit SAL Videos verknüpft</option>
+          {% for channel in video_channels %}
+          <option value="{{ channel.id }}" {% if artist.video_channel_id == channel.id %}selected{% endif %} {% if channel.music_artist_id and channel.music_artist_id != artist.id %}disabled{% endif %}>{{ channel.title }} (@{{ channel.name }}){% if channel.music_artist_id and channel.music_artist_id != artist.id %} · bereits verknüpft{% endif %}</option>
+          {% endfor %}
+        </select>
+        <button form="artist-channel-{{ artist.id }}" type="submit">Channel speichern</button>
+        {% else %}<span class="muted">{{ video_channels_error or 'Keine Video-Channels vorhanden.' }}</span>{% endif %}
+      </td>
+      <td>
+        <form method="post" action="/admin/artists/{{ artist.id }}/statistics" data-admin-ajax class="admin-inline-stats">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label>Abos <input type="number" name="subscribers" min="0" max="1000000000" value="{{ artist.subscriber_boost }}" required></label>
+          <label>Wiedergaben <input type="number" name="views" min="0" max="1000000000" value="{{ artist.view_boost }}" required></label>
+          <button>Speichern</button>
+        </form>
+      </td>
+      <td class="row-actions">
+        <a class="button secondary" href="/artists/{{ artist.id }}/manage">Profil bearbeiten</a>
+        {% set video_channel = video_channels|selectattr('id', 'equalto', artist.video_channel_id)|first %}
+        {% if video_channel %}<a class="button secondary" href="../SALVideos/@{{ video_channel.name }}">Channel ansehen</a>{% endif %}
+        <output data-admin-status></output>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Noch keine Künstlerprofile angelegt.</p>{% endif %}
+</section>
+
+<section class="panel" id="labels" data-cp-panel="labels" data-admin-refresh>
+  <div class="admin-toolbar">
+    <div><h2>Label-Verwaltung</h2></div>
+    <button type="button" data-dialog-open="dlg-label-create">＋ Label erstellen</button>
+  </div>
+  <dialog id="dlg-label-create" class="admin-dialog">
+    <h2>Label erstellen</h2>
+    <form method="post" action="/admin/labels" class="form-grid" data-admin-ajax data-admin-reset>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Label-Name <input name="name" maxlength="150" required></label>
+      <label>Beschreibung <textarea name="description" rows="3" maxlength="5000"></textarea></label>
+      <label>Website <input type="url" name="website_url"></label>
+      <label>Label-Benutzerkonto <select name="user_id" required>{% for user in users %}<option value="{{ user.id }}">{{ user.username }}</option>{% endfor %}</select></label>
+      <div class="form-actions"><button type="submit">Label erstellen</button><button type="button" class="secondary" data-dialog-close>Abbrechen</button><output data-admin-status></output></div>
+    </form>
+  </dialog>
+  <label>Labels suchen <input type="search" data-admin-search="admin-label-list" placeholder="Labelname suchen"></label>
+  <div class="admin-table-wrap"><table class="admin-table" id="admin-label-list">
+    <thead><tr><th scope="col">Label</th><th scope="col">Verwaltende Konten</th><th scope="col">Video-Channel</th><th scope="col">Künstler</th><th scope="col">Aktionen</th></tr></thead>
+    <tbody>
+  {% for label in labels %}
+    <tr>
+      <td>
+        <form id="label-{{ label.id }}" method="post" action="/admin/labels/{{ label.id }}/edit" data-admin-ajax>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        </form>
+        <strong>{{ label.name }}</strong>
+        <input form="label-{{ label.id }}" name="name" maxlength="150" value="{{ label.name }}" required aria-label="Labelname">
+        <input form="label-{{ label.id }}" type="url" name="website_url" value="{{ label.website_url or '' }}" placeholder="Website" aria-label="Website für {{ label.name }}">
+        <textarea form="label-{{ label.id }}" name="description" rows="2" maxlength="5000" aria-label="Beschreibung für {{ label.name }}">{{ label.description }}</textarea>
+      </td>
+      <td>
+        {% if label.linked_user %}<form method="post" action="/admin/labels/{{ label.id }}/managers" data-admin-ajax><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="user_id" value="{{ label.linked_user.id }}">{{ label.linked_user.username }} <button name="action" value="remove" class="secondary">Entfernen</button></form>{% endif %}
+        {% for manager in label_managers.get(label.id, []) %}<form method="post" action="/admin/labels/{{ label.id }}/managers" data-admin-ajax><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="user_id" value="{{ manager.id }}">{{ manager.username }} <button name="action" value="remove" class="secondary">Entfernen</button></form>{% endfor %}
+        <form method="post" action="/admin/labels/{{ label.id }}/managers" data-admin-ajax><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><select name="user_id" required aria-label="Verwalter für {{ label.name }}">{% for user in users %}<option value="{{ user.id }}">{{ user.username }}</option>{% endfor %}</select><button name="action" value="add">Hinzufügen</button></form>
+      </td>
+      <td>
+        {% if video_channels %}
+        <form method="post" action="/admin/labels/{{ label.id }}/video-channel" data-admin-ajax>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <select name="channel_id" aria-label="Video-Channel für {{ label.name }}"><option value="">Kein Label-Channel</option>{% for channel in video_channels %}<option value="{{ channel.id }}" {% if label.video_channel_id == channel.id %}selected{% endif %}>{{ channel.title }} (@{{ channel.name }})</option>{% endfor %}</select>
+          <button>Speichern</button>
+        </form>
+        {% else %}<span class="muted">{{ video_channels_error or 'Keine Video-Channels vorhanden.' }}</span>{% endif %}
+      </td>
+      <td>
+        <form method="post" action="/admin/labels/{{ label.id }}/artists" data-admin-ajax>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <select name="artist_id" required aria-label="Künstler für {{ label.name }}">{% for artist in artists %}<option value="{{ artist.id }}">{{ artist.name }}{% if artist.label_id == label.id %} (zugeordnet){% endif %}</option>{% endfor %}</select>
+          <button name="action" value="assign">Zuordnen</button>
+          <button name="action" value="remove" class="secondary">Entfernen</button>
+        </form>
+      </td>
+      <td class="row-actions">
+        <button form="label-{{ label.id }}">Speichern</button>
+        <form method="post" action="/admin/labels/{{ label.id }}/delete" data-admin-ajax onsubmit="return confirm('Label löschen? Künstler und Veröffentlichungen bleiben erhalten und werden vom Label getrennt.')"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="danger">Löschen</button></form>
+        <output data-admin-status></output>
+      </td>
+    </tr>
+  {% else %}<tr><td colspan="5">Noch keine Labels eingerichtet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="panel" id="kanalliste" data-cp-panel="kanalliste">
+  <h2>Kanalliste</h2>
+  {% if video_channels_error %}<p class="alert">{{ video_channels_error }}</p>{% else %}
+  <label>Kanal suchen <input type="search" data-admin-search="channel-list"></label>
+  <div class="admin-table-wrap"><table class="admin-table" id="channel-list">
+    <thead><tr><th scope="col">Kanal</th><th scope="col">Benutzer</th><th scope="col">Aktion</th></tr></thead>
+    <tbody>{% for channel in video_channels %}<tr><td><strong>{{ channel.title }}</strong><small>@{{ channel.name }}</small></td><td>{{ channel.username }}</td><td><a class="button secondary" href="/SALVideos/@{{ channel.name|urlencode }}">Ansehen</a></td></tr>{% else %}<tr><td colspan="3">Keine Kanäle vorhanden.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</section>
+
+<section class="panel" id="gruppen" data-cp-panel="gruppen" data-admin-refresh>
+  <h2>Gruppen und geplante Rechte</h2>
+  <p class="muted">Die Auswahl wird gespeichert. Die geplanten Funktionen sind noch nicht aktiv und werden durch diese Einstellungen nicht freigeschaltet.</p>
+  <form method="post" action="/admin/group-permissions" data-admin-ajax>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="admin-table-wrap"><table class="admin-table">
+      <thead><tr><th scope="col">Funktion</th><th scope="col">Premium</th><th scope="col">VIP</th></tr></thead>
+      <tbody>
+      {% for key, label in [('video_offline','Videos offline im App-Cache'), ('movies','Filme'), ('ad_free','Werbefrei mit ausgewählter Eigenwerbung'), ('music_offline','Musik offline im App-Cache'), ('early_access','Vorzeitiger Musikzugriff'), ('comment_badge','Kennzeichnung in Kommentaren')] %}
+        <tr><td>{{ label }}</td>{% for group in ['premium','vip'] %}<td><input type="checkbox" name="{{ group }}_{{ key }}" value="1" aria-label="{{ group }} {{ label }}" {% if planned_permissions.get(group ~ '_' ~ key) %}checked{% endif %}></td>{% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="form-actions"><button>Auswahl speichern</button><output data-admin-status></output></div>
+  </form>
+</section>
+
+<section class="panel" id="video-statistics" data-cp-panel="video-statistics" data-admin-refresh>
+  <h2>SAL-Video-Statistiken</h2>
+  <p class="muted">Zusätzliche Werte werden zu tatsächlichen Aufrufen, Likes und Abos addiert; diese bleiben unverändert.</p>
+  {% if video_statistics_error %}<p class="alert">SAL Videos ist nicht erreichbar: {{ video_statistics_error }}</p>{% else %}
+  <h3>Kanäle</h3>
+  {% if video_statistics.get('channels') %}
+  <div class="admin-table-wrap"><table class="admin-table">
+    <thead><tr><th scope="col">Kanal</th><th scope="col">Tatsächliche Abos</th><th scope="col">Zusätzliche Abos</th><th scope="col">Aktion</th></tr></thead>
+    <tbody>
+    {% for channel in video_statistics.get('channels', []) %}
+    <tr>
+      <td><strong>{{ channel.title }}</strong><small>Tatsächliche Abos: {{ channel.subscribers }}</small></td>
+      <td><form id="channel-stats-{{ channel.id }}" method="post" action="/admin/video-statistics/channels/{{ channel.id }}" data-admin-ajax><input type="hidden" name="csrf_token" value="{{ csrf_token }}"></form>
+        <input form="channel-stats-{{ channel.id }}" type="number" name="subscribers" min="0" max="1000000000" value="{{ channel.subscriber_boost }}" required aria-label="Zusätzliche Abos für {{ channel.title }}"></td>
+      <td class="row-actions"><button form="channel-stats-{{ channel.id }}">Speichern</button><output data-admin-status></output></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Keine Kanäle vorhanden.</p>{% endif %}
+  <h3>Videos</h3>
+  <label>Videos suchen <input type="search" data-admin-search="video-stats-table" placeholder="Titel oder Kanal"></label>
+  {% if video_statistics.get('videos') %}
+  <div class="admin-table-wrap"><table class="admin-table" id="video-stats-table">
+    <thead><tr><th scope="col">Video</th><th scope="col">Zusätzliche Aufrufe</th><th scope="col">Zusätzliche Likes</th><th scope="col">Aktion</th></tr></thead>
+    <tbody>
+    {% for video in video_statistics.get('videos', []) %}
+    <tr>
+      <td><strong>{{ video.title }}</strong><small>{{ video.channel_title }} · Tatsächliche Aufrufe: {{ video.views }} · Likes: {{ video.likes }}</small></td>
+      <td><form id="video-stats-{{ video.id }}" method="post" action="/admin/video-statistics/videos/{{ video.id }}" data-admin-ajax><input type="hidden" name="csrf_token" value="{{ csrf_token }}"></form>
+        <input form="video-stats-{{ video.id }}" type="number" name="views" min="0" max="1000000000" value="{{ video.view_boost }}" required aria-label="Zusätzliche Aufrufe für {{ video.title }}"></td>
+      <td><input form="video-stats-{{ video.id }}" type="number" name="likes" min="0" max="1000000000" value="{{ video.like_boost }}" required aria-label="Zusätzliche Likes für {{ video.title }}"></td>
+      <td class="row-actions"><button form="video-stats-{{ video.id }}">Speichern</button><output data-admin-status></output></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Keine Videos vorhanden.</p>{% endif %}
+  {% endif %}
+</section>
+
+<section class="panel" id="admin-upload" data-cp-panel="admin-upload">
+  <div class="admin-toolbar">
+    <div><h2>Musik hochladen</h2><p class="muted">Musik zu einem Künstlerprofil oder aus Audio-Metadaten hochladen.</p></div>
+    <button type="button" data-dialog-open="dlg-admin-upload">＋ Dateien hochladen</button>
+  </div>
+  <dialog id="dlg-admin-upload" class="admin-dialog">
+    <h2>Musik hochladen</h2>
+    <form action="/tracks" method="post" enctype="multipart/form-data" class="upload-form" data-progress-upload>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Künstlerprofil
+        <select name="artist_id">
+          <option value="">Aus Audio-Metadaten erkennen/importieren</option>
+          {% for artist in artists %}<option value="{{ artist.id }}">{{ artist.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Audiodateien <input name="audios" type="file" accept=".mp3,.m4a,.ogg,.opus,.wav,.flac" multiple required></label>
+      <ol class="selected-track-order" data-upload-order aria-label="Titelreihenfolge"></ol>
+      <div class="upload-status" data-upload-status aria-live="polite"></div>
+      <progress class="upload-progress" data-upload-progress max="100" value="0" hidden></progress>
+      <div class="form-actions"><button type="submit" data-upload-submit>Dateien hochladen</button><button type="button" class="secondary" data-dialog-close>Schließen</button></div>
+      <small>Ohne Auswahl werden Künstlername und optionale MusicBrainz-ID aus den Tags gelesen; fehlende Profile werden angelegt. Bis zu 30 Dateien; pro Datei und insgesamt maximal 24 GiB. Nur Musik mit den nötigen Rechten hochladen.</small>
+    </form>
+  </dialog>
+</section>
+
+<section class="panel" id="legal" data-cp-panel="legal">
+  <h2>Allgemeine Einstellungen · Rechtliche Informationen</h2>
+  <p class="muted">AGB und Datenschutz müssen vor der Freischaltung der lokalen Registrierung hinterlegt werden. Texte werden als Klartext angezeigt.</p>
+  <form action="/admin/legal" method="post" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>AGB<textarea name="legal_terms" rows="12" maxlength="100000">{{ settings.legal_terms if settings else '' }}</textarea></label>
+    <label>Datenschutzerklärung<textarea name="legal_privacy" rows="12" maxlength="100000">{{ settings.legal_privacy if settings else '' }}</textarea></label>
+    <label>Impressum<textarea name="legal_imprint" rows="10" maxlength="100000">{{ settings.legal_imprint if settings else '' }}</textarea></label>
+    <button type="submit">Rechtliche Informationen speichern</button>
+  </form>
+</section>
+<section class="panel" id="website" data-cp-panel="website" data-admin-refresh>
+  <h2>Website, Changelog und Roadmap</h2>
+  <div class="admin-toolbar">
+    <div><h3>Changelog</h3></div>
+    <button type="button" data-dialog-open="dlg-changelog">Changelog bearbeiten</button>
+  </div>
+  <dialog id="dlg-changelog" class="admin-dialog">
+    <h2>Changelog bearbeiten</h2>
+    <form method="post" action="/admin/changelog" data-admin-ajax>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Changelog <textarea name="changelog" rows="16" maxlength="30000">{{ changelog_text }}</textarea></label>
+      <div class="form-actions"><button>Speichern</button><button type="button" class="secondary" data-dialog-close>Schließen</button><output data-admin-status></output></div>
+    </form>
+  </dialog>
+
+  <h3>Logo</h3>
+  <form method="post" action="/admin/site-logo" enctype="multipart/form-data" class="form-actions" data-admin-ajax>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="file" name="image" accept="image/png,image/jpeg,image/webp" required aria-label="Logo-Datei">
+    <button>Logo hochladen</button>
+    <output data-admin-status></output>
+  </form>
+  <form method="post" action="/admin/site-logo/delete" data-admin-ajax class="form-actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="secondary">Logo entfernen</button>
+  </form>
+
+  <div class="admin-toolbar">
+    <div><h3>Roadmap-Einträge</h3></div>
+    <button type="button" data-dialog-open="dlg-roadmap-create">＋ Roadmap-Eintrag</button>
+  </div>
+  <dialog id="dlg-roadmap-create" class="admin-dialog">
+    <h2>Roadmap-Eintrag erstellen</h2>
+    <form method="post" action="/admin/roadmap/0" class="form-grid" data-admin-ajax data-admin-reset>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Version <input name="version" maxlength="40" required></label>
+      <label>Name <input name="title" maxlength="200" required></label>
+      <label>Beschreibung <textarea name="description" maxlength="3000"></textarea></label>
+      <label>Fortschritt <input type="range" name="progress" min="0" max="100" value="0" oninput="this.nextElementSibling.textContent=this.value+'%'"><output>0%</output></label>
+      <div class="form-actions"><button>Eintrag hinzufügen</button><button type="button" class="secondary" data-dialog-close>Abbrechen</button><output data-admin-status></output></div>
+    </form>
+  </dialog>
+  <div class="admin-table-wrap"><table class="admin-table" id="roadmap-table">
+    <thead><tr><th scope="col">Version</th><th scope="col">Name und Beschreibung</th><th scope="col">Fortschritt</th><th scope="col">Aktion</th></tr></thead>
+    <tbody>
+    {% for item in roadmap_items %}
+    <tr>
+      <td>
+        <form id="roadmap-{{ item.id }}" method="post" action="/admin/roadmap/{{ item.id }}" data-admin-ajax><input type="hidden" name="csrf_token" value="{{ csrf_token }}"></form>
+        <input form="roadmap-{{ item.id }}" name="version" maxlength="40" value="{{ item.version }}" required aria-label="Version">
+      </td>
+      <td>
+        <input form="roadmap-{{ item.id }}" name="title" maxlength="200" value="{{ item.title }}" required aria-label="Name">
+        <textarea form="roadmap-{{ item.id }}" name="description" rows="2" maxlength="3000" aria-label="Beschreibung">{{ item.description }}</textarea>
+      </td>
+      <td><label>Fortschritt <input form="roadmap-{{ item.id }}" type="range" name="progress" min="0" max="100" value="{{ item.progress }}" oninput="this.nextElementSibling.textContent=this.value+'%'"><output>{{ item.progress }}%</output></label></td>
+      <td class="row-actions">
+        <button form="roadmap-{{ item.id }}" name="action" value="save">Speichern</button>
+        <button form="roadmap-{{ item.id }}" name="action" value="delete" class="danger" onclick="return confirm('Eintrag löschen?')">Löschen</button>
+        <output data-admin-status></output>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4">Noch keine Roadmap-Einträge.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+
+  <h3>Dateien und Einstellungen</h3>
+  <form action="/admin/site-settings" method="post" class="form-grid" data-admin-ajax>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>ROADMAP.md <textarea name="roadmap" rows="8" maxlength="30000">{{ roadmap_text }}</textarea></label>
+    <label>Roadmap-Fortschritt (%) <input type="number" name="roadmap_progress" min="0" max="100" value="{{ settings.roadmap_progress if settings else 0 }}"></label>
+    <label>GitHub-Link <input type="url" name="github_url" maxlength="500" value="{{ settings.github_url if settings else '' }}" placeholder="https://github.com/..."></label>
+    <label>Spendenlink <input type="url" name="donation_url" maxlength="500" value="{{ settings.donation_url if settings else '' }}" placeholder="https://..."></label>
+    <div class="form-actions"><button type="submit">Website-Einstellungen speichern</button><output data-admin-status></output></div>
+  </form>
+</section>
+
+<section class="panel" id="module" data-cp-panel="module" data-admin-refresh>
+  <div class="admin-toolbar">
+    <div>
+      <h2>🧩 Module &amp; Plugins (SAL Music)</h2>
+      <p class="muted">Einzelne Funktionsbereiche aktivieren oder deaktivieren. Deaktivierte Module sperren ihre Routen (HTTP 503), Datenbankdaten bleiben erhalten.</p>
+    </div>
+    <form method="post" action="/admin/modules/scan" data-admin-ajax style="margin:0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="secondary">🔄 app/plugins/ neu scannen</button>
+      <output data-admin-status></output>
+    </form>
+  </div>
+
+  <div class="admin-table-wrap"><table class="admin-table">
+    <thead><tr><th scope="col">Modul</th><th scope="col">Kategorie</th><th scope="col">Dateien</th><th scope="col">Status</th><th scope="col">Aktion</th></tr></thead>
+    <tbody>
+    {% for mod in music_modules %}
+    <tr>
+      <td><strong>{{ mod.name }}</strong><br><small>{{ mod.description }}</small></td>
+      <td>{{ mod.category }}</td>
+      <td><code>{{ mod.source }}</code></td>
+      <td>{% if mod.core %}🟢 Immer aktiv (Kern){% elif mod.enabled %}🟢 Aktiv{% else %}⏸️ Deaktiviert{% endif %}</td>
+      <td class="row-actions">
+        {% if mod.core %}
+        <span class="muted">Geschützt</span>
+        {% else %}
+        <form method="post" action="/admin/modules/toggle" data-admin-ajax style="margin:0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="module_id" value="{{ mod.id }}">
+          <input type="hidden" name="enable" value="{{ 'false' if mod.enabled else 'true' }}">
+          <button type="submit" class="{{ 'secondary' if mod.enabled else '' }}">{{ '⏸️ Deaktivieren' if mod.enabled else '▶️ Aktivieren' }}</button>
+          <output data-admin-status></output>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+
+  <h3>🔌 Dynamische Plugins (<code>app/plugins/</code>)</h3>
+  <div class="admin-table-wrap"><table class="admin-table">
+    <thead><tr><th scope="col">Plugin</th><th scope="col">Datei</th><th scope="col">Status</th><th scope="col">Aktion</th></tr></thead>
+    <tbody>
+    {% for pl in music_plugins %}
+    <tr>
+      <td><strong>🔌 {{ pl.name }}</strong> v{{ pl.version }}<br><small>{{ pl.description }}</small></td>
+      <td><code>{{ pl.rel_path }}</code></td>
+      <td>{% if pl.error %}⚠️ {{ pl.error }}{% elif pl.enabled %}🟢 Aktiv{% else %}⏸️ Deaktiviert{% endif %}</td>
+      <td class="row-actions">
+        <form method="post" action="/admin/modules/toggle" data-admin-ajax style="margin:0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="module_id" value="{{ pl.id }}">
+          <input type="hidden" name="enable" value="{{ 'false' if pl.enabled else 'true' }}">
+          <button type="submit" class="{{ 'secondary' if pl.enabled else '' }}">{{ '⏸️ Deaktivieren' if pl.enabled else '▶️ Aktivieren' }}</button>
+          <output data-admin-status></output>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4" class="muted">Noch keine Zusatz-Plugins im Ordner <code>app/plugins/</code> vorhanden.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{{ storage_html|safe }}
+{{ ai_lyrics_html|safe }}
+<section class="panel" id="seo" data-cp-panel="seo">
+  {{ seo_html|safe }}
+</section>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/release-upload.js" defer></script><script src="/static/cp-tabs.js" defer></script><script src="/static/admin-ajax.js" defer></script>{% endblock %}

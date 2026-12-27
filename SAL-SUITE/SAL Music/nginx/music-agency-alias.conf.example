@@ -1,0 +1,15 @@
+# Auf dem Host verwenden; DNS und Zertifikat müssen example.local abdecken.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name example.local;
+    return 301 https://example.local$request_uri;
+}
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name example.local;
+    ssl_certificate /etc/letsencrypt/live/example.local/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.local/privkey.pem;
+    return 302 https://example.local/SALMUSIC$request_uri;
+}

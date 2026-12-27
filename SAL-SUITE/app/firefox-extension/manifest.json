@@ -1,0 +1,80 @@
+{
+  "manifest_version": 3,
+  "name": "SAL Passwortmanager",
+  "version": "1.1.0",
+  "description": "Passwörter, 2FA-Codes und Passkeys (WebAuthn) aus deinem SAL-Tresor direkt in Firefox anzeigen, automatisch einfügen und speichern.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "admin@example.local",
+      "strict_min_version": "109.0"
+    }
+  },
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "permissions": [
+    "activeTab",
+    "storage",
+    "clipboardWrite",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": [
+      "webauthn-crypto.js",
+      "background.js"
+    ]
+  },
+  "action": {
+    "default_title": "SAL Passwortmanager",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "48": "icons/icon.svg",
+      "96": "icons/icon.svg"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "webauthn-bridge.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "webauthn-page.js"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ],
+  "commands": {
+    "autofill-login": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+L"
+      },
+      "description": "Passenden SAL-Login auf der aktuellen Seite einfügen"
+    }
+  }
+}

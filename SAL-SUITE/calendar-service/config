@@ -1,0 +1,22 @@
+[server]
+hosts = 0.0.0.0:5232
+
+[auth]
+type = http_x_remote_user
+delay = 1
+
+[storage]
+filesystem_folder = /data
+
+[rights]
+type = owner_only
+
+[web]
+prefer_browser_login = true
+
+[sharing]
+type = files
+collection_by_token = true
+collection_by_map = true
+permit_create_token = true
+permit_create_map = true

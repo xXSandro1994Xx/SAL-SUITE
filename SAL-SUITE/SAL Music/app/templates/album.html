@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}{{ album.title }} – {{ site_name }}{% endblock %}
+{% block content %}
+{% set admin_preview = current_user and current_user.role == 'admin' %}
+{% set playable = namespace(ids=[]) %}
+{% for track in tracks %}{% if can_play_track(track, current_user) %}{% set playable.ids = playable.ids + [track.id] %}{% endif %}{% endfor %}
+{% set kind = 'EP' if album.release_type == 'ep' else 'Single' if album.release_type == 'single' else 'Album' %}
+<div class="album-detail-grid release-layout">
+  <aside class="album-sidebar">
+    <p class="album-artist-line"><a href="{% if album_artist.handle %}/@{{ album_artist.handle }}{% else %}/artists/{{ album.artist_id }}{% endif %}">{{ album_artist.name }}</a></p>
+    {% set cover_tracks = tracks|selectattr('cover_filename')|list or tracks|selectattr('source_cover_url')|list %}
+    {% if cover_tracks %}
+      <img class="detail-cover album-cover-card" src="/tracks/{{ cover_tracks[0].id }}/cover" alt="Cover von {{ album.title }}">
+    {% else %}
+      <div class="release-art album-cover-card" aria-hidden="true">♫</div>
+    {% endif %}
+    <div class="album-meta-block" data-offline-collection-wrap>
+      <h1>{{ album.title }}</h1>
+      {% if technical_release %}<p class="muted">♛ Technik-Version · Premium / VIP</p>{% endif %}
+      <p class="muted release-meta">{{ kind }}{% if album.release_date %} · {{ album.release_date[:4] }}{% endif %}<br>{{ tracks|length }} Titel</p>
+      <div class="album-actions-row">
+        {% if current_user and tracks|selectattr('download_allowed')|list and (not release_pending(release_at) or admin_preview) %}<a class="release-round" href="#release-downloads" title="Downloads" aria-label="Downloads">↓</a>{% endif %}
+        {% if playable.ids %}<button type="button" class="release-round release-play" data-play-queue="{{ playable.ids|join(',') }}" data-queue-name="{{ album.title }}" aria-label="{{ kind }} abspielen" title="{{ kind }} abspielen">▶</button>{% else %}<button class="release-round release-play" disabled aria-label="Noch nicht verfügbar">🔒</button>{% endif %}
+        {% set share_url = public_release_url(album, album_artist) ~ ('?version=technical' if technical_release else '') %}{% set share_title = album.title %}{% include '_share_button.html' %}
+      </div>
+      {% if playable.ids and current_user %}
+      <div class="offline-btn-row">
+        <button type="button" class="secondary" data-offline-album-btn="{{ album.id }}" data-album-name="{{ album.title }}" data-album-cover="{% if cover_tracks %}/tracks/{{ cover_tracks[0].id }}/cover{% endif %}" data-album-tracks="{{ playable.ids|join(',') }}">⬇ Offline speichern</button>
+        <button type="button" class="secondary" data-offline-cancel hidden>Abbrechen</button>
+      </div>
+      <div class="offline-progress-wrap" data-offline-progress-wrap hidden>
+        <div class="offline-progress-bar"><div class="offline-progress-fill" data-offline-progress-fill></div></div>
+        <small class="muted" data-offline-progress-label></small>
+      </div>
+      {% endif %}
+      {% if release_pending(release_at) %}
+      <section class="panel" style="margin-top:16px" data-release-countdown="{{ release_iso(release_at) }}">
+        <p class="eyebrow">Demnächst verfügbar</p><h2>Release am {{ release_at.strftime('%d.%m.%Y') }}</h2>
+        <strong data-release-remaining aria-live="off">Veröffentlichung um 00:00 Uhr</strong>
+        {% if current_user and current_user.role == 'admin' %}<p>Admin-Vorschau</p>{% endif %}
+      </section>{% endif %}
+      {% if admin_preview %}
+      <section class="panel" style="margin-top:16px;padding:14px;border:1px solid rgba(11,182,250,.35)">
+        <p class="eyebrow" style="margin:0 0 6px">Admin · Distribution</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <a class="button" href="/admin/releases/{{ album.id }}/export-recordjet" data-navigation-direct>📦 Für recordJet exportieren (ZIP)</a>
+          <a class="button secondary" href="/artists/{{ album.artist_id }}/albums/{{ album.id }}/edit">✏️ Metadaten</a>
+        </div>
+        {% if recordjet_preflight %}
+          <small class="muted" style="display:block;margin-bottom:6px">Cover: {{ recordjet_preflight.cover_info }}</small>
+          {% if recordjet_preflight.errors %}
+            <ul style="margin:4px 0;padding-left:18px;color:#fca5a5;font-size:.85rem">
+              {% for err in recordjet_preflight.errors %}<li>{{ err }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+          {% if recordjet_preflight.warnings %}
+            <ul style="margin:4px 0;padding-left:18px;color:#fcd34d;font-size:.85rem">
+              {% for warn in recordjet_preflight.warnings %}<li>{{ warn }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+          {% if recordjet_preflight.ok and not recordjet_preflight.warnings %}
+            <small style="color:#86efac;font-weight:700">✅ Alle recordJet Preflight-Checks bestanden.</small>
+          {% endif %}
+        {% endif %}
+      </section>
+      {% endif %}
+      {% if album.description %}
+        <div class="album-description-box">
+          <h2>Beschreibung</h2>
+          <p class="prose">{{ album.description }}</p>
+        </div>
+      {% endif %}
+    </div>
+  </aside>
+
+  <div class="album-playlist-col">
+    <div class="release-track-list" data-context-queue="{{ playable.ids|join(',') }}" data-queue-name="{{ album.title }}">
+    {% for track in tracks %}
+      {% set available = track.id in playable.ids %}
+      <article class="release-track-row">
+        {% if available %}<button type="button" class="release-track-number" data-play-track="{{ track.id }}" aria-label="{{ track.title }} abspielen"><span>{{ loop.index }}</span><span class="release-hover-play">▶</span></button>{% else %}<span class="release-track-number" title="Noch nicht veröffentlicht">🔒</span>{% endif %}
+        <div class="release-track-info">
+          {% if available %}<button type="button" class="release-track-title" data-play-track="{{ track.id }}">{{ track.title }}</button>{% else %}<strong>{{ track.title }}</strong>{% endif %}
+          <span class="muted"><a href="{% if track.artist.handle %}/@{{ track.artist.handle }}{% else %}/artists/{{ track.artist.id }}{% endif %}">{{ track.artist.name }}</a> · {{ track.play_count or 0 }} Wiedergaben{% if track.access_level != "public" %} · {{ "VIP" if track.access_level == "vip" else "Premium & VIP" }}{% endif %}{% if available and release_pending(track_release_day(track)) and not admin_preview %} · Premium Early Access{% endif %}</span>
+        </div>
+        <span class="release-like-count" title="Gefällt mir">♡ {{ track_likes.get(track.id, 0) }}</span>
+        {% if available %}<button type="button" class="release-round release-track-menu" data-track-menu="{{ track.id }}" data-track-title="{{ track.title }}" aria-label="Weitere Optionen" aria-haspopup="dialog">⋮</button>{% endif %}
+      </article>
+    {% endfor %}
+    </div>
+    {% if current_user and (not release_pending(release_at) or current_user.role == "admin") %}{% set downloadable = tracks|selectattr('download_allowed')|selectattr('status', 'equalto', 'approved')|list %}{% if downloadable %}<details id="release-downloads" class="panel" style="margin-top:16px"><summary>Albumtitel herunterladen ({{ downloadable|length }})</summary><p>Die freigegebenen Titel werden einzeln als Datei heruntergeladen.</p>{% for track in downloadable %}<p><a href="/tracks/{{ track.id }}/download" data-navigation-direct>⬇ {{ track.title }}</a></p>{% endfor %}</details>{% endif %}{% endif %}
+  </div>
+</div>
+
+{% set comment_action = '/albums/' ~ album.id ~ '/comments' %}{% include '_comments.html' %}
+{% endblock %}

@@ -1,0 +1,64 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Run scripts/init_env.py first}
+      POSTGRES_USER: ${POSTGRES_USER:?Run scripts/init_env.py first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/init_env.py first}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Run scripts/init_env.py first}
+      SESSION_SECRET: ${SESSION_SECRET:?Run scripts/init_env.py first}
+      SAL_ADMIN_USERNAME: ${SAL_ADMIN_USERNAME:?Run scripts/init_env.py first}
+      SAL_ADMIN_PASSWORD: ${SAL_ADMIN_PASSWORD:?Run scripts/init_env.py first}
+      SITE_NAME: ${SITE_NAME:-SAL Music}
+      SITE_FOOTER: ${SITE_FOOTER:-}
+      IMPRESSUM_TEXT: ${IMPRESSUM_TEXT:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SAL_AGENCY_API_KEY: ${SAL_AGENCY_API_KEY:-}
+      SAL_SUITE_URL: ${SAL_SUITE_URL:-https://example.local}
+      SAL_VIDEO_URL: ${SAL_VIDEO_URL:-${SAL_SUITE_URL:-https://example.local}/SALVideos}
+      SAL_VIDEO_INTERNAL_URL: ${SAL_VIDEO_INTERNAL_URL:-http://sal-videos:8000}
+      AUDIO_DIR: /data/audio
+      ARTIST_IMAGE_DIR: /data/artists
+      TMPDIR: /data/tmp
+      HF_HOME: /data/whisper-cache
+      OMP_NUM_THREADS: ${SAL_MUSIC_WHISPER_THREADS:-2}
+    ports:
+      - "127.0.0.1:${SAL_MUSIC_PORT:-8080}:8000"
+    volumes:
+      - audio_data:/data/audio
+      - artist_images:/data/artists
+      - upload_temp:/data/tmp
+      - whisper_cache:/data/whisper-cache
+    networks:
+      default:
+      agency:
+        aliases:
+          - sal-music
+
+networks:
+  agency:
+    external: true
+    name: sal-agency_default
+
+volumes:
+  postgres_data:
+  audio_data:
+  artist_images:
+  upload_temp:
+  whisper_cache:

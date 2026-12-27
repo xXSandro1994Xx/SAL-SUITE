@@ -1,0 +1,133 @@
+/* SAL Virtual Community — Kennzeichnung & Admin-Helfer */
+.sal-vc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  margin-left: 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(148, 163, 184, 0.22);
+  color: #475569;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  vertical-align: middle;
+}
+
+html[data-theme="dark"] .sal-vc-badge {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.sal-vc-mini-av {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #475569, #0f172a);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  overflow: hidden;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+.sal-vc-mini-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sal-vc-post-card {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+}
+
+html[data-theme="dark"] .sal-vc-post-card {
+  background: #18181f;
+  border-color: #2e2e38;
+  color: #f4f4f5;
+}
+
+.sal-vc-monitor {
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 16px 0;
+}
+
+.sal-vc-monitor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.sal-vc-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sal-vc-stat {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.sal-vc-stat strong {
+  display: block;
+  font-size: 14px;
+  color: #38bdf8;
+  margin-top: 2px;
+}
+
+.sal-vc-log-box {
+  background: #020617;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  padding: 10px 12px;
+  max-height: 280px;
+  overflow-y: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sal-vc-log-line {
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.4);
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.sal-vc-log-line:last-child {
+  border-bottom: none;
+}
+
+.sal-vc-log-time {
+  color: #64748b;
+  flex: none;
+}
+
+.sal-vc-log-ok { color: #4ade80; }
+.sal-vc-log-warn { color: #fbbf24; }
+.sal-vc-log-err { color: #f87171; }
+.sal-vc-log-info { color: #cbd5e1; }

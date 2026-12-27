@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}{{ album.title }} bearbeiten · {{ artist.name }} – {{ site_name }}{% endblock %}
+{% block content %}
+<style>
+  .music-studio-wrap{max-width:1120px;margin:0 auto;display:grid;gap:18px}
+  .music-studio-intro{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:22px 24px;border-radius:18px;background:linear-gradient(135deg,rgba(190,18,60,.2),rgba(15,23,42,.65));border:1px solid var(--line)}
+  .music-studio-ident{display:flex;align-items:center;gap:15px}
+  .music-studio-avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;background:#087da9;color:#fff;display:grid;place-items:center;font-size:26px;font-weight:800;flex:none;border:2px solid rgba(255,255,255,.22)}
+  .music-studio-kicker{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fda4af;margin-bottom:4px}
+  .music-studio-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .studio-navigation{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+  .studio-nav-group{display:flex;align-items:center;gap:16px;padding:4px 16px}
+  .studio-nav-group + .studio-nav-group{border-top:1px solid var(--line)}
+  .studio-nav-group > span{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);min-width:115px}
+  .studio-tabs{display:flex;overflow-x:auto;gap:4px;margin:0;padding:0}
+  .studio-tabs a{flex:none;padding:13px 13px;border-bottom:3px solid transparent;color:var(--muted);font-weight:700;font-size:.9rem;text-decoration:none;white-space:nowrap}
+  .studio-tabs a:hover,.studio-tabs a[aria-current="page"]{color:#fff;border-bottom-color:#0bb6fa}
+  .studio-card{padding:22px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:grid;gap:12px;align-content:start;min-width:0}
+  @media(max-width:700px){.studio-nav-group{display:block;padding:8px 12px}.studio-nav-group > span{display:block;margin-bottom:4px}.studio-tabs a{padding:9px 10px}}
+</style>
+
+<div class="music-studio-wrap">
+  <section class="music-studio-intro">
+    <div class="music-studio-ident">
+      {% if artist.profile_image_filename %}
+        <img class="music-studio-avatar" src="/media/{{ artist.profile_image_filename }}" alt="">
+      {% else %}
+        <span class="music-studio-avatar">{{ artist.name[0]|upper }}</span>
+      {% endif %}
+      <div>
+        <span class="music-studio-kicker">SAL MUSIC STUDIO · {% if album.release_type == 'ep' %}EP{% else %}ALBUM{% endif %}</span>
+        <h1 style="margin:0 0 3px">{{ album.title }} bearbeiten</h1>
+        <small style="color:var(--muted)">Die Titel können per Ziehen sortiert und einzeln bearbeitet werden.</small>
+      </div>
+    </div>
+    <div class="music-studio-actions">
+      <a class="button secondary" href="/artists/{{ artist.id }}/manage#uploads">← Zurück zu Veröffentlichungen</a>
+      <a class="button" href="/artists/{{ artist.id }}/release">＋ Veröffentlichung einreichen</a>
+    </div>
+  </section>
+
+  <div class="studio-navigation management-menu" aria-label="Artist Studio Navigation">
+    <div class="studio-nav-group">
+      <span>Artist &amp; Profil</span>
+      <nav class="studio-tabs">
+        <a href="/artists/{{ artist.id }}/manage#profil">🎨 Anpassen</a>
+        <a href="/artists/{{ artist.id }}/manage#video-channel">📺 Video-Kanal</a>
+        <a href="/artists/{{ artist.id }}/manage#delete-profile">⚠️ Profil löschen</a>
+      </nav>
+    </div>
+    <div class="studio-nav-group">
+      <span>Inhalte</span>
+      <nav class="studio-tabs">
+        <a href="/artists/{{ artist.id }}/manage#uploads" aria-current="page">💿 Veröffentlichungen{% if release_count is defined %} ({{ release_count }}){% endif %}</a>
+        <a href="/artists/{{ artist.id }}/manage#videos">🎬 Musikvideos</a>
+        <a href="/artists/{{ artist.id }}/release">＋ Single / EP / Album einreichen</a>
+      </nav>
+    </div>
+  </div>
+
+  <section class="studio-card">
+    <h2 style="margin:0">Veröffentlichung &amp; Distribution (recordJet)</h2>
+    <form method="post" action="/artists/{{ artist.id }}/albums/{{ album.id }}/edit" enctype="multipart/form-data" style="display:grid;gap:10px">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-grid">
+        <label>Titel <input name="title" value="{{ album.title }}" maxlength="200" required></label>
+        <label>Release-Typ
+          <select name="release_type">
+            <option value="single" {% if album.release_type == 'single' %}selected{% endif %}>Single</option>
+            <option value="ep" {% if album.release_type == 'ep' %}selected{% endif %}>EP</option>
+            <option value="album" {% if album.release_type not in ('single', 'ep') %}selected{% endif %}>Album</option>
+          </select>
+        </label>
+        <label>Version (optional, z. B. Deluxe / Live) <input name="version" value="{{ album.version or '' }}" maxlength="120" placeholder="optional"></label>
+        <label>Sprache <input name="language" value="{{ album.language or 'Deutsch' }}" maxlength="40" placeholder="Deutsch"></label>
+      </div>
+      <div class="form-grid">
+        <label>Veröffentlichungsdatum <input name="release_date" type="date" value="{{ album.release_date or '' }}"></label>
+        <label>Ursprüngliches VÖ-Datum (optional) <input name="original_release_date" type="date" value="{{ album.original_release_date or '' }}"></label>
+        <label>UPC / EAN (optional) <input name="upc_ean" value="{{ album.upc_ean or '' }}" maxlength="32" placeholder="Leer = recordJet generiert"></label>
+        <label>Label-Name (optional) <input name="label_name" value="{{ album.label_name or '' }}" maxlength="150" placeholder="{{ artist.label.name if artist.label else 'z. B. SAL Record' }}"></label>
+      </div>
+      <div class="form-grid">
+        <label>Haupt-Genre <input name="primary_genre" value="{{ album.primary_genre or '' }}" maxlength="100" placeholder="z. B. Pop, Hip-Hop/Rap, Electronic"></label>
+        <label>Neben-Genre (optional) <input name="secondary_genre" value="{{ album.secondary_genre or '' }}" maxlength="100" placeholder="optional"></label>
+        <label>© C-Line (Jahr + Inhaber) <input name="c_line" value="{{ album.c_line or '' }}" maxlength="200" placeholder="z. B. 2026 SAL Unternehmensgruppe"></label>
+        <label>℗ P-Line (Jahr + Inhaber) <input name="p_line" value="{{ album.p_line or '' }}" maxlength="200" placeholder="z. B. 2026 SAL Unternehmensgruppe"></label>
+      </div>
+      <label>Beschreibung / Entstehung (optional) <textarea name="description" rows="3" maxlength="5000">{{ album.description or '' }}</textarea></label>
+      <label>Album-Cover (optional, für recordJet mind. 3000×3000 px quadratisch, RGB; JPG/PNG/WebP)
+        <input name="cover" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+      </label>
+      <small class="muted">Bei einer Titeländerung müssen bereits freigegebene Titel erneut geprüft werden.</small>
+      <div style="margin-top:6px"><button type="submit">Veröffentlichung speichern</button></div>
+    </form>
+  </section>
+
+  <section class="studio-card">
+    <h2 style="margin:0">Titel</h2>
+    <ol class="sortable-tracks" data-sortable-tracks data-album-id="{{ album.id }}" data-save-url="/artists/{{ artist.id }}/tracks/order" data-csrf-token="{{ csrf_token }}">
+      {% for track in tracks %}
+      <li class="sortable-track" draggable="true" data-track-id="{{ track.id }}">
+        <span class="drag-handle" aria-label="Zum Sortieren ziehen">⠿</span>
+        <div class="sortable-track-info"><strong>{{ track.title }}</strong><small>{% if track.status == 'pending' %}Wartet auf Freigabe{% elif track.status == 'rejected' %}Abgelehnt: {{ track.rejection_reason }}{% else %}Veröffentlicht{% endif %}</small></div>
+        <div class="form-actions"><a class="button secondary" href="/artists/{{ artist.id }}/tracks/{{ track.id }}/edit">Titel bearbeiten</a><a class="button secondary" href="/artists/{{ artist.id }}/tracks/{{ track.id }}/delete">Löschen</a></div>
+      </li>
+      {% else %}<li class="muted">Noch keine Titel zugeordnet.</li>{% endfor %}
+    </ol>
+    <div class="upload-status" data-sort-status aria-live="polite"></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/sortable-tracks.js" defer></script>{% endblock %}

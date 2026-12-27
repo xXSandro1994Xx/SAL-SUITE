@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SAL Pictures – Fotos &amp; Videos</title>
+<link rel="icon" href="__PREFIX__/static/favicon.ico">
+<link rel="stylesheet" href="__PREFIX__/static/style.css?v=3">
+</head>
+<body>
+
+<section id="loginView" class="login-screen" hidden>
+  <div class="login-card">
+    <div style="margin-bottom:6px"><img src="__PREFIX__/static/sal-cloud-logo.png" alt="SAL Pictures" style="width:68px;height:68px;object-fit:contain;border-radius:50%"></div>
+    <h1>SAL Pictures</h1>
+    <p>Alle deine Fotos &amp; Videos chronologisch nach Zeit sortiert mit interaktivem Zeitstrahl – automatisch in Jahr/Monat/Tag-Ordnern in deiner SAL Cloud gespeichert.</p>
+    <a class="btn primary" style="width:100%;padding:12px" href="__PREFIX__/sso/start">🔐 Mit SAL SSO anmelden</a>
+  </div>
+</section>
+
+<div id="appShell" class="app-shell" hidden>
+  <header class="topbar">
+    <button type="button" class="btn sm mobile-only" id="navToggleBtn">☰</button>
+    <div class="brand"><img src="__PREFIX__/static/sal-cloud-logo.png" alt="SAL" style="width:28px;height:28px;object-fit:contain;border-radius:50%"><span>SAL Pictures</span></div>
+    <div class="search-box">
+      <span>🔍</span>
+      <input id="searchInput" type="search" placeholder="Fotos, Videos oder Beschreibung suchen …">
+    </div>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+      <button type="button" class="btn primary sm" id="uploadBtn">⬆ Fotos / Videos</button>
+      <input type="file" id="uploadInput" accept="image/*,video/*" multiple hidden>
+      <a class="btn sm" id="cloudLink" href="/SALCloud/" target="_blank" rel="noopener">☁️ Cloud</a>
+      <div class="profile-menu-wrap">
+        <button type="button" class="avatar-btn" id="profileMenuBtn">
+          <img id="profileAvatarImg" class="avatar-img" alt="Profilbild" src="">
+          <span id="profileLabelTop">Profil</span>
+          <span style="font-size:10px;color:var(--muted)">▾</span>
+        </button>
+        <div id="profileDropdown" class="profile-dropdown" hidden>
+          <div class="profile-dropdown-head">
+            <strong id="pdName" style="display:block;font-size:13.5px">Profil</strong>
+            <small id="pdRole" style="color:var(--muted);font-size:11px"></small>
+          </div>
+          <div style="padding:2px 9px;font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:.06em">PROFIL / SEITE WECHSELN</div>
+          <div id="profileSwitcherList" style="display:grid;gap:2px;max-height:220px;overflow-y:auto"></div>
+          <hr style="border:0;border-top:1px solid var(--border);margin:4px 0">
+          <button type="button" id="logoutBtn" style="color:#fca5a5">⏻ Abmelden</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside id="leftNav" class="left-nav">
+      <button type="button" class="nav-btn active" data-filter="all">🖼️ Alle Fotos &amp; Videos</button>
+      <button type="button" class="nav-btn" data-filter="image">📷 Nur Fotos</button>
+      <button type="button" class="nav-btn" data-filter="video">🎬 Nur Videos</button>
+      <button type="button" class="nav-btn" data-filter="favorites">⭐ Favoriten</button>
+      <hr style="border:0;border-top:1px solid var(--border);margin:6px 0">
+      <div style="padding:4px 8px"><small style="color:var(--muted);font-weight:800;letter-spacing:.08em">QUELLEN</small></div>
+      <button type="button" class="nav-btn" data-source="local">☁️ Lokal (vServer)</button>
+      <button type="button" class="nav-btn" data-source="immich" id="navSourceImmich" hidden>🟣 Immich</button>
+      <button type="button" class="nav-btn" data-source="homeserver" id="navSourceHomeserver" hidden>🏠 Home-Server</button>
+      <button type="button" class="nav-btn" id="openIntegrationsBtn">⚙️ Speicher &amp; API</button>
+      <a class="nav-btn" id="openSeoAdminBtn" href="__PREFIX__/admin/seo" target="_blank" rel="noopener" hidden style="text-decoration:none">🔍 SEO &amp; Wachstum</a>
+      <hr style="border:0;border-top:1px solid var(--border);margin:6px 0">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px">
+        <small style="color:var(--muted);font-weight:800;letter-spacing:.08em">ALBEN</small>
+        <button type="button" class="btn sm" id="newAlbumBtn" style="padding:2px 7px">＋</button>
+      </div>
+      <div id="albumsNav"></div>
+    </aside>
+
+    <main id="streamPane" class="stream-pane">
+      <div id="streamContent"><p style="color:var(--muted)">Lade Mediathek …</p></div>
+    </main>
+
+    <!-- RECHTER INTERAKTIVER ZEITSTRAHL (TIMELINE SCRUBBER) -->
+    <nav id="timelineRail" class="timeline-rail" aria-label="Zeitstrahl"></nav>
+    <div id="tlTooltip" class="tl-tooltip" hidden></div>
+  </div>
+</div>
+
+<!-- FULLSCREEN LIGHTBOX -->
+<div id="lightbox" class="lightbox" hidden>
+  <div class="lb-top">
+    <strong id="lbTitle">Foto</strong>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button type="button" class="btn sm" id="lbFavBtn">⭐ Favorit</button>
+      <button type="button" class="btn sm" id="lbCaptionBtn">✎ Notiz</button>
+      <a class="btn primary sm" id="lbDownloadBtn" href="#" download>⬇ Download</a>
+      <button type="button" class="btn danger sm" id="lbDeleteBtn">✕ Löschen</button>
+      <button type="button" class="btn sm" id="lbCloseBtn">Schließen</button>
+    </div>
+  </div>
+  <div class="lb-stage" id="lbStage">
+    <button type="button" class="lb-nav prev" id="lbPrevBtn">‹</button>
+    <div id="lbMediaSlot"></div>
+    <button type="button" class="lb-nav next" id="lbNextBtn">›</button>
+  </div>
+  <div class="lb-foot">
+    <span id="lbMeta">Datum &amp; Pfad</span>
+    <span id="lbCaption"></span>
+  </div>
+</div>
+
+<div id="integrationsModal" class="lightbox" hidden style="background:rgba(2,6,23,.82);padding:18px;overflow-y:auto">
+  <div style="max-width:660px;width:100%;margin:auto;background:#0f172a;border:1px solid #334155;border-radius:16px;padding:22px;color:#f1f5f9;display:grid;gap:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0;font-size:1.2rem">⚙️ Speicherziel, Immich &amp; Home-Server</h2>
+      <button type="button" class="btn sm" id="closeIntegrationsBtn">✕ Schließen</button>
+    </div>
+
+    <form id="integrationsForm" style="display:grid;gap:14px">
+      <div style="padding:14px;border-radius:12px;background:#1e293b;border:1px solid #334155;display:grid;gap:8px">
+        <strong style="font-size:14px">📤 Upload-Speicherziel (vServer-Speicher sparen)</strong>
+        <small style="color:#94a3b8">Wähle aus, wohin neue Foto-/Video-Uploads gespeichert werden. Bei „Home-Server“ oder „Immich“ reicht der vServer die Dateien direkt durch, ohne lokalen Speicher zu belegen.</small>
+        <select id="intUploadTarget" style="padding:9px 11px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font:inherit">
+          <option value="local">☁️ Lokal auf diesem Server (Standard)</option>
+          <option value="homeserver">🏠 Über vServer an Home-Server durchreichen (Speicher sparen)</option>
+          <option value="immich">🟣 Direkt an Immich weiterleiten (Speicher sparen)</option>
+        </select>
+      </div>
+
+      <div style="padding:14px;border-radius:12px;background:#1e293b;border:1px solid #334155;display:grid;gap:8px">
+        <label style="display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer">
+          <input type="checkbox" id="intImmichEnabled"> 🟣 Immich-Instanz integrieren
+        </label>
+        <input id="intImmichUrl" placeholder="Immich URL (z. B. https://immich.mein-server.de)" style="padding:9px 11px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font:inherit">
+        <input id="intImmichKey" type="password" placeholder="Immich API-Schlüssel (leer lassen zum Behalten)" style="padding:9px 11px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font:inherit">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button type="button" class="btn sm" id="testImmichBtn">🔌 Immich testen</button>
+          <small id="testImmichOut" style="color:#94a3b8"></small>
+        </div>
+      </div>
+
+      <div style="padding:14px;border-radius:12px;background:#1e293b;border:1px solid #334155;display:grid;gap:8px">
+        <label style="display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer">
+          <input type="checkbox" id="intHsEnabled"> 🏠 Home-Server SAL Pictures Instanz per API einbinden
+        </label>
+        <small style="color:#94a3b8">Auf dem Home-Server greift SAL Pictures auf denselben Ordner wie Immich zu (siehe <code>SAL Pictures/compose.homeserver.yaml</code>) und stellt ihn sicher per API bereit.</small>
+        <input id="intHsUrl" placeholder="Home-Server URL (z. B. https://example.local)" style="padding:9px 11px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font:inherit">
+        <input id="intHsKey" type="password" placeholder="Home-Server Node API-Schlüssel (leer lassen zum Behalten)" style="padding:9px 11px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font:inherit">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button type="button" class="btn sm" id="testHsBtn">🔌 Home-Server testen</button>
+          <small id="testHsOut" style="color:#94a3b8"></small>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button type="submit" class="btn primary">💾 Einstellungen speichern</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="uploadProg" class="upload-prog" hidden>
+  <strong id="uploadProgText">Lade hoch …</strong>
+  <progress id="uploadProgBar" max="100" value="0"></progress>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>window.SAL_PICTURES_BOOT = __SAL_PICTURES_BOOT__;</script>
+<script src="__PREFIX__/static/app.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+authMethod: http
+authHTTPExclude: []
+api: true
+apiAddress: :9997
+rtsp: false
+srt: false
+moq: false
+rtmp: true
+hls: true
+webrtc: true
+paths:
+  live:
+  radio:
+  "~^guest-[a-f0-9]{24}$":
+  "~^video-[1-9][0-9]*$":

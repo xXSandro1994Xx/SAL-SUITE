@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SAL Cloud</title>
+<link rel="stylesheet" href="__PREFIX__/static/style.css?v=10">
+</head>
+<body>
+
+<!-- SSO LOGIN VIEW -->
+<section id="loginView" class="login-screen" hidden>
+  <div class="login-card">
+    <div id="loginBrandLogo"><img src="__PREFIX__/static/sal-cloud-logo.png" alt="SAL Cloud" style="width:68px;height:68px;object-fit:contain;border-radius:50%"></div>
+    <h1 id="loginSiteTitle">SAL Cloud</h1>
+    <p id="loginSiteDesc">Deine zentrale Cloud für Dateien, Markdown-Notizen, Euro-Office Dokumente, Kalender, Adressbuch, Musik &amp; Team-Chat – verknüpft mit deinem SAL-Konto.</p>
+    <a id="ssoLoginBtn" class="btn primary" style="width:100%;padding:12px 18px;font-size:15px" href="__PREFIX__/sso/start">🔐 Mit SAL SSO anmelden</a>
+    <p id="ssoErrorMsg" style="color:#fca5a5;margin-top:12px;font-size:13px" hidden></p>
+  </div>
+</section>
+
+<!-- MAIN SPA SHELL -->
+<div id="appShell" class="app-shell" hidden>
+  <header class="topbar">
+    <button type="button" class="btn icon" id="navToggleBtn" aria-label="Menü ein-/ausklappen" title="Menü ein-/ausklappen">☰</button>
+    <div class="brand" id="topbarBrand"><span class="brand-dot" id="topbarBrandDot" hidden></span><img id="topbarBrandLogo" src="__PREFIX__/static/sal-cloud-logo.png" alt="SAL Cloud" style="height:28px;width:28px;object-fit:contain;border-radius:50%"><span id="topbarBrandTitle">SAL Cloud</span></div>
+    <div class="search-box">
+      <span>🔍</span>
+      <input id="globalSearch" type="search" placeholder="Dateien, Markdown, Musik, PDFs durchsuchen …" aria-label="Suchen">
+    </div>
+    <div class="top-right">
+      <button type="button" class="btn primary sm" id="topUploadBtn">⬆ Hochladen</button>
+      <button type="button" class="btn sm" id="rightToggleBtn" title="Info / Teilen / SAL Chat">💬 Panel</button>
+      <div class="profile-menu-wrap">
+        <button type="button" class="avatar-btn" id="profileMenuBtn" aria-haspopup="true" aria-expanded="false">
+          <img id="profileAvatarImg" class="avatar-img" alt="Profilbild" src="">
+          <span id="userLabelTop" class="hide-sm">Profil</span>
+          <span style="font-size:10px;color:var(--muted)">▾</span>
+        </button>
+        <div id="profileDropdown" class="profile-dropdown" hidden>
+          <div class="profile-dropdown-head">
+            <strong id="pdName" style="display:block;font-size:14px">Benutzer</strong>
+            <small id="pdRole" style="color:var(--muted);font-size:11.5px"></small>
+          </div>
+          <button type="button" data-route-menu="profile">👤 Profil ansehen</button>
+          <button type="button" data-route-menu="profile-edit">✏️ Profil bearbeiten</button>
+          <button type="button" id="adminMenuBtn" data-route-menu="admin" hidden>🛡️ Admin-Menü</button>
+          <hr style="border:0;border-top:1px solid var(--border);margin:4px 0">
+          <div style="padding:2px 10px;font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.06em">PROFIL / SEITE WECHSELN</div>
+          <div id="profileSwitcherList" style="display:grid;gap:2px;max-height:220px;overflow-y:auto"></div>
+          <hr style="border:0;border-top:1px solid var(--border);margin:4px 0">
+          <button type="button" id="logoutBtn" style="color:#fca5a5">⏻ Abmelden</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div style="display:flex;flex-direction:column;min-height:0;overflow:hidden">
+    <!-- IMPERSONATION BANNER -->
+    <div id="impersonateBanner" class="imp-banner" hidden>
+      <span id="impersonateText">🎭 Benutzer-Nachahmung aktiv</span>
+      <button type="button" class="btn sm" id="stopImpersonateBtn" style="background:#78350f;border-color:#fbbf24;color:#fef3c7">↩ Nachahmung beenden</button>
+    </div>
+
+    <div id="workspace" class="workspace" style="flex:1">
+      <!-- LEFT NAVIGATION -->
+      <aside id="leftNav" class="left-nav">
+        <button type="button" class="nav-btn active" data-route="files">📁 Alle Dateien</button>
+        <button type="button" class="nav-btn" data-route="favorites">⭐ Favoriten</button>
+        <button type="button" class="nav-btn" data-route="music">🎵 Musik</button>
+        <button type="button" class="nav-btn" data-route="shares">🔗 Freigaben</button>
+        <hr style="border:0;border-top:1px solid var(--border);margin:6px 0">
+        <button type="button" class="nav-btn" data-route="calendar">📅 Kalender</button>
+        <button type="button" class="nav-btn" data-route="contacts">👥 Adressbuch</button>
+        <button type="button" class="nav-btn" data-route="notes">📝 Notizen</button>
+        <button type="button" class="nav-btn" data-route="tasks">✅ Aufgaben</button>
+        <button type="button" class="nav-btn" data-route="sign">✍️ Signieren</button>
+        <button type="button" class="nav-btn" data-route="forms">📋 Formulare</button>
+        <button type="button" class="nav-btn" data-route="passwords">🔐 Passwörter</button>
+        <hr style="border:0;border-top:1px solid var(--border);margin:6px 0">
+        <a class="nav-btn" id="picturesLink" href="/SALPictures/" target="_blank" rel="noopener">🖼️ SAL Pictures ↗</a>
+        <button type="button" class="nav-btn" id="leftAdminNav" data-route="admin" hidden>🛡️ Admin-Menü</button>
+        <a class="nav-btn" id="backendLink" href="https://example.local/?tab=cloud" target="_blank" rel="noopener">🏢 SAL Backend ↗</a>
+        <div class="storage-box">
+          <div style="display:flex;justify-content:space-between"><strong>Speicher</strong><span id="storageCount">0 Dateien</span></div>
+          <div class="storage-bar"><div id="storageBarFill"></div></div>
+          <div id="storageUsed">0 MB belegt</div>
+        </div>
+      </aside>
+
+      <!-- MAIN SPA VIEWPORT -->
+      <main id="mainPane" class="main-pane">
+        <!-- FILES / FAVORITES / MUSIC VIEW -->
+        <section id="viewFiles">
+          <div class="toolbar">
+            <div id="breadcrumbs" class="breadcrumbs"></div>
+            <div class="toolbar-actions">
+              <button type="button" class="btn sm" id="toggleHiddenBtn" title="Versteckte Plattform-Ordner (.SAL Pictures, .SAL Videos, .SAL Music) ein-/ausblenden">👁️ Versteckte</button>
+              <button type="button" class="btn sm" id="newFolderBtn">📁+ Ordner</button>
+              <button type="button" class="btn sm" id="newMdBtn">🗒️+ Markdown</button>
+              <button type="button" class="btn sm" id="newOfficeBtn">📝+ Euro-Office</button>
+              <button type="button" class="btn primary sm" id="uploadTriggerBtn">⬆ Datei(en)</button>
+              <input type="file" id="fileUploadInput" multiple hidden>
+            </div>
+          </div>
+          <div id="bulkBar" class="bulk-bar" hidden>
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;margin-right:4px">
+              <input type="checkbox" id="bulkSelectAll" style="width:16px;height:16px;accent-color:var(--accent)">
+              <span id="bulkCountLbl">0 ausgewählt</span>
+            </label>
+            <button type="button" class="btn sm" id="bulkCopyBtn">📋 Kopieren</button>
+            <button type="button" class="btn sm" id="bulkMoveBtn">📦 Verschieben</button>
+            <button type="button" class="btn primary sm" id="bulkZipBtn">🗜️ Als ZIP packen</button>
+            <button type="button" class="btn danger sm" id="bulkDelBtn">🗑️ Löschen</button>
+            <button type="button" class="btn sm" id="bulkClearBtn" style="margin-left:auto">✕</button>
+          </div>
+          <div id="fileList" class="file-list"></div>
+        </section>
+
+        <!-- SHARES VIEW -->
+        <section id="viewShares" hidden>
+          <div class="toolbar"><h2 style="margin:0">🔗 Freigaben</h2></div>
+          <div id="profileSharesSection" style="margin-bottom:20px">
+            <h3 style="margin:0 0 8px 0;font-size:15px;color:var(--text)">📂 Dateien meiner anderen Profile &amp; Seiten</h3>
+            <div id="profileSharesList" class="file-list"></div>
+            <div id="profileSharesBrowser" hidden style="margin-top:12px"></div>
+          </div>
+          <h3 style="margin:0 0 8px 0;font-size:15px;color:var(--text)">🌐 Öffentliche Freigabe-Links</h3>
+          <div id="sharesList" class="file-list"></div>
+        </section>
+
+        <!-- CALENDAR VIEW (CalDAV - Desktop & Simple-Calendar Mobile) -->
+        <section id="viewCalendar" hidden>
+          <div class="toolbar">
+            <h2 style="margin:0">📅 Kalender</h2>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn primary sm" id="calQuickAddBtn">➕ Termin</button>
+              <button type="button" class="btn sm" id="newCalendarBtn">📅+ Kalender</button>
+              <button type="button" class="btn sm hide-sm" id="copyCalDavBtn">🔗 CalDAV</button>
+              <button type="button" class="btn sm" id="refreshCalBtn">🔄</button>
+            </div>
+          </div>
+          <div class="cal-layout">
+            <div class="cal-desktop-side" style="display:grid;gap:14px;align-content:start">
+              <div class="card">
+                <h3 style="margin-top:0">📂 Meine Kalender</h3>
+                <div id="calCalendarsList" style="display:grid;gap:6px"></div>
+              </div>
+              <div class="card">
+                <h3 style="margin-top:0">➕ Neuer Termin</h3>
+                <form id="calForm">
+                  <label class="field">Kalender
+                    <select id="calSelect"></select>
+                  </label>
+                  <label class="field">Titel <input id="calSummary" required maxlength="160" placeholder="z. B. Team-Meeting"></label>
+                  <label class="field">Beginn <input id="calStart" type="datetime-local" required></label>
+                  <label class="field">Ende <input id="calEnd" type="datetime-local"></label>
+                  <label class="field">Ort <input id="calLocation" maxlength="160" placeholder="Optional"></label>
+                  <label class="field">Beschreibung <textarea id="calDesc" rows="2"></textarea></label>
+                  <button type="submit" class="btn primary" style="width:100%">💾 Termin speichern</button>
+                </form>
+              </div>
+            </div>
+            <div style="display:grid;gap:12px;align-content:start;min-width:0">
+              <div class="card cal-grid-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+                  <div style="display:flex;gap:6px;align-items:center">
+                    <button type="button" class="btn sm" id="calPrevMonth">‹</button>
+                    <strong id="calMonthTitle" style="min-width:145px;text-align:center;font-size:15px">Monat</strong>
+                    <button type="button" class="btn sm" id="calNextMonth">›</button>
+                  </div>
+                  <button type="button" class="btn sm" id="calTodayBtn">Heute</button>
+                </div>
+                <div id="calMonthGrid"></div>
+              </div>
+              <div class="card">
+                <h3 style="margin-top:0">Anstehende Termine</h3>
+                <div id="calList"></div>
+              </div>
+            </div>
+          </div>
+          <!-- Mobile Horizontal Calendar Switcher Bar (über dem unteren Menü) -->
+          <div id="calMobileBar" class="cal-mobile-bar" aria-label="Kalender umschalten"></div>
+        </section>
+
+        <!-- CONTACTS VIEW (CardDAV) -->
+        <section id="viewContacts" hidden>
+          <div class="toolbar">
+            <h2 style="margin:0">👥 Adressbuch (CardDAV)</h2>
+            <button type="button" class="btn sm" id="copyCardDavBtn">🔗 CardDAV-Link kopieren</button>
+          </div>
+          <div class="split-2">
+            <div class="card">
+              <h3>➕ Neuer Kontakt</h3>
+              <form id="contactForm">
+                <label class="field">Name <input id="ctName" required maxlength="120" placeholder="Vor- und Nachname"></label>
+                <label class="field">E-Mail <input id="ctEmail" type="email" maxlength="160" placeholder="name@beispiel.de"></label>
+                <label class="field">Telefon <input id="ctPhone" maxlength="60" placeholder="+49 …"></label>
+                <label class="field">Firma / Organisation <input id="ctOrg" maxlength="120"></label>
+                <label class="field">Notiz <textarea id="ctNote" rows="2"></textarea></label>
+                <button type="submit" class="btn primary" style="width:100%">💾 Kontakt speichern</button>
+              </form>
+            </div>
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px">
+                <input id="ctFilter" placeholder="Kontakte filtern …" style="flex:1;padding:7px 10px;border-radius:9px;border:1px solid var(--border);background:#0b1222">
+                <button type="button" class="btn sm" id="refreshContactsBtn">🔄</button>
+              </div>
+              <div id="contactsList"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- NOTES VIEW (Backend-Sync) -->
+        <section id="viewNotes" hidden>
+          <div class="toolbar">
+            <h2 style="margin:0">📝 Meine Notizen <small style="font-size:12px;color:var(--muted);font-weight:500">(mit Backend synchronisiert)</small></h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn sm" id="newNoteCatBtn">📁+ Kategorie</button>
+              <button type="button" class="btn primary sm" id="newNoteBtn">＋ Neue Notiz</button>
+            </div>
+          </div>
+          <div class="split-2" style="grid-template-columns:minmax(240px,330px) minmax(0,1fr)">
+            <div class="card" style="display:grid;gap:10px;align-content:start">
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <select id="noteCatFilter" style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid var(--border);background:#0b1222;color:var(--text);font:inherit;font-size:13px">
+                  <option value="all">Alle Kategorien</option>
+                  <option value="none">Ohne Kategorie</option>
+                </select>
+                <input id="noteSearch" placeholder="Suchen …" style="flex:1;min-width:110px;padding:7px 9px;border-radius:8px;border:1px solid var(--border);background:#0b1222;color:var(--text);font:inherit;font-size:13px">
+              </div>
+              <div id="notesList" style="display:grid;gap:6px;max-height:62vh;overflow-y:auto"></div>
+            </div>
+            <div class="card" id="noteEditorCard" style="display:flex;flex-direction:column;gap:10px;min-height:420px">
+              <div id="noteEditorEmpty" style="margin:auto;text-align:center;color:var(--muted)">
+                <div style="font-size:38px;margin-bottom:6px">📝</div>
+                <strong>Wähle eine Notiz links aus oder erstelle eine neue.</strong>
+              </div>
+              <form id="noteEditorForm" hidden style="display:flex;flex-direction:column;gap:10px;flex:1">
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <input id="neTitle" maxlength="190" placeholder="Notiz-Titel" required style="flex:1;min-width:180px;padding:8px 11px;border-radius:8px;border:1px solid var(--border);background:#020617;color:#fff;font-weight:700;font-size:15px">
+                  <select id="neCategory" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:#020617;color:#fff;font:inherit;font-size:13px">
+                    <option value="">Ohne Kategorie</option>
+                  </select>
+                  <button type="submit" class="btn primary sm">💾 Speichern</button>
+                  <button type="button" class="btn danger sm" id="neDeleteBtn">✕ Löschen</button>
+                </div>
+                <textarea id="neContent" placeholder="Markdown-Notiz schreiben …" style="flex:1;min-height:340px;padding:12px;border-radius:10px;border:1px solid var(--border);background:#020617;color:#f1f5f9;font-family:ui-monospace,Consolas,monospace;font-size:13.5px;line-height:1.6;resize:vertical"></textarea>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- TASKS VIEW (Single List + Dropdown Selector oben drüber) -->
+        <section id="viewTasks" hidden>
+          <div class="toolbar">
+            <h2 style="margin:0">✅ Aufgaben</h2>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn sm" id="newTaskListBtn">📋+ Liste</button>
+              <button type="button" class="btn danger sm" id="delTaskListBtn" hidden title="Aktuelle Liste löschen">🗑️</button>
+              <button type="button" class="btn sm" id="refreshTasksBtn">🔄</button>
+            </div>
+          </div>
+          <div class="card" style="display:grid;gap:12px">
+            <!-- Auswahlfeld oben drüber zum Wechseln der Aufgabenliste -->
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <select id="taskListDropdown" style="flex:1;min-width:165px;padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:#0b1222;color:#fff;font:inherit;font-weight:700">
+                <option value="">📋 Alle Listen</option>
+                <option value="none">📌 Allgemein</option>
+              </select>
+              <select id="taskStatusFilter" style="padding:9px 10px;border-radius:10px;border:1px solid var(--border);background:#0b1222;color:#fff;font:inherit;font-size:13px">
+                <option value="open">Offen</option>
+                <option value="all">Alle</option>
+                <option value="done">Erledigt</option>
+              </select>
+              <input id="taskSearch" placeholder="Suchen …" style="flex:1;min-width:130px;padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:#0b1222;color:#fff;font:inherit;font-size:13px">
+            </div>
+
+            <!-- Inline Quick-Add Form -->
+            <form id="taskCreateForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px;border-radius:12px;background:#0b1222;border:1px solid var(--border)">
+              <input id="tkTitle" maxlength="500" placeholder="➕ Neue Aufgabe hinzufügen …" required style="flex:2;min-width:180px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:#020617;color:#fff;font:inherit">
+              <select id="tkListSelect" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:#020617;color:#fff;font:inherit;font-size:13px">
+                <option value="">Allgemein</option>
+              </select>
+              <input id="tkDueAt" type="datetime-local" title="Fällig am (optional)" style="padding:8px 8px;border-radius:8px;border:1px solid var(--border);background:#020617;color:#fff;font:inherit;font-size:12.5px">
+              <button type="submit" class="btn primary sm">Hinzufügen</button>
+            </form>
+
+            <!-- Aufgabenliste -->
+            <div id="tasksList" style="display:grid;gap:8px"></div>
+          </div>
+        </section>
+
+        <!-- SIGNING VIEW (LibreSign-Style) -->
+        <section id="viewSign" hidden>
+          <div class="toolbar">
+            <h2 style="margin:0">✍️ Dokumente digital unterschreiben</h2>
+            <button type="button" class="btn sm" id="refreshSignBtn">🔄 Aktualisieren</button>
+          </div>
+          <div class="split-2">
+            <div class="card">
+              <h3>➕ Neue Signatur-Anfrage</h3>
+              <form id="signCreateForm" style="display:grid;gap:8px">
+                <label class="field">Dokument aus SAL Cloud
+                  <select id="signFileSelect" required></select>
+                </label>
+                <label class="field">Titel <input id="signTitle" maxlength="200" placeholder="z. B. Kooperationsvertrag 2026" required></label>
+                <label class="field">Unterzeichner (Name) <input id="signSignerName" maxlength="120" placeholder="Max Mustermann"></label>
+                <label class="field">Unterzeichner (E-Mail, optional) <input id="signSignerEmail" type="email" maxlength="320" placeholder="kunde@beispiel.de"></label>
+                <label class="field">Nachricht (optional) <textarea id="signMessage" rows="2" placeholder="Bitte prüfen und digital unterschreiben …"></textarea></label>
+                <div style="padding:10px;border-radius:10px;background:#0b1222;border:1px solid var(--border);display:grid;gap:8px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+                    <strong style="font-size:12.5px">📍 Unterschriftsfelder in der PDF</strong>
+                    <button type="button" class="btn sm" id="signLoadPdfBtn">📄 PDF laden &amp; markieren</button>
+                  </div>
+                  <small style="color:var(--muted);font-size:11.5px">Klicke auf die gewünschte Stelle in der PDF, um dort Unterschrift + Stempel zu platzieren (ohne Markierung wird automatisch unten rechts auf der letzten Seite signiert).</small>
+                  <div id="signPdfPlacer" hidden style="display:grid;gap:8px">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                      <div style="display:flex;gap:5px;align-items:center">
+                        <button type="button" class="btn sm" id="signPdfPrev">‹</button>
+                        <small id="signPdfPageLbl" style="color:#cbd5e1">Seite 1 / 1</small>
+                        <button type="button" class="btn sm" id="signPdfNext">›</button>
+                      </div>
+                      <button type="button" class="btn danger sm" id="signPdfClearFields">Felder leeren</button>
+                    </div>
+                    <div id="signPdfStage" style="position:relative;display:inline-block;width:100%;border:1px solid #334155;border-radius:8px;overflow:hidden;cursor:crosshair;background:#fff">
+                      <canvas id="signPdfCanvas" style="display:block;width:100%;height:auto"></canvas>
+                      <div id="signPdfOverlay" style="position:absolute;inset:0;pointer-events:none"></div>
+                    </div>
+                  </div>
+                  <div id="signFieldsSummary" style="display:grid;gap:4px"></div>
+                </div>
+                <button type="submit" class="btn primary">✍️ Signatur-Link erstellen</button>
+              </form>
+            </div>
+            <div class="card">
+              <h3>📄 Signatur-Anfragen &amp; Zertifikate</h3>
+              <div id="signList" style="display:grid;gap:8px"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- FORMS VIEW (DocuSeal-Style) -->
+        <section id="viewForms" hidden>
+          <div class="toolbar">
+            <h2 style="margin:0">📋 Ausführliche Formulare &amp; Verträge</h2>
+            <button type="button" class="btn sm" id="refreshFormsBtn">🔄 Aktualisieren</button>
+          </div>
+          <div class="split-2">
+            <div class="card">
+              <h3>➕ Neues Formular / Vertragsvorlage</h3>
+              <form id="formCreateForm" style="display:grid;gap:8px">
+                <label class="field">Formular-Titel <input id="fcTitle" maxlength="200" placeholder="z. B. Künstler-Aufnahmevertrag" required></label>
+                <label class="field">Kurzbeschreibung <input id="fcDesc" maxlength="400" placeholder="Bitte vollständig ausfüllen &amp; unterschreiben"></label>
+                <label class="field">Vertrags- / Hinweistext <textarea id="fcBody" rows="4" placeholder="Ausführlicher Vertragstext oder AGB …"></textarea></label>
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                    <strong style="font-size:13px">Formularfelder</strong>
+                    <button type="button" class="btn sm" id="fcAddFieldBtn">＋ Feld hinzufügen</button>
+                  </div>
+                  <div id="fcFieldsBuilder" style="display:grid;gap:6px"></div>
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0">
+                  <input type="checkbox" id="fcRequireSig" checked style="width:auto"> Digitale Unterschrift erforderlich
+                </label>
+                <button type="submit" class="btn primary">📋 Formular erstellen</button>
+              </form>
+            </div>
+            <div style="display:grid;gap:14px;align-content:start">
+              <div class="card">
+                <h3>📂 Meine Formulare</h3>
+                <div id="formsList" style="display:grid;gap:8px"></div>
+              </div>
+              <div class="card" id="formSubsCard" hidden>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                  <h3 id="formSubsTitle" style="margin:0">Einreichungen</h3>
+                  <button type="button" class="btn sm" id="closeFormSubsBtn">✕</button>
+                </div>
+                <div id="formSubsList" style="display:grid;gap:8px"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PROFILE VIEW -->
+        <section id="viewProfile" hidden>
+          <div class="toolbar">
+            <h2 style="margin:0">👤 Mein Profil</h2>
+            <button type="button" class="btn primary sm" id="goProfileEditBtn">✏️ Profil bearbeiten</button>
+          </div>
+          <div class="card" id="profileViewCard"></div>
+        </section>
+
+        <!-- PROFILE EDIT VIEW -->
+        <section id="viewProfileEdit" hidden>
+          <div class="toolbar">
+            <h2 style="margin:0">✏️ Profil &amp; Einstellungen</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn sm" id="syncSsoProfileBtn" title="Profildaten aus SAL SSO laden">🔄 Aus SAL SSO laden</button>
+              <button type="button" class="btn sm" id="backProfileViewBtn">← Profil ansehen</button>
+            </div>
+          </div>
+          <div id="peSsoNotice" class="card" hidden style="margin-bottom:14px;border-color:#2563eb;background:rgba(37,99,235,.12);padding:11px 14px;font-size:13px">
+            🔐 Einige Felder wurden automatisch aus deinem <strong>SAL SSO Profil</strong> geladen, da in SAL Cloud noch keine eigenen Angaben hinterlegt waren.
+          </div>
+          <div class="split-2">
+            <div style="display:grid;gap:14px;align-content:start">
+              <div class="card">
+                <h3>🖼️ Profilbild (Cloud / SSO / Standard)</h3>
+                <div class="profile-hero">
+                  <img id="editAvatarPreview" class="profile-avatar-lg" alt="Profilbild" src="">
+                  <div>
+                    <p style="margin:0 0 10px;font-size:13px;color:var(--muted)">Reihenfolge: Eigenes Cloud-Bild → SSO-Profilbild → Standard-Avatar.</p>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                      <button type="button" class="btn primary sm" id="uploadAvatarBtn">⬆ Bild hochladen</button>
+                      <button type="button" class="btn sm" id="removeAvatarBtn">↺ Zurück zu SSO / Standard</button>
+                      <input type="file" id="avatarFileInput" accept="image/*" hidden>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+                  <h3 style="margin:0">🔗 Verknüpfte Kanäle im SAL-Netzwerk</h3>
+                  <a id="peSsoManageLink" class="btn sm" href="https://example.local/" target="_blank" rel="noopener">SSO öffnen ↗</a>
+                </div>
+                <p style="margin:0 0 12px;font-size:12.5px;color:var(--muted)">Verbundene Kanäle, Künstlerprofile &amp; Fanpages werden hier angezeigt. Nicht verbundene Plattformen kannst du direkt verknüpfen.</p>
+                <div id="peSalNetworkList" style="display:grid;gap:10px"></div>
+              </div>
+            </div>
+            <div class="card">
+              <h3>📝 Profildaten &amp; Social-Media-Links</h3>
+              <form id="profileEditForm">
+                <label class="field">Anzeigename <input id="peDisplayName" maxlength="80" placeholder="Dein Anzeigename"></label>
+                <label class="field">E-Mail <input id="peEmail" type="email" maxlength="320" placeholder="admin@example.local"></label>
+                <label class="field">Kurz-Bio <textarea id="peBio" rows="2" maxlength="280" placeholder="Kurze Vorstellung (max. 280 Zeichen)"></textarea></label>
+                <label class="field">Über mich <textarea id="peAboutMe" rows="4" maxlength="4000" placeholder="Ausführliche Beschreibung über dich …"></textarea></label>
+                <label class="field">Meine Geschichte <textarea id="peMyStory" rows="4" maxlength="8000" placeholder="Deine Geschichte, Werdegang oder Projekte …"></textarea></label>
+                <h4 style="margin:14px 0 8px;font-size:13.5px;color:#cbd5e1">🌐 Social-Media-Links</h4>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                  <label class="field">Website <input id="peSocWebsite" placeholder="https://deine-seite.de"></label>
+                  <label class="field">Instagram <input id="peSocInstagram" placeholder="https://instagram.com/..."></label>
+                  <label class="field">YouTube <input id="peSocYoutube" placeholder="https://youtube.com/@..."></label>
+                  <label class="field">TikTok <input id="peSocTiktok" placeholder="https://tiktok.com/@..."></label>
+                  <label class="field">X / Twitter <input id="peSocTwitter" placeholder="https://x.com/..."></label>
+                  <label class="field">Facebook <input id="peSocFacebook" placeholder="https://facebook.com/..."></label>
+                  <label class="field">Spotify <input id="peSocSpotify" placeholder="https://open.spotify.com/..."></label>
+                  <label class="field">GitHub <input id="peSocGithub" placeholder="https://github.com/..."></label>
+                  <label class="field">LinkedIn <input id="peSocLinkedin" placeholder="https://linkedin.com/in/..."></label>
+                  <label class="field">Discord <input id="peSocDiscord" placeholder="Benutzername oder Invite-Link"></label>
+                </div>
+                <button type="submit" class="btn primary" style="margin-top:10px">💾 Profil speichern</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- PASSWORDS VIEW (Shared Encrypted Vault) -->
+        <section id="viewPasswords" hidden>
+          <div class="toolbar">
+            <h2 style="margin:0">🔐 Passwort-Manager</h2>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn sm" id="pwNewFolderBtn">📁+ Ordner</button>
+              <button type="button" class="btn primary sm" id="pwNewEntryBtn">➕ Neuer Eintrag</button>
+              <button type="button" class="btn sm" id="pwRefreshBtn">🔄</button>
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:12px;padding:12px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <input id="pwSearchInput" type="search" placeholder="🔍 Einträge, Benutzername oder URL suchen …" style="flex:1;min-width:200px;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:#0b1222">
+              <div id="pwFolderChips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+            </div>
+          </div>
+          <div id="pwEntriesList" class="file-list"></div>
+        </section>
+
+        <!-- ADMIN VIEW -->
+        <section id="viewAdmin" hidden>
+          <div class="toolbar"><h2 style="margin:0">🛡️ SAL Cloud Admin-Menü</h2></div>
+          <div class="subtabs" id="adminSubtabs">
+            <button type="button" class="active" data-admtab="general">⚙️ Allgemeine Einstellungen</button>
+            <button type="button" data-admtab="roadmap">🗺️ Roadmap &amp; Changelog</button>
+            <button type="button" data-admtab="users">👥 Benutzerverwaltung &amp; Nachahmen</button>
+            <button type="button" data-admtab="rights">🔐 Rechteverwaltung &amp; Quotas</button>
+            <button type="button" data-admtab="mail">📧 Mail-Einstellungen</button>
+            <button type="button" data-admtab="seo">🔍 SEO &amp; Wachstum</button>
+            <button type="button" data-admtab="security">🔒 Sicherheit &amp; Protokoll</button>
+          </div>
+          <div id="admPaneSeo" class="card" hidden style="padding:0;overflow:hidden">
+            <iframe id="admSeoFrame" title="SAL Cloud SEO &amp; Wachstum" data-src="__PREFIX__/admin/seo" style="width:100%;min-height:820px;border:0;display:block"></iframe>
+          </div>
+
+          <div id="admPaneGeneral" class="card">
+            <h3 style="margin-top:0">⚙️ Allgemeine Einstellungen, SEO, Logo &amp; Footer</h3>
+            <div class="split-2">
+              <form id="admGeneralForm">
+                <h4 style="margin:0 0 8px;font-size:14px;color:var(--accent)">🏷️ Seite &amp; SEO</h4>
+                <label class="field">Seiten-Titel <input id="admSiteTitle" maxlength="120" placeholder="SAL Cloud"></label>
+                <label class="field">Seiten-Beschreibung <textarea id="admSiteDesc" rows="2" placeholder="Kurze Beschreibung der Cloud"></textarea></label>
+                <label class="field">SEO-Titel (&lt;title&gt;) <input id="admSeoTitle" maxlength="160" placeholder="SAL Cloud"></label>
+                <label class="field">SEO-Beschreibung (&lt;meta description&gt;) <textarea id="admSeoDesc" rows="2"></textarea></label>
+                <label class="field">Social-Media SEO Titel (og:title / twitter:title) <input id="admSocialTitle" maxlength="160"></label>
+                <label class="field">Social-Media SEO Beschreibung (og:description / twitter:description) <textarea id="admSocialDesc" rows="2"></textarea></label>
+
+                <hr style="border:0;border-top:1px solid var(--border);margin:14px 0">
+                <h4 style="margin:0 0 8px;font-size:14px;color:var(--accent)">🦶 Footer-Links &amp; Copyright</h4>
+                <label class="field">Spendier mir einen Kaffee — Link (URL) <input id="admFooterCoffeeUrl" type="url" placeholder="https://ko-fi.com/... oder https://buymeacoffee.com/..."></label>
+                <label class="field">Spendier mir einen Kaffee — Text <input id="admFooterCoffeeLabel" maxlength="80" placeholder="☕ Spendier mir einen Kaffee"></label>
+                <label class="field">GitHub-Link (URL) <input id="admFooterGithubUrl" type="url" placeholder="https://github.com/..."></label>
+                <label class="field">Copyright-Text <input id="admFooterCopyright" maxlength="140" placeholder="© SAL Unternehmensgruppe"></label>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                  <label class="field">Roadmap-Link-Text <input id="admFooterRoadmapLabel" maxlength="60" placeholder="Roadmap"></label>
+                  <label class="field">Changelog-Link-Text <input id="admFooterChangelogLabel" maxlength="60" placeholder="Changelog"></label>
+                </div>
+                <button type="submit" class="btn primary" style="margin-top:8px">💾 Allgemeine Einstellungen speichern</button>
+              </form>
+
+              <div>
+                <h4 style="margin:0 0 8px;font-size:14px;color:var(--accent)">🖼️ Plattform-Logo</h4>
+                <p style="color:var(--muted);font-size:12.5px;margin-top:0">Wird oben in der Leiste, auf der Login-Seite, als Favicon und als Social-Media-Vorschaubild verwendet.</p>
+                <div id="admLogoPreviewWrap" style="padding:18px;border-radius:12px;background:#0b1222;border:1px dashed var(--border);text-align:center;margin-bottom:12px">
+                  <img id="admLogoPreview" alt="Logo Vorschau" hidden style="max-height:72px;max-width:260px;object-fit:contain">
+                  <span id="admLogoPlaceholder" style="color:var(--muted);font-size:13px">Kein eigenes Logo hochgeladen (Standard-Symbol aktiv)</span>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <input type="file" id="admLogoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" style="flex:1;min-width:180px">
+                  <button type="button" class="btn primary sm" id="admLogoUploadBtn">⬆ Logo hochladen</button>
+                  <button type="button" class="btn danger sm" id="admLogoDeleteBtn">🗑️ Entfernen</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="admPaneRoadmap" hidden>
+            <div class="split-2">
+              <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                  <h3 style="margin:0">🗺️ Roadmap-Einträge (einzeln anpassbar)</h3>
+                  <button type="button" class="btn sm" id="admPreviewRoadmapBtn">👁️ Popup testen</button>
+                </div>
+                <form id="admRoadmapAddForm" style="padding:12px;border-radius:10px;background:#0b1222;border:1px solid var(--border);margin-bottom:14px">
+                  <div style="display:grid;grid-template-columns:110px 1fr 90px;gap:8px">
+                    <label class="field">Version <input id="admRmNewVer" placeholder="v1.2" required maxlength="32"></label>
+                    <label class="field">Titel <input id="admRmNewTitle" placeholder="Neues Feature …" required maxlength="160"></label>
+                    <label class="field">Status % <input id="admRmNewProg" type="number" min="0" max="100" value="0"></label>
+                  </div>
+                  <label class="field">Beschreibung <textarea id="admRmNewDesc" rows="2" placeholder="Kurze Beschreibung …"></textarea></label>
+                  <button type="submit" class="btn primary sm">➕ Roadmap-Eintrag hinzufügen</button>
+                </form>
+                <div id="admRoadmapList"></div>
+              </div>
+
+              <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                  <h3 style="margin:0">📜 Changelog bearbeiten</h3>
+                  <button type="button" class="btn sm" id="admPreviewChangelogBtn">👁️ Popup testen</button>
+                </div>
+                <form id="admChangelogForm">
+                  <label class="field">Changelog-Inhalt (Markdown unterstützt)
+                    <textarea id="admChangelogText" rows="16" style="font-family:monospace;font-size:12.5px" placeholder="## v1.1.0&#10;- Neuerung 1&#10;- Neuerung 2"></textarea>
+                  </label>
+                  <button type="submit" class="btn primary">💾 Changelog speichern</button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <div id="admPaneRights" class="card" hidden>
+            <h3 style="margin-top:0">🔐 Cloud-Rechteverwaltung &amp; Speicherlimits</h3>
+            <p style="color:var(--muted);font-size:13px;margin-top:0">Lege pro Benutzer Rolle, Speicherlimit in GB (<code>0</code> = Unbegrenzt / Plattengröße) und einzelne Funktionsrechte fest.</p>
+            <div id="admRightsList" style="display:grid;gap:10px"></div>
+          </div>
+
+          <div id="admPaneUsers" class="card" hidden>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap">
+              <h3 style="margin:0">Benutzer verwalten &amp; nachahmen</h3>
+              <input id="admUserFilter" placeholder="Benutzer suchen …" style="padding:7px 10px;border-radius:9px;border:1px solid var(--border);background:#0b1222">
+            </div>
+            <div id="admUsersList"></div>
+          </div>
+
+          <div id="admPaneMail" class="card" hidden>
+            <h3>📧 SMTP / Mail-Einstellungen</h3>
+            <form id="admMailForm" style="max-width:560px">
+              <label class="field">SMTP-Server (Host) <input id="admSmtpHost" placeholder="example.local"></label>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <label class="field">Port <input id="admSmtpPort" type="number" value="587"></label>
+                <label class="field">Verschlüsselung
+                  <select id="admSmtpSec">
+                    <option value="starttls">STARTTLS (587)</option>
+                    <option value="ssl">SSL/TLS (465)</option>
+                    <option value="none">Keine</option>
+                  </select>
+                </label>
+              </div>
+              <label class="field">Absender-Adresse (From) <input id="admSmtpFrom" placeholder="admin@example.local"></label>
+              <label class="field">Benutzername <input id="admSmtpUser"></label>
+              <label class="field">Passwort <input id="admSmtpPass" type="password" placeholder="Leer lassen, um bestehendes zu behalten"></label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+                <button type="submit" class="btn primary">💾 Mail-Einstellungen speichern</button>
+                <button type="button" class="btn" id="admTestMailBtn">📨 Test-Mail senden</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="admPaneSecurity" hidden>
+            <div class="split-2">
+              <div class="card">
+                <h3>🔒 Sicherheits-Einstellungen</h3>
+                <form id="admSecForm">
+                  <label class="field" style="display:flex;align-items:center;gap:8px;color:#e2e8f0"><input type="checkbox" id="admSecPubShare" style="width:auto"> Öffentliche Freigabe-Links erlauben</label>
+                  <label class="field" style="display:flex;align-items:center;gap:8px;color:#e2e8f0"><input type="checkbox" id="admSecImpersonate" style="width:auto"> Benutzer-Nachahmung für Admins erlauben</label>
+                  <label class="field" style="display:flex;align-items:center;gap:8px;color:#e2e8f0"><input type="checkbox" id="admSecRequireSso" style="width:auto"> Anmeldung nur über SAL SSO</label>
+                  <label class="field">Standard-Berechtigung neuer Dateien
+                    <select id="admSecDefPerm">
+                      <option value="private">🔒 Privat</option>
+                      <option value="public">🌐 Öffentlich</option>
+                    </select>
+                  </label>
+                  <label class="field">Max. Upload-Größe (MB) <input id="admSecMaxMb" type="number" min="10" max="25000" value="500"></label>
+                  <hr style="border:0;border-top:1px solid var(--border);margin:12px 0">
+                  <h4 style="margin:0 0 8px;font-size:14px">🔏 Digitaler Signatur-Stempel (hinter der Unterschrift)</h4>
+                  <label class="field" style="display:flex;align-items:center;gap:8px;color:#e2e8f0"><input type="checkbox" id="admStampEnabled" style="width:auto"> Plattform-Stempel hinter PDF-Unterschriften einbetten</label>
+                  <label class="field">Stempel-Haupttext <input id="admStampTitle" maxlength="40" placeholder="z. B. SAL SIGN"></label>
+                  <label class="field">Stempel-Untertitel <input id="admStampSubtitle" maxlength="60" placeholder="z. B. SAL Unternehmensgruppe"></label>
+                  <label class="field">Stempelfarbe
+                    <div style="display:flex;gap:8px;align-items:center">
+                      <input type="color" id="admStampColor" value="#2563eb" style="width:46px;height:36px;padding:2px;cursor:pointer">
+                      <div id="admStampPreview" style="flex:1;padding:8px 12px;border-radius:8px;border:1.5px solid #2563eb;background:rgba(37,99,235,.12);text-align:center;line-height:1.2">
+                        <strong id="admStampPrevTitle" style="font-size:13px;color:#60a5fa">SAL SIGN</strong><br>
+                        <small id="admStampPrevSub" style="font-size:11px;color:#93c5fd">SAL Unternehmensgruppe</small>
+                      </div>
+                    </div>
+                  </label>
+                  <button type="submit" class="btn primary">💾 Sicherheit &amp; Stempel speichern</button>
+                </form>
+              </div>
+              <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                  <h3 style="margin:0">📜 Sicherheits- &amp; Admin-Protokoll</h3>
+                  <button type="button" class="btn sm" id="admRefreshAuditBtn">🔄</button>
+                </div>
+                <div id="admAuditList" style="max-height:400px;overflow-y:auto"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SITE FOOTER -->
+        <footer id="salCloudFooter" class="sal-cloud-footer">
+          <div id="footerCopyright">© SAL Unternehmensgruppe</div>
+          <nav class="sal-cloud-footer-links" aria-label="Footer-Links">
+            <button type="button" class="footer-link" id="footerRoadmapLink">🗺️ Roadmap</button>
+            <button type="button" class="footer-link" id="footerChangelogLink">📜 Changelog</button>
+            <a id="footerCoffeeLink" href="#" target="_blank" rel="noopener noreferrer" hidden>☕ Spendier mir einen Kaffee</a>
+            <a id="footerGithubLink" href="#" target="_blank" rel="noopener noreferrer" hidden>💻 GitHub</a>
+          </nav>
+        </footer>
+      </main>
+
+      <!-- RIGHT SIDEBAR: INFO | TEILEN | SAL CHAT -->
+      <aside id="chatSidebar" class="chat-sidebar">
+        <div class="right-tabs">
+          <button type="button" data-rtab="info">ℹ️ Info</button>
+          <button type="button" data-rtab="share">🔗 Teilen</button>
+          <button type="button" class="active" data-rtab="chat">💬 Chat</button>
+        </div>
+
+        <div id="rightPaneInfo" class="inspector-body" hidden>
+          <p style="color:var(--muted);font-size:13px">Wähle links eine Datei oder einen Ordner aus (ℹ️), um Details zu sehen.</p>
+        </div>
+
+        <div id="rightPaneShare" class="inspector-body" hidden>
+          <p style="color:var(--muted);font-size:13px">Klicke bei einer Datei auf das Teilen-Symbol (🔗), um Freigaben &amp; Links zu verwalten.</p>
+        </div>
+
+        <div id="rightPaneChat" style="flex:1;display:flex;flex-direction:column;min-height:0">
+          <div class="chat-head">
+            <span>💬 SAL Chat</span>
+            <div style="display:flex;gap:5px">
+              <a id="chatPopoutLink" class="btn sm" href="https://example.local" target="_blank" rel="noopener" title="In neuem Tab öffnen">↗</a>
+              <button type="button" class="btn sm" id="chatCloseBtn">✕</button>
+            </div>
+          </div>
+          <iframe id="chatIframe" title="SAL Chat" allow="microphone; camera; clipboard-write"></iframe>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- PERSISTENT BOTTOM MUSIC PLAYER -->
+<div id="musicBar" class="music-bar" hidden>
+  <div class="music-meta">
+    <div id="mpTitle" class="music-title">Kein Titel</div>
+    <div id="mpSub" class="music-sub">SAL Cloud Musikplayer</div>
+  </div>
+  <div class="music-ctrl">
+    <button type="button" class="btn sm" id="mpPrevBtn" title="Vorheriger">⏮</button>
+    <button type="button" class="btn primary sm" id="mpPlayBtn" title="Play/Pause">▶</button>
+    <button type="button" class="btn sm" id="mpNextBtn" title="Nächster">⏭</button>
+  </div>
+  <div class="music-seek">
+    <small id="mpCurTime" style="font-variant-numeric:tabular-nums">0:00</small>
+    <input type="range" id="mpSeek" min="0" max="100" value="0" step="0.5">
+    <small id="mpDurTime" style="font-variant-numeric:tabular-nums">0:00</small>
+  </div>
+  <div class="music-vol">
+    <span>🔊</span>
+    <input type="range" id="mpVol" min="0" max="1" step="0.02" value="0.85">
+  </div>
+  <button type="button" class="btn sm" id="mpCloseBtn" title="Player schließen">✕</button>
+  <audio id="mpAudio" preload="metadata"></audio>
+</div>
+
+<!-- AJAX PREVIEW MODAL (PDF / BILD / VIDEO / MARKDOWN / TEXT) -->
+<dialog id="previewModal" class="modal wide">
+  <div class="modal-head">
+    <h2 id="previewTitle">Vorschau</h2>
+    <div style="display:flex;gap:6px">
+      <button type="button" id="previewEditMdBtn" class="btn primary sm" hidden>✏️ Bearbeiten</button>
+      <a id="previewDownloadBtn" class="btn primary sm" href="#" download>⬇ Herunterladen</a>
+      <a id="previewNewTabBtn" class="btn sm" href="#" target="_blank" rel="noopener">↗ Neu</a>
+      <button type="button" class="btn sm" onclick="closePreviewModal()">✕</button>
+    </div>
+  </div>
+  <div id="previewStage" class="preview-stage"></div>
+</dialog>
+
+<!-- AJAX INFO POPUP MODAL (ROADMAP / CHANGELOG) -->
+<dialog id="infoPopupModal" class="modal wide">
+  <div class="modal-head">
+    <h2 id="infoPopupTitle">Info</h2>
+    <button type="button" class="btn sm" onclick="document.getElementById('infoPopupModal').close()">✕</button>
+  </div>
+  <div id="infoPopupBody" style="max-height:70vh;overflow-y:auto;padding:4px 2px"></div>
+</dialog>
+
+<!-- NEW OFFICE DOC MODAL -->
+<dialog id="officeCreateModal" class="modal">
+  <div class="modal-head">
+    <h2>📝 Neues Euro-Office Dokument</h2>
+    <button type="button" class="btn sm" onclick="document.getElementById('officeCreateModal').close()">✕</button>
+  </div>
+  <form id="officeCreateForm">
+    <label class="field">Dokumentname
+      <input id="newDocName" required maxlength="120" placeholder="z. B. Projektplan">
+    </label>
+    <label class="field">Format
+      <select id="newDocExt">
+        <option value="docx">📘 Word-Dokument (.docx)</option>
+        <option value="xlsx">📗 Excel-Tabelle (.xlsx)</option>
+        <option value="pptx">📙 PowerPoint-Präsentation (.pptx)</option>
+        <option value="txt">📄 Textdatei (.txt)</option>
+      </select>
+    </label>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" class="btn" onclick="document.getElementById('officeCreateModal').close()">Abbrechen</button>
+      <button type="submit" class="btn primary">Erstellen &amp; in Euro-Office öffnen</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- MARKDOWN SPLIT EDITOR OVERLAY -->
+<div id="mdOverlay" class="md-overlay" hidden>
+  <div class="md-bar">
+    <strong id="mdEditorTitle">🗒️ Markdown-Editor</strong>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button type="button" class="btn sm" data-mdmode="split">◫ Split</button>
+      <button type="button" class="btn sm" data-mdmode="edit">✎ Editor</button>
+      <button type="button" class="btn sm" data-mdmode="preview">👁️ Vorschau</button>
+      <button type="button" class="btn ok sm" id="mdSaveBtn">💾 Speichern (Strg+S)</button>
+      <button type="button" class="btn sm" id="mdCloseBtn">✕ Schließen</button>
+    </div>
+  </div>
+  <div class="md-toolbar" id="mdToolbar">
+    <button type="button" data-mdins="# ">H1</button>
+    <button type="button" data-mdins="## ">H2</button>
+    <button type="button" data-mdwrap="**"><b>B</b></button>
+    <button type="button" data-mdwrap="*"><i>I</i></button>
+    <button type="button" data-mdwrap="`">Code</button>
+    <button type="button" data-mdins="- ">• Liste</button>
+    <button type="button" data-mdins="- [ ] ">☑ Aufgabe</button>
+    <button type="button" data-mdins="> ">❝ Zitat</button>
+    <button type="button" data-mdins="[Linktext](https://)">🔗 Link</button>
+    <button type="button" data-mdins="| Spalte 1 | Spalte 2 |\n| --- | --- |\n| Wert 1 | Wert 2 |\n">▦ Tabelle</button>
+  </div>
+  <div id="mdSplit" class="md-split">
+    <textarea id="mdTextarea" class="md-input" placeholder="# Überschrift&#10;&#10;Schreibe hier dein Markdown …"></textarea>
+    <div id="mdPreview" class="md-preview"></div>
+  </div>
+</div>
+
+<!-- EURO-OFFICE LIVE EDITOR OVERLAY -->
+<div id="officeOverlay" class="office-overlay" hidden>
+  <div class="office-bar">
+    <strong id="officeDocTitle">📄 Euro-Office</strong>
+    <button type="button" class="btn primary sm" id="closeOfficeBtn">⬅ Zurück zur SAL Cloud</button>
+  </div>
+  <div id="officeMount"></div>
+</div>
+
+<div id="uploadProg" class="upload-prog" hidden>
+  <strong id="uploadProgText">Lade hoch …</strong>
+  <progress id="uploadProgBar" max="100" value="0"></progress>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>window.SAL_CLOUD_BOOT = __SAL_CLOUD_BOOT__;</script>
+<script src="__PREFIX__/static/app.js?v=9"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{% if not can_play_track(track, current_user) %}<span class="muted">🔒 {% if release_pending(track_release_day(track)) %}Release am {{ track_release_day(track).strftime("%d.%m.%Y") }}{% else %}Premium / VIP{% endif %}</span>{% else %}
+<div class="track-actions">
+  <button type="button" class="play-track" aria-label="{{ track.title }} abspielen" title="Abspielen" data-play-track="{{ track.id }}" data-track-title="{{ track.title }}" data-track-artist="{{ track.artist.name }}">▶</button>
+  {% if track.status == 'approved' %}
+  <div class="track-tools">
+    {% if current_user and track.download_allowed %}<a class="track-tool" href="/tracks/{{ track.id }}/download" data-navigation-direct aria-label="{{ track.title }} herunterladen" title="Titel herunterladen">&#11015;</a>{% endif %}
+    <button type="button" class="track-tool" data-comments-track="{{ track.id }}" aria-label="Kommentare zu {{ track.title }} &#246;ffnen" title="Kommentare">&#128172;</button>
+    <button type="button" class="track-tool queue-add" data-queue-track="{{ track.id }}" aria-label="{{ track.title }} ans Ende der Warteschlange hinzufügen" title="Ans Ende der Warteschlange"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 5h12v2H3zm0 5h12v2H3zm0 5h8v2H3zm14-3h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></svg></button>
+    <button type="button" class="track-tool" data-track-menu="{{ track.id }}" data-track-title="{{ track.title }}" aria-label="Weitere Optionen für {{ track.title }}" aria-haspopup="dialog" aria-expanded="false" title="Weitere Optionen">⋮</button>
+  </div>
+  {% endif %}
+</div>
+
+{% endif %}

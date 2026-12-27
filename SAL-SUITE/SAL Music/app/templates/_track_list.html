@@ -1,0 +1,9 @@
+<div class="track-list">
+  {% for track in tracks %}
+  <article class="track">
+    {% if track.cover_filename or track.source_cover_url %}<img loading="lazy" decoding="async" class="track-art" src="/tracks/{{ track.id }}/cover" alt="">{% else %}<div class="track-art">♫</div>{% endif %}
+    <div class="track-info"><strong><a href="{{ public_release_url(track, track.artist) }}" {% if can_play_track(track, current_user) %}data-play-track="{{ track.id }}"{% endif %}>{{ track.title }}</a></strong><span><a href="{% if track.artist.handle %}/@{{ track.artist.handle }}{% else %}/artists/{{ track.artist.id }}{% endif %}">{{ track.artist.name }}</a></span></div>
+    {% include "_track_actions.html" %}
+  </article>
+  {% else %}<p class="muted">Noch keine Titel vorhanden.</p>{% endfor %}
+</div>

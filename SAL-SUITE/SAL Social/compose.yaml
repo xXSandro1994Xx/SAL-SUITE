@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: dating-postgres
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sal_dating_user -d sal_dating_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  dating-portal:
+    build: .
+    container_name: dating-s-sal
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5055:5000"
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+      - ./static/uploads:/app/static/uploads
+
+  rtmp-server:
+    image: bluenviron/mediamtx:1.21.3
+    container_name: dating-obs-rtmp
+    restart: unless-stopped
+    command: ["/mediamtx.yml"]
+    ports:
+      - "1935:1935"
+      - "8888:8888"
+      - "8889:8889"
+      - "8189:8189/udp"
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro

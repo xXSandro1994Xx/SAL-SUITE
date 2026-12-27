@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Löschen – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="hero"><p class="eyebrow">Veröffentlichung verwalten</p><h1>{{ item.title }} löschen</h1></section>
+<section class="panel">
+  {% if kind == 'albums' %}<p>Dieses Album bzw. diese EP und <strong>alle zugehörigen Titel</strong> werden endgültig gelöscht.</p>{% else %}<p>Dieser Titel und seine Mediendateien werden endgültig gelöscht.</p>{% endif %}
+  <p>Der Titel wird auch aus Favoriten, Playlisten und Downloads entfernt. Diese Aktion kann nicht rückgängig gemacht werden.</p>
+  <form method="post" action="/artists/{{ artist.id }}/{{ kind }}/{{ item.id }}/delete">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="form-actions"><button type="submit">Endgültig löschen</button><a class="button secondary" href="{% if current_user.role != 'admin' and artist.id not in managed_artist_ids %}/cp/label?label_id={{ artist.label_id }}#label-releases{% elif kind == 'tracks' and item.album_id %}/artists/{{ artist.id }}/albums/{{ item.album_id }}/edit{% else %}/artists/{{ artist.id }}/manage#uploads{% endif %}">Abbrechen</a></div>
+  </form>
+</section>
+{% endblock %}

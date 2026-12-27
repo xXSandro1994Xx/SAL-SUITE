@@ -1,0 +1,11 @@
+.mail-settings {display:grid;gap:14px;color:var(--text-main)}
+.mail-settings h3,.mail-settings p {margin:0}
+.ms-list {display:grid;gap:8px}
+.ms-account,.ms-server {border:1px solid var(--border);border-radius:var(--radius-md);padding:12px;background:var(--bg-elevated)}
+.ms-account {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ms-account div {flex:1;min-width:120px;overflow-wrap:anywhere}
+.ms-account small {display:block;color:var(--text-muted);margin-top:4px}
+.ms-server {display:grid;gap:8px}
+.ms-grid {display:grid;grid-template-columns:minmax(0,2fr) minmax(75px,1fr);gap:8px}
+.ms-actions {display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.ms-result {white-space:pre-line;font-size:13px;color:var(--text-main);line-height:1.6}

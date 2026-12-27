@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}SAL Login – Konto vervollständigen{% endblock %}
+{% block content %}<section class="auth-card panel"><h1>SAL Music Konto vervollständigen</h1>
+{% if error %}<p class="alert">{{ error }}</p>{% endif %}
+<form action="/sso/consent" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="legal_version" value="{{ legal_version }}">
+<label>E-Mail-Adresse<input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+<label style="display:flex;align-items:flex-start;gap:10px"><input style="width:auto;flex:none" type="checkbox" name="legal_accept" value="yes" required><span>Ich akzeptiere die <a href="/agb" data-site-info="agb">AGB</a> und habe die <a href="/datenschutz" data-site-info="datenschutz">Datenschutzerklärung</a> zur Kenntnis genommen.</span></label>
+{% if not legal_version %}<p>Rechtliche Texte fehlen noch.</p>{% endif %}<button {% if not legal_version %}disabled{% endif %}>Konto erstellen</button></form><p><a href="/login" data-navigation-direct>Bestehendes Konto anmelden</a></p></section>{% endblock %}

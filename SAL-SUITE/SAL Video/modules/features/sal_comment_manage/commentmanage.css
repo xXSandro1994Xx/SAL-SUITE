@@ -1,0 +1,77 @@
+/* SAL Kommentar-Verwaltung — Eigene & Admin-Aktionen */
+.sal-cm-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+}
+
+.sal-cm-btn {
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  border-radius: 999px !important;
+  border: 1px solid #cbd5e1 !important;
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.sal-cm-btn:hover {
+  background: #e2e8f0 !important;
+}
+
+.sal-cm-btn.is-del {
+  background: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+  color: #991b1b !important;
+}
+
+.sal-cm-btn.is-del:hover {
+  background: #dc2626 !important;
+  border-color: #dc2626 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .sal-cm-btn {
+  background: #27272a !important;
+  border-color: #3f3f46 !important;
+  color: #f4f4f5 !important;
+}
+
+html[data-theme="dark"] .sal-cm-btn:hover {
+  background: #3f3f46 !important;
+}
+
+html[data-theme="dark"] .sal-cm-btn.is-del {
+  background: rgba(185, 28, 28, 0.25) !important;
+  border-color: rgba(248, 113, 113, 0.4) !important;
+  color: #fecaca !important;
+}
+
+html[data-theme="dark"] .sal-cm-btn.is-del:hover {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+}
+
+.sal-cm-edit-box {
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sal-cm-edit-box textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13.5px;
+}
+
+.sal-cm-edit-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

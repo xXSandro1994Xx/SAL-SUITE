@@ -1,0 +1,9 @@
+<article class="release-card">
+  <a href="{{ public_release_url(track, track.artist) }}" {% if can_play_track(track, current_user) %}data-play-track="{{ track.id }}"{% endif %}>
+  {% if track.cover_filename or track.source_cover_url %}<img loading="lazy" decoding="async" class="release-art" src="/tracks/{{ track.id }}/cover" alt="">{% else %}<div class="release-art">♫</div>{% endif %}
+  <strong>{{ track.title }}</strong>
+  <span>{% if (track.video_filename or track.video_external_id) and section == 'videos' %}Musikvideo{% elif track.album_id %}Albumtitel{% else %}Single{% endif %}</span>
+  </a>
+  <div class="track-engagement"><span title="Likes">&#9829; <span data-track-like-count="{{ track.id }}">{{ track_likes.get(track.id, 0) }}</span></span><button type="button" data-comments-track="{{ track.id }}" aria-label="Kommentare zu {{ track.title }} &#246;ffnen">&#128172; {{ track_comment_counts.get(track.id, 0) }}</button></div>
+  {% include "_track_actions.html" %}
+</article>

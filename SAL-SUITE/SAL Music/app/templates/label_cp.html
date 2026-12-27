@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}LABEL CP – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="hero"><p class="eyebrow">Label Control Panel</p><h1>{{ label.name }}</h1><p>{{ label.description }}</p>{% if label.website_url %}<a href="{{ label.website_url }}" target="_blank" rel="noopener noreferrer">Label-Website →</a>{% endif %}</section>
+<nav class="management-menu" aria-label="Labelverwaltung"><a href="#label-artists">Künstler</a><a href="#label-releases">Veröffentlichungen</a><a href="#label-profile">Kanalprofil</a><a href="/labels/{{ label.id }}">Öffentlicher Kanal</a></nav>
+<aside class="management-sidebar" aria-label="Label CP"><a href="#label-artists">Künstler</a><a href="#label-releases">Veröffentlichungen</a><a href="#label-profile">Kanalprofil</a><a href="/labels/{{ label.id }}">Öffentlicher Kanal</a></aside>
+<section class="panel" id="label-artists" data-cp-panel="label-artists"><h2>Künstler</h2>{% for artist in label.artists %}<p><a href="{% if artist.handle %}/@{{ artist.handle }}{% else %}/artists/{{ artist.id }}{% endif %}">{{ artist.name }}</a></p>{% else %}<p class="muted">Dem Label sind noch keine Künstler zugeordnet.</p>{% endfor %}</section>
+<section class="panel" id="label-releases" data-cp-panel="label-releases">
+  <details class="review-item"><summary>Kollabo-Album oder EP hochladen</summary>
+    {% if label.artists %}<form method="post" action="/tracks" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="collaboration_label_id" value="{{ label.id }}">
+      <label>Art <select name="release_type" required><option value="album">Album (7–30 Titel)</option><option value="ep">EP (2–6 Titel)</option></select></label>
+      <label>Titel der Veröffentlichung <input name="release_title" maxlength="200" required></label>
+      <label>Hauptkünstler <select name="artist_id" required>{% for artist in label.artists %}<option value="{{ artist.id }}">{{ artist.name }}</option>{% endfor %}</select></label>
+      <fieldset><legend>Weitere beteiligte Künstler</legend>{% for artist in collaboration_artists %}<label><input type="checkbox" name="collaboration_artist_ids" value="{{ artist.id }}"> {{ artist.name }}</label>{% endfor %}</fieldset>
+      <label>Cover <input type="file" name="cover" accept="image/jpeg,image/png,image/webp"></label>
+      <label>Audiodateien in Titelreihenfolge <input type="file" name="audios" accept=".mp3,.m4a,.ogg,.opus,.wav,.flac" multiple required></label>
+      <label><input type="checkbox" name="is_technical"> Als Technik-Version (KI-Ursprungsversion) kennzeichnen</label>
+<label><input type="checkbox" name="technical_vip_only"> Nur VIP (sonst Premium &amp; VIP)</label>
+<label><input type="checkbox" name="download_allowed"> Datei-Downloads erlauben</label>
+      <p>Nach dem Hochladen können weitere Künstler je Titel unter „Kollaboration bearbeiten“ zugeordnet werden. Nicht-Admin-Uploads werden vor der Veröffentlichung geprüft.</p>
+      <button type="submit">Hochladen</button>
+    </form>{% else %}<p>Ordne dem Label zuerst einen Hauptkünstler zu.</p>{% endif %}
+  </details>
+  <h2>Alben und EPs</h2>
+  {% for album in albums %}<details class="review-item"><summary>Kollaboration bearbeiten: {{ album.title }}</summary>
+    <form method="post" action="/cp/label/{{ label.id }}/albums/{{ album.id }}/participants">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <fieldset><legend>Weitere beteiligte Künstler am Album</legend>{% for artist in collaboration_artists if artist.id != album.artist_id %}<label><input type="checkbox" name="album_artist_ids" value="{{ artist.id }}" {% if artist.id in album_participants.get(album.id, []) %}checked{% endif %}> {{ artist.name }}</label>{% endfor %}</fieldset>
+      {% for track in tracks if track.album_id == album.id %}<fieldset><legend>{{ track.title }} · Hauptartist: {{ track.artist.name }}</legend><input type="hidden" name="edited_track_ids" value="{{ track.id }}">{% for artist in collaboration_artists if artist.id != track.artist_id %}<label><input type="checkbox" name="track_artist_ids_{{ track.id }}" value="{{ artist.id }}" {% if artist.id in track_participants.get(track.id, []) %}checked{% endif %}> {{ artist.name }}</label>{% endfor %}</fieldset>{% endfor %}
+      <button type="submit">Beteiligungen speichern</button>
+    </form></details>{% endfor %}
+  {% for album in albums %}<div class="review-item"><strong>{{ album.title }}</strong> · {% if album.release_type == 'ep' %}EP{% else %}Album{% endif %} <a class="button secondary" href="/artists/{{ album.artist_id }}/albums/{{ album.id }}/delete">Löschen</a></div>{% else %}<p class="muted">Keine Alben oder EPs vorhanden.</p>{% endfor %}
+  <h2>Titel und Singles</h2>
+  {% for track in tracks %}<div class="review-item"><strong>{{ track.title }}</strong> · {{ track.artist.name }}{% if track.album %} · {{ track.album.title }}{% endif %} <a class="button secondary" href="/artists/{{ track.artist_id }}/tracks/{{ track.id }}/delete">Löschen</a></div>{% else %}<p class="muted">Keine Titel vorhanden.</p>{% endfor %}
+  <h2>Musikvideo mit Titel verknüpfen</h2>
+  {% for artist in label.artists %}
+  {% set artist_tracks = tracks|selectattr('artist_id', 'equalto', artist.id)|list %}
+  {% if artist_tracks %}<form method="post" action="/artists/{{ artist.id }}/videos" enctype="multipart/form-data" class="review-item" data-video-upload>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Titel von {{ artist.name }} <select name="track_id" required>{% for track in artist_tracks %}<option value="{{ track.id }}">{{ track.title }}</option>{% endfor %}</select></label>
+    <label>Musikvideo (MP4/WebM, max. 24 GiB) <input type="file" name="video" accept=".mp4,.webm,video/mp4,video/webm" required></label>
+    <small>Ein vorhandenes Video wird ersetzt. Der Titel muss erneut freigegeben werden.</small>
+    <div data-video-status role="status"></div><progress data-video-progress max="100" value="0" hidden></progress>
+    <button type="submit">Video hochladen und verknüpfen</button>
+  </form>{% endif %}
+  {% endfor %}
+</section>
+<form id="label-profile" data-cp-panel="label-profile" class="panel artist-edit-form" method="post" action="/cp/label/{{ label.id }}/profile" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <h2>Labelkanal verwalten</h2>
+  <label>Über uns <textarea name="description" maxlength="5000" rows="8" placeholder="Stellt euer Label vor …">{{ label.description }}</textarea></label>
+  <div class="image-edit-grid">
+    <div class="image-edit-card">
+      <h2>Profilbild</h2>
+      {% if label.profile_image_filename %}<img class="image-preview avatar-preview" src="/media/{{ label.profile_image_filename }}" alt="Aktuelles Label-Profilbild">{% endif %}
+      <label>Neues Profilbild (JPG, PNG oder WebP; max. 8 MB)<input type="file" name="profile_image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label>
+      {% if label.profile_image_filename %}<label class="checkbox-label"><input type="checkbox" name="remove_profile_image"> Profilbild entfernen</label>{% endif %}
+    </div>
+    <div class="image-edit-card">
+      <h2>Titelbild / Banner</h2>
+      {% if label.banner_image_filename %}<img class="image-preview banner-preview" src="/media/{{ label.banner_image_filename }}" alt="Aktuelles Label-Titelbild">{% endif %}
+      <label>Neues Titelbild (JPG, PNG oder WebP; max. 8 MB)<input type="file" name="banner_image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label>
+      {% if label.banner_image_filename %}<label class="checkbox-label"><input type="checkbox" name="remove_banner_image"> Titelbild entfernen</label>{% endif %}
+    </div>
+  </div>
+  <button type="submit">Kanalprofil speichern</button>
+</form>
+{% endblock %}
+{% block scripts %}<script src="/static/cp-tabs.js" defer></script><script src="/static/video-upload.js" defer></script>{% endblock %}

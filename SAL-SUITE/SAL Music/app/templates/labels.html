@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Labels – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>Labels</h1>
+  <form method="get" action="/labels" class="search-form"><label>Labels suchen <input type="search" name="q" maxlength="100" value="{{ query }}"></label><button>Suchen</button></form>
+  <div class="results">
+    {% for label in labels %}<a class="result-row label-directory-row" href="/labels/{{ label.id }}"><span class="label-directory-avatar" aria-hidden="true">{{ label.name[:1]|upper }}{% if label.profile_image_filename %}<img src="/media/{{ label.profile_image_filename }}" {% if label.video_channel_id %}data-fallback="{{ video_base }}/channels/{{ label.video_channel_id }}/avatar"{% endif %} alt="" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}else{this.hidden=true}">{% elif label.video_channel_id %}<img src="{{ video_base }}/channels/{{ label.video_channel_id }}/avatar" alt="" onerror="this.hidden=true">{% endif %}</span><strong>{{ label.name }}</strong></a>{% else %}<p>Keine Labels gefunden.</p>{% endfor %}
+  </div>
+</section>
+{% endblock %}

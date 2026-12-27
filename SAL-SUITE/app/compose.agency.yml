@@ -1,0 +1,131 @@
+name: sal-agency
+
+services:
+  suite:
+    build: ./app
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://agency:${SAL_DB_PASSWORD:?Set SAL_DB_PASSWORD}@database/agency
+      SECRET_SALT: ${SAL_SESSION_SECRET:?Set SAL_SESSION_SECRET}
+      SAL_SUITE_MODE: agency
+      SAL_INITIAL_ADMIN_PASSWORD: ${SAL_INITIAL_ADMIN_PASSWORD:?Set SAL_INITIAL_ADMIN_PASSWORD}
+      SAL_PUBLIC_URL: ${SAL_PUBLIC_URL:?Set SAL_PUBLIC_URL}
+      JWT_SECRET: ${SAL_OFFICE_JWT_SECRET:?Set SAL_OFFICE_JWT_SECRET}
+      SAL_OFFICE_CONNECTOR_URL: http://suite:8081
+      SAL_HTTPS_PORT: "3443"
+      SAL_WEBRTC_URL: ${SAL_PUBLIC_URL}/media-webrtc
+      SAL_HLS_URL: ${SAL_PUBLIC_URL}/media-hls
+      SAL_RTMP_URL: rtmp://${SAL_STREAM_HOST:?Set SAL_STREAM_HOST}:${SAL_RTMP_PORT:-1936}
+      SAL_MEDIA_AUTH_KEY: ${SAL_MEDIA_AUTH_KEY:?Set SAL_MEDIA_AUTH_KEY}
+      SAL_RTMP_PASSWORD: ${SAL_RTMP_PASSWORD:?Set SAL_RTMP_PASSWORD}
+      SAL_RESTREAMER_API_URL: http://restreamer:8080
+      SAL_RESTREAMER_USERNAME: sal-agency
+      SAL_RESTREAMER_PASSWORD: ${SAL_RESTREAMER_PASSWORD:-${SAL_MEDIA_AUTH_KEY}}
+      SAL_VDO_NINJA_URL: ${SAL_VDO_NINJA_URL:-https://rtc.ninja/}
+      SAL_TALK_INVITE_URL: ${SAL_TALK_INVITE_URL:-}
+      SAL_OBS_ENABLED: ${SAL_OBS_ENABLED:-false}
+      SAL_SMTP_HOST: ${SAL_SMTP_HOST:-}
+      SAL_SMTP_PORT: ${SAL_SMTP_PORT:-}
+      SAL_SMTP_SECURITY: ${SAL_SMTP_SECURITY:-starttls}
+      SAL_SMTP_FROM: ${SAL_SMTP_FROM:-}
+      SAL_SMTP_USERNAME: ${SAL_SMTP_USERNAME:-}
+      SAL_SMTP_PASSWORD: ${SAL_SMTP_PASSWORD:-}
+      SAL_ARTIST_IMPRINT_URL: ${SAL_ARTIST_IMPRINT_URL:-https://example.local/impressum/}
+      SAL_ARTIST_PRIVACY_URL: ${SAL_ARTIST_PRIVACY_URL:-}
+      SAL_AYRSHARE_API_KEY: ${SAL_AYRSHARE_API_KEY:-}
+      SAL_AYRSHARE_STORAGE_SECRET: ${SAL_AYRSHARE_STORAGE_SECRET:-}
+      SAL_SHIRTEE_API_KEY: ${SAL_SHIRTEE_API_KEY:-}
+      SAL_SHIRTEE_STORAGE_SECRET: ${SAL_SHIRTEE_STORAGE_SECRET:-}
+    ports:
+      - "380:80"
+      - "3443:443"
+    volumes:
+      - ./data/agency-certs:/app/certs
+      - ./data/cloud_files:/app/cloud_files
+      - agency-uploads:/app/uploads
+    restart: unless-stopped
+
+  database:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: agency
+      POSTGRES_DB: agency
+      POSTGRES_PASSWORD: ${SAL_DB_PASSWORD:?Set SAL_DB_PASSWORD}
+    volumes:
+      - agency-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "agency", "-d", "agency"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  eurooffice:
+    image: ghcr.io/euro-office/documentserver:v9.3.8
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: ${SAL_OFFICE_JWT_SECRET:?Set SAL_OFFICE_JWT_SECRET}
+      ALLOW_PRIVATE_IP_ADDRESS: "true"
+      EXAMPLE_ENABLED: "false"
+    volumes:
+      - agency-office-data:/var/lib/euro-office/documentserver
+      - agency-office-private:/var/www/euro-office/Data
+    restart: unless-stopped
+
+  mediamtx:
+    image: bluenviron/mediamtx:1.21.4
+    depends_on:
+      - suite
+    environment:
+      MTX_AUTHHTTPADDRESS: http://suite:8081/agency/media-auth/${SAL_MEDIA_AUTH_KEY:?Set SAL_MEDIA_AUTH_KEY}
+      MTX_WEBRTCADDITIONALHOSTS: ${SAL_STREAM_HOST:?Set SAL_STREAM_HOST}
+      MTX_WEBRTCLOCALUDPADDRESS: ":${SAL_WEBRTC_PORT:-8190}"
+    ports:
+      - "${SAL_RTMP_PORT:-1936}:1935"
+      - "${SAL_WEBRTC_PORT:-8190}:${SAL_WEBRTC_PORT:-8190}/udp"
+    volumes:
+      - ./app/mediamtx.yml:/mediamtx.yml:ro
+    restart: unless-stopped
+
+  restreamer:
+    image: datarhei/restreamer:2.12.0
+    environment:
+      CORE_API_AUTH_ENABLE: "true"
+      CORE_API_AUTH_USERNAME: sal-agency
+      CORE_API_AUTH_PASSWORD: ${SAL_RESTREAMER_PASSWORD:-${SAL_MEDIA_AUTH_KEY}}
+      CORE_FFMPEG_ACCESS_OUTPUT_ALLOW: ^rtmps?://
+    volumes:
+      - agency-restreamer-config:/core/config
+      - agency-restreamer-data:/core/data
+    restart: unless-stopped
+
+  obs-studio:
+    profiles: ["obs"]
+    platform: linux/amd64
+    build: ./obs-studio
+    environment:
+      SUBFOLDER: /studio-obs/
+      SELKIES_UI_TITLE: SAL OBS Studio
+      SELKIES_UI_SHOW_LOGO: "false|locked"
+      SELKIES_ENABLE_SHARING: "false"
+      HARDEN_DESKTOP: "true"
+      RESTART_APP: "true"
+      START_DOCKER: "false"
+      NO_GAMEPAD: "true"
+    expose:
+      - "3000"
+    shm_size: 1gb
+    volumes:
+      - agency-obs-config:/config
+    restart: unless-stopped
+
+volumes:
+  agency-postgres:
+  agency-uploads:
+  agency-office-data:
+  agency-office-private:
+  agency-restreamer-config:
+  agency-restreamer-data:
+  agency-obs-config:

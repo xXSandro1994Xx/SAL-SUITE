@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Mediathek – {{ site_name }}{% endblock %}
+{% block content %}
+{% set view = library_filter if library_filter in ['all','playlists','titles','albums','artists','profiles','podcasts'] else 'all' %}
+<section class="music-library">
+{% include '_library_tabs.html' %}
+<div class="library-toolbar"><nav aria-label="Mediathek filtern" class="library-filters">
+{% for key, label in [('all','Alle'),('playlists','Playlisten'),('titles','Titel'),('albums','Alben'),('artists','Künstler'),('profiles','Profile'),('podcasts','Podcasts')] %}<a href="/library?view={{ key }}&amp;sort={{ library_sort|urlencode }}" {% if view == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav><form action="/library" method="get"><input type="hidden" name="view" value="{{ view }}"><select name="sort" aria-label="Sortierung" data-library-sort><option value="recent" {% if library_sort != 'name' %}selected{% endif %}>Zuletzt gespeichert*</option><option value="name" {% if library_sort == 'name' %}selected{% endif %}>Name A–Z</option></select></form></div>
+{% if view == 'titles' %}{% if library_sort == 'name' %}{% set tracks = tracks|sort(attribute='title') %}{% endif %}{% include '_track_list.html' %}
+{% elif view in ['profiles','podcasts'] %}<p class="muted">Für diese Kategorie sind noch keine gespeicherten Inhalte verfügbar.</p>
+{% else %}<div class="library-grid">
+{% if view in ['all','playlists'] %}
+<button type="button" class="library-tile library-new" data-library-create><span class="library-art">＋</span><strong>Neue Playlist</strong></button>
+<a class="library-tile" href="/library?view=titles"><span class="library-art library-liked">♥</span><strong>Musik, die ich mag</strong><small>Autom. Playlist · {{ tracks|length }} Titel</small></a>
+{% for playlist in (playlists|sort(attribute='name') if library_sort == 'name' else playlists) %}{% set card = playlist_cards[playlist.id] %}<a class="library-tile" href="/playlists/{{ playlist.id }}"><span class="library-art {% if card.covers|length == 4 %}library-collage{% endif %}">{% if card.covers %}{% for cover in (card.covers if card.covers|length == 4 else card.covers[:1]) %}<img src="/tracks/{{ cover[1] }}/cover" alt="" loading="lazy">{% endfor %}{% else %}♫{% endif %}</span><strong>{{ playlist.name }}</strong><small>Playlist · {{ current_user.username }} · {{ card.count }} Titel</small></a>{% endfor %}
+{% endif %}
+{% if view in ['all','albums'] %}{% for album, track in (albums|sort(attribute='0.title') if library_sort == 'name' else albums) %}<a class="library-tile" href="{{ public_release_url(album, track.artist) }}"><span class="library-art">{% if track.cover_filename or track.source_cover_url %}<img src="/tracks/{{ track.id }}/cover" alt="" loading="lazy">{% else %}♫{% endif %}</span><strong>{{ album.title }}</strong><small>Album · {{ track.artist.name }}</small></a>{% endfor %}{% endif %}
+{% if view in ['all','artists'] %}{% for artist in artists %}<a class="library-tile" href="/artists/{{ artist.id }}"><span class="library-art library-round">{% if artist.profile_image_filename %}<img src="/media/{{ artist.profile_image_filename }}" alt="" loading="lazy">{% else %}♪{% endif %}</span><strong>{{ artist.name }}</strong><small>Künstler · Abonniert</small></a>{% endfor %}{% endif %}
+</div>{% endif %}
+<p class="muted library-note">* Bei Titeln und Alben nach Veröffentlichungs-/Erstellungsreihenfolge der Titel, bei Playlisten nach Erstellung. Alben stammen aus deinen gemerkten Titeln.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,752 @@
+{% extends "base.html" %}
+{% block title %}{{ artist.name }} · Artist Studio – {{ site_name }}{% endblock %}
+{% block content %}
+<style>
+  .music-studio-wrap{max-width:1120px;margin:0 auto;display:grid;gap:18px}
+  .music-studio-intro{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:22px 24px;border-radius:18px;background:linear-gradient(135deg,rgba(190,18,60,.2),rgba(15,23,42,.65));border:1px solid var(--line)}
+  .music-studio-ident{display:flex;align-items:center;gap:15px}
+  .music-studio-avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;background:#087da9;color:#fff;display:grid;place-items:center;font-size:26px;font-weight:800;flex:none;border:2px solid rgba(255,255,255,.22)}
+  .music-studio-kicker{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fda4af;margin-bottom:4px}
+  .music-studio-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .studio-navigation{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+  .studio-nav-group{display:flex;align-items:center;gap:16px;padding:4px 16px}
+  .studio-nav-group + .studio-nav-group{border-top:1px solid var(--line)}
+  .studio-nav-group > span{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);min-width:115px}
+  .studio-tabs{display:flex;overflow-x:auto;gap:4px;margin:0;padding:0}
+  .studio-tabs a{flex:none;padding:13px 13px;border-bottom:3px solid transparent;color:var(--muted);font-weight:700;font-size:.9rem;text-decoration:none;white-space:nowrap}
+  .studio-tabs a:hover,.studio-tabs a[aria-current="page"]{color:#fff;border-bottom-color:#0bb6fa}
+  .studio-channel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px}
+  .studio-card{padding:20px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:grid;gap:12px;align-content:start;min-width:0}
+  .studio-card h2{margin:0;font-size:1.1rem}
+  .studio-save-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:flex-end;padding:14px 18px;border-radius:14px;background:var(--panel);border:1px solid var(--line);margin-top:16px}
+  @media(max-width:700px){.studio-nav-group{display:block;padding:8px 12px}.studio-nav-group > span{display:block;margin-bottom:4px}.studio-tabs a{padding:9px 10px}}
+</style>
+
+<div class="music-studio-wrap">
+  <section class="music-studio-intro">
+    <div class="music-studio-ident">
+      {% if artist.profile_image_filename %}
+        <img class="music-studio-avatar" src="/media/{{ artist.profile_image_filename }}" alt="">
+      {% else %}
+        <span class="music-studio-avatar">{{ artist.name[0]|upper }}</span>
+      {% endif %}
+      <div>
+        <span class="music-studio-kicker">SAL MUSIC STUDIO</span>
+        <h1 style="margin:0 0 3px">{{ artist.name }}</h1>
+        <small style="color:var(--muted)">{% if artist.handle %}@{{ artist.handle }} · {% endif %}Verwalte Profil, Auftritt, Veröffentlichungen, Musikvideos &amp; Video-Kanal an einem Ort.</small>
+      </div>
+    </div>
+    <div class="music-studio-actions">
+      <a class="button secondary" href="{% if artist.handle %}/@{{ artist.handle }}{% else %}/artists/{{ artist.id }}{% endif %}">👁 Artist-Seite ansehen</a>
+      {% if artist.video_channel_id and linked_channel and linked_channel.name %}
+        <a class="button secondary" href="{{ video_base }}/@{{ linked_channel.name }}">▶ Video-Kanal ansehen</a>
+      {% endif %}
+      <a class="button" href="/artists/{{ artist.id }}/release">＋ Veröffentlichung einreichen</a>
+    </div>
+  </section>
+
+  <div class="studio-navigation management-menu" aria-label="Artist Studio Navigation">
+    <div class="studio-nav-group">
+      <span>Artist &amp; Profil</span>
+      <nav class="studio-tabs">
+        <a href="#profil">🎨 Anpassen</a>
+        <a href="#video-channel">📺 Video-Kanal</a>
+        <a href="#delete-profile">⚠️ Profil löschen</a>
+      </nav>
+    </div>
+    <div class="studio-nav-group">
+      <span>Inhalte</span>
+      <nav class="studio-tabs">
+        <a href="#uploads">💿 Veröffentlichungen ({{ albums|length + singles|length }})</a>
+        <a href="#videos">🎬 Musikvideos</a>
+        <a href="/artists/{{ artist.id }}/release">＋ Single / EP / Album einreichen</a>
+      </nav>
+    </div>
+  </div>
+
+  <form id="profil" data-cp-panel="profil" class="artist-edit-form" method="post" action="/artists/{{ artist.id }}/manage" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="studio-channel-grid">
+      <section class="studio-card">
+        <h2>🖼️ Profilbild &amp; Titelbild</h2>
+        <div class="image-edit-card">
+          <strong>Profilbild</strong>
+          {% if artist.profile_image_filename %}<img class="image-preview avatar-preview" src="/media/{{ artist.profile_image_filename }}" alt="Aktuelles Profilbild">{% endif %}
+          <label>Neues Profilbild (JPG, PNG oder WebP; max. 8 MB)
+            <input type="file" name="profile_image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+          </label>
+          {% if artist.profile_image_filename %}<label class="checkbox-label"><input type="checkbox" name="remove_profile_image"> Profilbild entfernen</label>{% endif %}
+        </div>
+        <div class="image-edit-card">
+          <strong>Titelbild / Banner</strong>
+          {% if artist.banner_image_filename %}<img class="image-preview banner-preview" src="/media/{{ artist.banner_image_filename }}" alt="Aktuelles Titelbild">{% endif %}
+          <label>Neues Titelbild (JPG, PNG oder WebP; max. 8 MB)
+            <input type="file" name="banner_image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+          </label>
+          {% if artist.banner_image_filename %}<label class="checkbox-label"><input type="checkbox" name="remove_banner_image"> Titelbild entfernen</label>{% endif %}
+        </div>
+      </section>
+
+      <section class="studio-card">
+        <h2>🎤 Künstlerinformationen</h2>
+        <label>Künstlername
+          <input name="name" maxlength="150" value="{{ artist.name }}" required>
+        </label>
+        <div class="form-grid">
+          <label>Bürgerlicher Name (für Credits / Rechte / recordJet, optional)
+            <input name="real_name" maxlength="150" value="{{ artist.real_name or '' }}" placeholder="Vor- und Nachname">
+          </label>
+          <label>Land (ISO-Code, z. B. DE)
+            <input name="country" maxlength="8" value="{{ artist.country or 'DE' }}" placeholder="DE">
+          </label>
+        </div>
+        <div class="form-grid">
+          <label>Spotify URI (optional)
+            <input name="spotify_uri" maxlength="120" value="{{ artist.spotify_uri or '' }}" placeholder="spotify:artist:...">
+          </label>
+          <label>Apple Music Artist ID (optional)
+            <input name="apple_artist_id" maxlength="80" value="{{ artist.apple_artist_id or '' }}" placeholder="z. B. 1234567890">
+          </label>
+        </div>
+        <label>Profilname für deine Adresse (hinter dem @)
+          <input name="handle" maxlength="40" minlength="3" pattern="[A-Za-z0-9_][A-Za-z0-9_.-]{2,39}" value="{{ artist.handle or '' }}" placeholder="EmpathicLeon" autocomplete="off">
+        </label>
+        <small class="muted">Erreichbar unter /@Profilname (Buchstaben, Zahlen, Punkt, Bindestrich, Unterstrich).</small>
+        <label>Kurzbeschreibung unter dem Titelbild
+          <textarea name="bio" maxlength="5000" rows="3" placeholder="Eine kurze Vorstellung …">{{ artist.bio }}</textarea>
+        </label>
+        <label>SAL-Social-Fanpage
+          <input type="url" name="social_fanpage_url" maxlength="500" value="{{ artist.social_fanpage_url or '' }}" placeholder="https://social.sal-sys.de/@deinname">
+        </label>
+        <fieldset style="margin:4px 0 0">
+          <legend>Button am Titelbild (optional)</legend>
+          <div class="form-grid">
+            <label>Button-Text <input name="banner_button_label" maxlength="40" value="{{ artist.banner_button_label or '' }}" placeholder="Neues Album"></label>
+            <label>Zieladresse <input type="url" name="banner_button_url" maxlength="500" value="{{ artist.banner_button_url or '' }}" placeholder="https://example.com/album"></label>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="studio-card">
+        <h2>🌐 Social Media &amp; Links</h2>
+        <div class="form-grid">
+          <label>Website <input type="url" name="website_url" maxlength="500" value="{{ artist.website_url or '' }}" placeholder="https://example.com"></label>
+          <label>Instagram <input type="url" name="instagram_url" maxlength="500" value="{{ artist.instagram_url or '' }}" placeholder="https://instagram.com/..."></label>
+          <label>YouTube <input type="url" name="youtube_url" maxlength="500" value="{{ artist.youtube_url or '' }}" placeholder="https://youtube.com/..."></label>
+          <label>TikTok <input type="url" name="tiktok_url" maxlength="500" value="{{ artist.tiktok_url or '' }}" placeholder="https://tiktok.com/@..."></label>
+          <label>Spotify <input type="url" name="spotify_url" maxlength="500" value="{{ artist.spotify_url or '' }}" placeholder="https://open.spotify.com/artist/..."></label>
+          <label>SoundCloud <input type="url" name="soundcloud_url" maxlength="500" value="{{ artist.soundcloud_url or '' }}" placeholder="https://soundcloud.com/..."></label>
+        </div>
+      </section>
+
+      <section class="studio-card">
+        <h2>📝 Über den Künstler &amp; Startseite</h2>
+        <label>Ausführlicher Text für „Über den Künstler“
+          <textarea name="about_text" maxlength="30000" rows="7" placeholder="Die Geschichte und weitere Informationen über den Künstler …">{{ artist.about_text }}</textarea>
+        </label>
+        <fieldset style="margin:4px 0 0">
+          <legend>Reihenfolge der Bereiche auf der Künstlerseite</legend>
+          <div class="form-grid">
+            {% set labels = {'videos': 'Musikvideos', 'singles': 'Singles', 'albums': 'Alben'} %}
+            {% for index in range(3) %}
+            <label>Position {{ index + 1 }}
+              <select name="section_order">{% for key, label in labels.items() %}<option value="{{ key }}" {% if sections[index] == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+            </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+      </section>
+    </div>
+    <div class="studio-save-bar">
+      <a class="button secondary" href="{% if artist.handle %}/@{{ artist.handle }}{% else %}/artists/{{ artist.id }}{% endif %}">Abbrechen</a>
+      <button type="submit">💾 Profil &amp; Einstellungen speichern</button>
+    </div>
+  </form>
+
+  <section class="panel" id="uploads" data-cp-panel="uploads">
+    <style>
+      .sm-grid-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+      .sm-pill-group{display:flex;flex-wrap:wrap;gap:6px}
+      .sm-pill{padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--muted);font-size:.86rem;font-weight:700;cursor:pointer;margin:0;width:auto}
+      .sm-pill:hover{background:rgba(11,182,250,.18);color:#fff;border-color:rgba(11,182,250,.45)}
+      .sm-pill.is-active{background:#0bb6fa;color:#0f172a;border-color:#0bb6fa}
+      .sm-filter-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+      .sm-release-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:16px;margin-top:12px}
+      .sm-rel-card{background:rgba(15,23,42,.55);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;transition:transform .15s,border-color .15s}
+      .sm-rel-card:hover{transform:translateY(-2px);border-color:rgba(11,182,250,.55)}
+      .sm-rel-cover{position:relative;width:100%;aspect-ratio:1/1;background:linear-gradient(135deg,#1e1b4b,#7c3aed,#0284c7);display:grid;place-items:center;font-size:48px;color:rgba(255,255,255,.8);overflow:hidden}
+      .sm-rel-cover img{width:100%;height:100%;object-fit:cover;display:block}
+      .sm-rel-tag{position:absolute;top:10px;left:10px;padding:3px 9px;border-radius:999px;background:rgba(15,23,42,.85);color:#fff;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+      .sm-rel-body{padding:13px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+      .sm-rel-title{margin:0;font-size:1rem;font-weight:800;line-height:1.3}
+      .sm-rel-meta{font-size:.82rem;color:var(--muted)}
+      .sm-rel-tracks{margin-top:6px;padding-top:8px;border-top:1px solid var(--line);font-size:.82rem}
+      .sm-rel-tracks summary{cursor:pointer;font-weight:700;color:#38bdf8;user-select:none}
+      .sm-rel-track-list{list-style:none;padding:6px 0 0;margin:0;display:grid;gap:4px}
+      .sm-rel-track-list li{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 7px;border-radius:7px;background:rgba(255,255,255,.04)}
+      .sm-rel-actions{display:flex;gap:8px;margin-top:auto;padding-top:10px}
+      .sm-rel-actions a{flex:1;text-align:center;padding:7px 10px;font-size:.82rem}
+      dialog.sm-ajax-dialog{width:min(940px,95vw);max-height:90vh;padding:0;border:1px solid #334155;border-radius:18px;background:#0f172a;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,.72);overflow:hidden}
+      dialog.sm-ajax-dialog::backdrop{background:rgba(2,6,23,.76);backdrop-filter:blur(4px)}
+      .sm-ajax-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid #1e293b;background:#111827}
+      .sm-ajax-head h3{margin:0;font-size:1.05rem;font-weight:800}
+      .sm-ajax-body{padding:18px 20px;overflow-y:auto;max-height:calc(90vh - 64px);display:grid;gap:16px}
+      .sm-ajax-body .studio-card,.sm-ajax-body .panel{background:rgba(255,255,255,.03);border:1px solid #1e293b;border-radius:14px;padding:16px;margin:0}
+      .sm-ajax-status{padding:10px 14px;border-radius:10px;font-size:.88rem;font-weight:600}
+      .sm-ajax-status.ok{background:rgba(16,185,129,.18);color:#a7f3d0;border:1px solid rgba(16,185,129,.4)}
+      .sm-ajax-status.err{background:rgba(239,68,68,.18);color:#fecaca;border:1px solid rgba(239,68,68,.4)}
+    </style>
+
+    <div class="sm-grid-toolbar">
+      <div>
+        <h2 style="margin:0 0 4px">💿 Musik-Verwaltung (Alben, EPs &amp; Singles)</h2>
+        <p class="muted" style="margin:0">Filtere deine Releases nach Typ, Genre oder Titel – Bearbeiten &amp; Einreichen öffnen direkt als AJAX-Popup.</p>
+      </div>
+      <a class="button" href="/artists/{{ artist.id }}/release" data-sm-ajax-modal data-sm-modal-title="＋ Single, EP oder Album einreichen">＋ Single, EP oder Album einreichen</a>
+    </div>
+
+    <div class="sm-grid-toolbar">
+      <div class="sm-pill-group" id="smTypePills">
+        <button type="button" class="sm-pill is-active" data-sm-type="">Alle ({{ albums|length + singles|length }})</button>
+        <button type="button" class="sm-pill" data-sm-type="album">💿 Alben ({{ albums|selectattr('release_type', 'equalto', 'album')|list|length }})</button>
+        <button type="button" class="sm-pill" data-sm-type="ep">📀 EPs ({{ albums|selectattr('release_type', 'equalto', 'ep')|list|length }})</button>
+        <button type="button" class="sm-pill" data-sm-type="single">🎵 Singles ({{ singles|length }})</button>
+      </div>
+      <details style="margin:0">
+        <summary style="cursor:pointer;font-weight:700;color:#38bdf8;font-size:.9rem">＋ Schnell neues Album anlegen</summary>
+        <form method="post" action="/artists/{{ artist.id }}/albums" class="search-form" style="margin-top:8px">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label>Albumtitel <input name="title" maxlength="200" required placeholder="z. B. Neues Studio-Album"></label>
+          <button type="submit">Album anlegen</button>
+        </form>
+      </details>
+    </div>
+
+    <div class="sm-filter-row">
+      <label style="margin:0">Suche (Album, Track, Single)
+        <input type="text" id="smRelSearch" placeholder="Titel oder Track suchen …">
+      </label>
+      <label style="margin:0">Genre filtern
+        <select id="smRelGenre">
+          <option value="">Alle Genres</option>
+          {% for g in album_genres %}<option value="{{ g|lower }}">{{ g }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+
+    <div class="sm-release-grid" id="smReleaseGrid">
+      {% for album in albums %}
+        {% set al_tracks = album_tracks_map.get(album.id, []) %}
+        {% set al_genre = (album.primary_genre or '')|trim %}
+        {% set al_type = (album.release_type or 'album')|lower %}
+        <article class="sm-rel-card" data-sm-type="{{ al_type }}" data-sm-genre="{{ al_genre|lower }}" data-sm-search="{{ (album.title ~ ' ' ~ al_genre ~ ' ' ~ (al_tracks|map(attribute='title')|join(' ')))|lower }}">
+          <div class="sm-rel-cover">
+            <img src="/api/albums/{{ album.id }}/cover" alt="{{ album.title }}" loading="lazy" onerror="this.style.display='none';this.parentElement.insertAdjacentText('afterbegin','💿')">
+            <span class="sm-rel-tag">{{ al_type|upper }}</span>
+          </div>
+          <div class="sm-rel-body">
+            <h3 class="sm-rel-title">{{ album.title }}</h3>
+            <div class="sm-rel-meta">{{ album.release_date or 'Ohne Datum' }}{% if al_genre %} · {{ al_genre }}{% endif %}</div>
+            <details class="sm-rel-tracks">
+              <summary>🎵 {{ al_tracks|length }} Track(s) anzeigen</summary>
+              <ul class="sm-rel-track-list">
+                {% for t in al_tracks %}
+                <li>
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ t.track_number or loop.index }}. {{ t.title }}</span>
+                  <a href="/artists/{{ artist.id }}/tracks/{{ t.id }}/edit" data-sm-ajax-modal data-sm-modal-title="✏️ Track bearbeiten · {{ t.title }}" style="color:#38bdf8;text-decoration:none;flex:none" title="Track im Popup bearbeiten">✏️</a>
+                </li>
+                {% else %}
+                <li style="color:var(--muted)">Noch keine Tracks.</li>
+                {% endfor %}
+              </ul>
+            </details>
+            <div class="sm-rel-actions">
+              <a class="button secondary" href="/artists/{{ artist.id }}/albums/{{ album.id }}/edit" data-sm-ajax-modal data-sm-modal-title="✏️ {{ album.title }} bearbeiten">✏️ Bearbeiten</a>
+              <a class="button secondary" href="/artists/{{ artist.id }}/albums/{{ album.id }}/delete" data-sm-ajax-modal data-sm-modal-title="🗑 {{ album.title }} löschen">🗑 Löschen</a>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+
+      {% for track in singles %}
+        {% set tr_genre = (track.genre or '')|trim %}
+        <article class="sm-rel-card" data-sm-type="single" data-sm-genre="{{ tr_genre|lower }}" data-sm-search="{{ (track.title ~ ' ' ~ tr_genre)|lower }}">
+          <div class="sm-rel-cover">
+            {% if track.cover_filename or track.source_cover_url %}
+              <img src="/tracks/{{ track.id }}/cover" alt="{{ track.title }}" loading="lazy" onerror="this.style.display='none';this.parentElement.insertAdjacentText('afterbegin','🎵')">
+            {% else %}
+              🎵
+            {% endif %}
+            <span class="sm-rel-tag">SINGLE</span>
+          </div>
+          <div class="sm-rel-body">
+            <h3 class="sm-rel-title">{{ track.title }}</h3>
+            <div class="sm-rel-meta">
+              {% if track.status == 'pending' %}⏳ Wartet auf Freigabe{% elif track.status == 'rejected' %}❌ Abgelehnt: {{ track.rejection_reason }}{% else %}✅ Veröffentlicht{% endif %}
+              {% if tr_genre %} · {{ tr_genre }}{% endif %}
+            </div>
+            <div class="sm-rel-actions">
+              <a class="button secondary" href="/artists/{{ artist.id }}/tracks/{{ track.id }}/edit" data-sm-ajax-modal data-sm-modal-title="✏️ {{ track.title }} bearbeiten">✏️ Bearbeiten</a>
+              <a class="button secondary" href="/artists/{{ artist.id }}/tracks/{{ track.id }}/delete" data-sm-ajax-modal data-sm-modal-title="🗑 {{ track.title }} löschen">🗑 Löschen</a>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+
+      {% if not albums and not singles %}
+        <p class="muted" style="grid-column:1/-1">Noch keine Alben, EPs oder Singles vorhanden.</p>
+      {% endif %}
+    </div>
+
+    <dialog id="smAjaxDialog" class="sm-ajax-dialog">
+      <div class="sm-ajax-head">
+        <h3 id="smAjaxTitle">Bearbeiten</h3>
+        <div style="display:flex;gap:8px;align-items:center">
+          <a id="smAjaxDirectLink" class="button secondary" href="#" data-navigation-direct style="padding:5px 10px;font-size:.8rem">↗ Vollbild</a>
+          <button type="button" class="secondary" id="smAjaxCloseBtn" style="padding:5px 11px;font-size:.85rem;margin:0;width:auto">✕ Schließen</button>
+        </div>
+      </div>
+      <div id="smAjaxBody" class="sm-ajax-body"></div>
+    </dialog>
+
+    <script>
+    (() => {
+      const uploadsEl = document.getElementById('uploads');
+      if (!uploadsEl || uploadsEl.dataset.smInit === '1') return;
+      uploadsEl.dataset.smInit = '1';
+
+      let activeType = '';
+      const searchEl = document.getElementById('smRelSearch');
+      const genreEl = document.getElementById('smRelGenre');
+      const gridEl = document.getElementById('smReleaseGrid');
+
+      function filterReleases() {
+        const q = (searchEl?.value || '').trim().toLowerCase();
+        const g = (genreEl?.value || '').trim().toLowerCase();
+        gridEl?.querySelectorAll('.sm-rel-card').forEach(card => {
+          const okT = !activeType || card.dataset.smType === activeType;
+          const okG = !g || card.dataset.smGenre === g;
+          const okQ = !q || (card.dataset.smSearch || '').includes(q);
+          card.style.display = (okT && okG && okQ) ? '' : 'none';
+        });
+      }
+
+      document.querySelectorAll('#smTypePills .sm-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#smTypePills .sm-pill').forEach(b => b.classList.remove('is-active'));
+          btn.classList.add('is-active');
+          activeType = btn.dataset.smType || '';
+          filterReleases();
+        });
+      });
+      searchEl?.addEventListener('input', filterReleases);
+      genreEl?.addEventListener('change', filterReleases);
+
+      const dlg = document.getElementById('smAjaxDialog');
+      const dlgTitle = document.getElementById('smAjaxTitle');
+      const dlgBody = document.getElementById('smAjaxBody');
+      const dlgDirect = document.getElementById('smAjaxDirectLink');
+      const dlgClose = document.getElementById('smAjaxCloseBtn');
+
+      dlgClose?.addEventListener('click', () => dlg?.close());
+      dlg?.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
+
+      async function openAjaxModal(url, titleText) {
+        if (!dlg || !dlgBody) { window.location.assign(url); return; }
+        dlgTitle.textContent = titleText || 'Bearbeiten';
+        dlgDirect.href = url;
+        dlgBody.innerHTML = '<p class="muted" style="margin:12px 0">⏳ Lade Formular …</p>';
+        if (!dlg.open) dlg.showModal();
+        try {
+          const resp = await fetch(url, { credentials: 'same-origin' });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const htmlText = await resp.text();
+          const doc = new DOMParser().parseFromString(htmlText, 'text/html');
+          const cards = doc.querySelectorAll('main .studio-card, main .panel, main form');
+          dlgBody.innerHTML = '';
+          const added = new Set();
+          cards.forEach(el => {
+            if (el.tagName === 'FORM' && el.closest('.studio-card, .panel')) return;
+            if (added.has(el)) return;
+            added.add(el);
+            dlgBody.appendChild(document.importNode(el, true));
+          });
+          if (!dlgBody.children.length) {
+            const mainEl = doc.querySelector('main');
+            dlgBody.innerHTML = mainEl ? mainEl.innerHTML : '<p class="muted">Formular konnte nicht geladen werden.</p>';
+          }
+          // Wire nested edit/delete links inside the popup to open in the same popup
+          dlgBody.querySelectorAll('a[href*="/edit"], a[href*="/delete"]').forEach(a => {
+            a.addEventListener('click', (ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              openAjaxModal(a.getAttribute('href'), a.textContent.trim());
+            });
+          });
+          // Wire form submission via AJAX fetch
+          dlgBody.querySelectorAll('form').forEach(form => {
+            form.addEventListener('submit', async (ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              const subBtn = form.querySelector('button[type="submit"], button:not([type])');
+              const origLabel = subBtn ? subBtn.textContent : '';
+              if (subBtn) { subBtn.disabled = true; subBtn.textContent = '⏳ Speichert …'; }
+              try {
+                const actionUrl = form.getAttribute('action') || url;
+                const fd = new FormData(form);
+                const r = await fetch(actionUrl, { method: (form.method || 'POST').toUpperCase(), body: fd, credentials: 'same-origin' });
+                if (r.ok) {
+                  dlgBody.insertAdjacentHTML('afterbegin', '<div class="sm-ajax-status ok">✅ Erfolgreich gespeichert! Aktualisiere Ansicht …</div>');
+                  setTimeout(() => { dlg.close(); window.location.reload(); }, 450);
+                } else {
+                  const errTxt = await r.text();
+                  dlgBody.insertAdjacentHTML('afterbegin', '<div class="sm-ajax-status err">❌ Fehler beim Speichern (HTTP ' + r.status + ')</div>');
+                  if (subBtn) { subBtn.disabled = false; subBtn.textContent = origLabel; }
+                }
+              } catch (err) {
+                dlgBody.insertAdjacentHTML('afterbegin', '<div class="sm-ajax-status err">❌ Verbindungsfehler: ' + String(err) + '</div>');
+                if (subBtn) { subBtn.disabled = false; subBtn.textContent = origLabel; }
+              }
+            });
+          });
+        } catch (err) {
+          dlgBody.innerHTML = '<div class="sm-ajax-status err">Formular konnte nicht im Popup geladen werden (' + String(err) + '). Nutze oben rechts „↗ Vollbild“.</div>';
+        }
+      }
+
+      uploadsEl.querySelectorAll('a[data-sm-ajax-modal]').forEach(link => {
+        link.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          openAjaxModal(link.getAttribute('href'), link.dataset.smModalTitle || link.textContent.trim());
+        });
+      });
+    })();
+    </script>
+  </section>
+
+  <section class="panel" id="videos" data-cp-panel="videos">
+    <style>
+      .mv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px;margin:14px 0}
+      .mv-picker-box{position:relative}
+      .mv-drop{position:absolute;left:0;right:0;top:100%;z-index:45;margin-top:4px;background:#111827;border:1px solid #334155;border-radius:12px;box-shadow:0 14px 32px rgba(0,0,0,.55);max-height:310px;overflow-y:auto}
+      .mv-opt{display:flex;align-items:center;gap:11px;width:100%;padding:9px 11px;border:none;border-bottom:1px solid #1e293b;background:transparent;color:#f8fafc;text-align:left;cursor:pointer;margin:0;border-radius:0}
+      .mv-opt:last-child{border-bottom:none}
+      .mv-opt:hover,.mv-opt:focus{background:#1e293b;outline:none}
+      .mv-thumb-sq{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:0 0 44px;background:#1e293b;display:grid;place-items:center;font-size:18px;color:#fff}
+      .mv-thumb-wide{width:76px;height:43px;border-radius:8px;object-fit:cover;flex:0 0 76px;background:#0f172a;display:grid;place-items:center;font-size:18px;color:#fff}
+      .mv-selected{display:flex;align-items:center;gap:11px;margin-top:8px;padding:9px 11px;border-radius:12px;background:rgba(11,182,250,.14);border:1px solid rgba(244,63,94,.45)}
+      .mv-selected button{background:transparent!important;color:#fda4af!important;border:none!important;padding:4px 8px!important;margin:0!important;font-size:18px;cursor:pointer;width:auto!important}
+      .mv-linked-list{display:grid;gap:10px;margin-top:12px}
+      .mv-linked-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+      .mv-linked-pair{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+      .mv-badge-ok{display:inline-block;padding:2px 8px;border-radius:999px;background:#065f46;color:#d1fae5;font-size:11px;font-weight:700}
+    </style>
+
+    <h2 style="margin-top:0">🎬 Musikvideo mit Titel verknüpfen</h2>
+    {% if video_tracks %}
+      {% if artist.video_channel_id %}
+      <div style="padding:18px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--line);margin-bottom:22px">
+        <h3 style="margin:0 0 6px">🔗 Öffentliches Video aus SAL Videos verknüpfen</h3>
+        <p class="muted" style="margin:0 0 12px">Suche direkt nach <strong>Song-Titel, Song-ID oder Song-Link</strong> sowie nach <strong>Video-Titel, Video-ID oder SAL-Videos-Link</strong>. Die Verknüpfung ist direkt in SAL Music &amp; SAL Videos sichtbar.</p>
+        {% if channel_videos_error %}<p class="alert">Video-Liste nicht verfügbar: {{ channel_videos_error }}</p>{% else %}
+        <form id="mv-link-form" method="post" action="/artists/{{ artist.id }}/videos/link" autocomplete="off">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="track_id" id="mv-link-track-id" value="">
+          <input type="hidden" name="video_id" id="mv-link-video-id" value="">
+          <div class="mv-grid">
+            <div class="mv-picker-box">
+              <label for="mv-song-search" style="font-weight:700">1. Song suchen (Titel, ID oder Link)</label>
+              <input id="mv-song-search" type="text" placeholder="z. B. Regenbogenherz, #42 oder Song-Link …" autocomplete="off">
+              <div id="mv-song-drop" class="mv-drop" hidden></div>
+              <div id="mv-song-selected" class="mv-selected" hidden></div>
+            </div>
+            <div class="mv-picker-box">
+              <label for="mv-video-search" style="font-weight:700">2. Video suchen (Titel, Video-ID oder SAL-Videos-Link)</label>
+              <input id="mv-video-search" type="text" placeholder="z. B. Musikvideo, 32-stellige ID oder https://…/watch/…" autocomplete="off">
+              <div id="mv-video-drop" class="mv-drop" hidden></div>
+              <div id="mv-video-selected" class="mv-selected" hidden></div>
+            </div>
+          </div>
+          <p id="mv-link-hint" class="muted" style="margin:0 0 12px;font-size:13px">Wähle oben einen Song und das passende öffentliche Video deines verknüpften Kanals aus.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <button type="submit" id="mv-link-submit">🔗 Video-Verknüpfung speichern</button>
+            <button type="button" id="mv-unlink-btn" class="secondary" hidden>✕ Bestehende Video-Verknüpfung entfernen</button>
+          </div>
+        </form>
+        <div id="mv-existing-links" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)"></div>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <div style="padding:18px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--line)">
+        <h3 style="margin:0 0 6px">📤 Neues Musikvideo direkt hochladen &amp; verknüpfen</h3>
+        <form id="mv-upload-form" method="post" action="/artists/{{ artist.id }}/videos" enctype="multipart/form-data" data-video-upload autocomplete="off">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="track_id" id="mv-upload-track-id" value="">
+          <div class="mv-picker-box" style="margin-bottom:12px">
+            <label for="mv-upload-song-search" style="font-weight:700">Song suchen (Titel, ID oder Link)</label>
+            <input id="mv-upload-song-search" type="text" placeholder="Song suchen oder Link/ID einfügen …" autocomplete="off">
+            <div id="mv-upload-song-drop" class="mv-drop" hidden></div>
+            <div id="mv-upload-song-selected" class="mv-selected" hidden></div>
+          </div>
+          <label>Musikvideo (MP4/WebM, max. 24 GiB) <input name="video" type="file" accept=".mp4,.webm,video/mp4,video/webm" required></label>
+          <small>Ein vorhandenes Video wird ersetzt. Bei Künstler- und Labelkonten wird der Titel erneut zur Freigabe eingereicht.</small>
+          <div data-video-status role="status"></div><progress data-video-progress max="100" value="0" hidden></progress>
+          <button type="submit">Video hochladen und verknüpfen</button>
+        </form>
+      </div>
+      <script type="application/json" id="mv-tracks-data">{{ tracks_picker_json|replace('</', '<\\/')|safe }}</script>
+      <script type="application/json" id="mv-videos-data">{{ videos_picker_json|replace('</', '<\\/')|safe }}</script>
+    {% else %}<p>Bitte zuerst einen Titel hochladen.</p>{% endif %}
+  </section>
+
+  <section class="panel" id="video-channel" data-cp-panel="video-channel">
+    <h2 style="margin-top:0">📺 Verknüpfter SAL-Video-Kanal</h2>
+    {% if artist.video_channel_id %}
+      <p>Dieses Artist-Profil ist mit deinem SAL-Videos-Kanal verknüpft{% if linked_channel and linked_channel.title %}: <strong>{{ linked_channel.title }}</strong> (@{{ linked_channel.name }}){% endif %}. Profilbild, Titelbild und Suche erscheinen dadurch plattformübergreifend als eine gemeinsame Artist-Seite.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        {% if linked_channel and linked_channel.name %}<a class="button" href="{{ video_base }}/@{{ linked_channel.name }}">▶ Video-Kanal öffnen ↗</a>{% endif %}
+        <a class="button secondary" href="{{ video_base }}/studio">🎬 SAL Videos Studio öffnen ↗</a>
+      </div>
+    {% else %}
+      <p class="muted">Für dieses Artist-Profil ist aktuell kein SAL-Videos-Kanal verknüpft. Die Verknüpfung erfolgt durch den Administrator unter „Channel Verwaltung“.</p>
+      <p><a class="button secondary" href="{{ video_base }}/studio">🎬 Zu SAL Videos Studio ↗</a></p>
+    {% endif %}
+  </section>
+
+  <section class="panel" id="delete-profile" data-cp-panel="delete-profile">
+    <h2 style="margin-top:0">⚠️ Künstlerprofil löschen</h2>
+    <p class="muted">Dabei werden dieses Künstlerprofil, seine Veröffentlichungen und lokale Medien aus SAL Music entfernt. Verknüpfte Originaldateien aus dem SAL-Agency-Backend bleiben erhalten.</p>
+    <form method="post" action="/artists/{{ artist.id }}/delete" onsubmit="return confirm('Künstlerprofil, Veröffentlichungen und lokale Medien endgültig löschen?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="secondary" type="submit">Künstlerprofil endgültig löschen</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/cp-tabs.js" defer></script>
+<script src="/static/video-upload.js" defer></script>
+<script>
+(() => {
+  const tracksEl = document.getElementById("mv-tracks-data");
+  const videosEl = document.getElementById("mv-videos-data");
+  if (!tracksEl) return;
+  let tracks = [], videos = [];
+  try { tracks = JSON.parse(tracksEl.textContent || "[]"); } catch (_) {}
+  try { videos = JSON.parse((videosEl && videosEl.textContent) || "[]"); } catch (_) {}
+  const videoById = new Map(videos.map(v => [v.id.toLowerCase(), v]));
+  const esc = s => String(s || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  const coverHtml = (t) => t.cover_url
+    ? `<img class="mv-thumb-sq" src="${esc(t.cover_url)}" alt="" onerror="this.outerHTML='<span class=mv-thumb-sq>♫</span>'">`
+    : `<span class="mv-thumb-sq">♫</span>`;
+  const thumbHtml = (v) => v.thumbnail_url
+    ? `<img class="mv-thumb-wide" src="${esc(v.thumbnail_url)}" alt="" onerror="this.outerHTML='<span class=mv-thumb-wide>▶</span>'">`
+    : `<span class="mv-thumb-wide">▶</span>`;
+
+  const extractTrackId = (raw) => {
+    const s = (raw || "").trim();
+    const mUrl = s.match(/\/tracks\/(\d+)/i);
+    if (mUrl) return Number(mUrl[1]);
+    const mNum = s.match(/^#?(\d+)$/);
+    return mNum ? Number(mNum[1]) : null;
+  };
+  const extractVideoId = (raw) => {
+    const m = (raw || "").trim().match(/([a-f0-9]{32})/i);
+    return m ? m[1].toLowerCase() : "";
+  };
+
+  function filterTracks(q) {
+    const s = (q || "").trim().toLowerCase();
+    if (!s) return tracks.slice(0, 12);
+    const idHit = extractTrackId(q);
+    return tracks.filter(t =>
+      (idHit !== null && t.id === idHit)
+      || t.title.toLowerCase().includes(s)
+      || (t.album || "").toLowerCase().includes(s)
+      || String(t.id) === s.replace(/^#/, "")
+    ).slice(0, 15);
+  }
+  function filterVideos(q) {
+    const s = (q || "").trim().toLowerCase();
+    if (!s) return videos.slice(0, 12);
+    const idHit = extractVideoId(q);
+    return videos.filter(v =>
+      (idHit && v.id.toLowerCase() === idHit)
+      || v.title.toLowerCase().includes(s)
+      || v.id.toLowerCase().includes(s)
+    ).slice(0, 15);
+  }
+
+  function setupTrackPicker(inputId, dropId, selId, hiddenId, onSelect) {
+    const inp = document.getElementById(inputId);
+    const drop = document.getElementById(dropId);
+    const sel = document.getElementById(selId);
+    const hid = document.getElementById(hiddenId);
+    if (!inp || !drop || !sel || !hid) return null;
+
+    const clear = () => {
+      hid.value = "";
+      sel.hidden = true;
+      sel.innerHTML = "";
+      if (onSelect) onSelect(null);
+    };
+    const pick = (t) => {
+      hid.value = String(t.id);
+      inp.value = t.title;
+      drop.hidden = true;
+      sel.hidden = false;
+      sel.innerHTML = `${coverHtml(t)}<span style="flex:1;min-width:0"><strong style="display:block">${esc(t.title)}</strong><small style="color:#cbd5e1">#${t.id} · ${esc(t.album)}${t.video_external_id ? ' · <span class="mv-badge-ok">Video verknüpft</span>' : ''}</small></span><button type="button" aria-label="Auswahl ändern">×</button>`;
+      sel.querySelector("button").addEventListener("click", () => { inp.value = ""; clear(); inp.focus(); });
+      if (onSelect) onSelect(t);
+    };
+    const show = () => {
+      const list = filterTracks(inp.value);
+      if (!list.length) {
+        drop.innerHTML = '<div style="padding:11px 12px;color:#94a3b8;font-size:13px">Kein passender Song gefunden (Titel, #ID oder Song-Link eingeben).</div>';
+      } else {
+        drop.innerHTML = list.map((t, i) => `<button type="button" class="mv-opt" data-idx="${i}">${coverHtml(t)}<span style="min-width:0;flex:1"><strong style="display:block;font-size:13.5px">${esc(t.title)}</strong><small style="color:#94a3b8">#${t.id} · ${esc(t.album)}${t.video_external_id ? ' · ✓ Video verknüpft' : ''}</small></span></button>`).join("");
+        drop.querySelectorAll("[data-idx]").forEach(b => b.addEventListener("click", () => pick(list[Number(b.dataset.idx)])));
+      }
+      drop.hidden = false;
+    };
+    inp.addEventListener("input", () => { if (hid.value) clear(); show(); });
+    inp.addEventListener("focus", show);
+    document.addEventListener("click", ev => { if (!ev.target.closest(".mv-picker-box") || !ev.target.closest(".mv-picker-box").contains(inp)) drop.hidden = true; });
+    return { pick, clear };
+  }
+
+  function setupVideoPicker(inputId, dropId, selId, hiddenId, onSelect) {
+    const inp = document.getElementById(inputId);
+    const drop = document.getElementById(dropId);
+    const sel = document.getElementById(selId);
+    const hid = document.getElementById(hiddenId);
+    if (!inp || !drop || !sel || !hid) return null;
+
+    const clear = () => {
+      hid.value = "";
+      sel.hidden = true;
+      sel.innerHTML = "";
+      if (onSelect) onSelect(null);
+    };
+    const pick = (v) => {
+      hid.value = v.id;
+      inp.value = v.title;
+      drop.hidden = true;
+      sel.hidden = false;
+      sel.innerHTML = `${thumbHtml(v)}<span style="flex:1;min-width:0"><strong style="display:block">${esc(v.title)}</strong><small style="color:#cbd5e1">ID: ${esc(v.id.slice(0, 12))}…${v.created_at ? ' · ' + esc(v.created_at) : ''}</small></span><button type="button" aria-label="Auswahl ändern">×</button>`;
+      sel.querySelector("button").addEventListener("click", () => { inp.value = ""; clear(); inp.focus(); });
+      if (onSelect) onSelect(v);
+    };
+    const show = () => {
+      const list = filterVideos(inp.value);
+      if (!list.length) {
+        drop.innerHTML = '<div style="padding:11px 12px;color:#94a3b8;font-size:13px">Kein passendes öffentliches Video gefunden (Titel, Video-ID oder SAL-Videos-Link eingeben).</div>';
+      } else {
+        drop.innerHTML = list.map((v, i) => `<button type="button" class="mv-opt" data-idx="${i}">${thumbHtml(v)}<span style="min-width:0;flex:1"><strong style="display:block;font-size:13.5px">${esc(v.title)}</strong><small style="color:#94a3b8">ID: ${esc(v.id.slice(0, 12))}…${v.created_at ? ' · ' + esc(v.created_at) : ''}</small></span></button>`).join("");
+        drop.querySelectorAll("[data-idx]").forEach(b => b.addEventListener("click", () => pick(list[Number(b.dataset.idx)])));
+      }
+      drop.hidden = false;
+    };
+    inp.addEventListener("input", () => { if (hid.value) clear(); show(); });
+    inp.addEventListener("focus", show);
+    document.addEventListener("click", ev => { if (!ev.target.closest(".mv-picker-box") || !ev.target.closest(".mv-picker-box").contains(inp)) drop.hidden = true; });
+    return { pick, clear };
+  }
+
+  const linkForm = document.getElementById("mv-link-form");
+  const unlinkBtn = document.getElementById("mv-unlink-btn");
+  const linkHint = document.getElementById("mv-link-hint");
+  let selectedTrack = null;
+  let videoPicker = null;
+  let trackPicker = null;
+
+  if (linkForm) {
+    videoPicker = setupVideoPicker("mv-video-search", "mv-video-drop", "mv-video-selected", "mv-link-video-id", (v) => {
+      if (v && selectedTrack) linkHint.textContent = `Bereit zum Verknüpfen: „${selectedTrack.title}“ ↔ „${v.title}“`;
+    });
+    trackPicker = setupTrackPicker("mv-song-search", "mv-song-drop", "mv-song-selected", "mv-link-track-id", (t) => {
+      selectedTrack = t;
+      if (unlinkBtn) unlinkBtn.hidden = !(t && t.video_external_id);
+      if (t && t.video_external_id && videoPicker) {
+        const curVid = videoById.get(t.video_external_id.toLowerCase());
+        if (curVid) videoPicker.pick(curVid);
+      } else if (videoPicker && !t) {
+        videoPicker.clear();
+      }
+    });
+
+    if (unlinkBtn) {
+      unlinkBtn.addEventListener("click", () => {
+        if (!selectedTrack) return;
+        if (!confirm(`Video-Verknüpfung von „${selectedTrack.title}“ wirklich entfernen?`)) return;
+        document.getElementById("mv-link-video-id").value = "";
+        linkForm.submit();
+      });
+    }
+
+    linkForm.addEventListener("submit", (ev) => {
+      const tid = document.getElementById("mv-link-track-id");
+      const vid = document.getElementById("mv-link-video-id");
+      if (!tid.value) {
+        const parsedT = extractTrackId(document.getElementById("mv-song-search").value);
+        if (parsedT !== null) tid.value = String(parsedT);
+      }
+      if (!vid.value) {
+        const parsedV = extractVideoId(document.getElementById("mv-video-search").value);
+        if (parsedV) vid.value = parsedV;
+      }
+      if (!tid.value) {
+        ev.preventDefault();
+        alert("Bitte zuerst einen Song über das Suchfeld auswählen (Titel, ID oder Link).");
+        return;
+      }
+      if (!vid.value) {
+        ev.preventDefault();
+        alert("Bitte ein Video auswählen (Titel, Video-ID oder Link) oder zum Trennen auf „Verknüpfung entfernen“ klicken.");
+      }
+    });
+
+    const existingBox = document.getElementById("mv-existing-links");
+    const linkedTracks = tracks.filter(t => t.video_external_id);
+    if (existingBox && linkedTracks.length) {
+      existingBox.innerHTML = `<h4 style="margin:0 0 8px">✅ Bereits verknüpfte Musikvideos (${linkedTracks.length})</h4><div class="mv-linked-list">`
+        + linkedTracks.map(t => {
+          const v = videoById.get(t.video_external_id.toLowerCase());
+          const vBlock = v
+            ? `${thumbHtml(v)}<span><strong style="display:block;font-size:13.5px">${esc(v.title)}</strong><small class="muted">SAL Videos · ${esc(v.id.slice(0, 10))}…</small></span>`
+            : `<span class="muted">Video-ID: ${esc(t.video_external_id.slice(0, 12))}…</span>`;
+          return `<div class="mv-linked-row"><div class="mv-linked-pair">${coverHtml(t)}<span><strong style="display:block;font-size:13.5px">${esc(t.title)}</strong><small class="muted">#${t.id} · ${esc(t.album)}</small></span><span style="opacity:.6;font-weight:800">↔</span>${vBlock}</div><button type="button" class="secondary" data-edit-link="${t.id}" style="padding:6px 11px;font-size:12.5px">Ändern</button></div>`;
+        }).join("") + "</div>";
+      existingBox.querySelectorAll("[data-edit-link]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const t = tracks.find(x => x.id === Number(btn.dataset.editLink));
+          if (t && trackPicker) {
+            trackPicker.pick(t);
+            linkForm.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        });
+      });
+    }
+  }
+
+  const uploadForm = document.getElementById("mv-upload-form");
+  if (uploadForm) {
+    setupTrackPicker("mv-upload-song-search", "mv-upload-song-drop", "mv-upload-song-selected", "mv-upload-track-id");
+    uploadForm.addEventListener("submit", (ev) => {
+      const tid = document.getElementById("mv-upload-track-id");
+      if (!tid.value) {
+        const parsedT = extractTrackId(document.getElementById("mv-upload-song-search").value);
+        if (parsedT !== null) tid.value = String(parsedT);
+      }
+      if (!tid.value) {
+        ev.preventDefault();
+        alert("Bitte zuerst einen Song über das Suchfeld auswählen.");
+      }
+    }, true);
+  }
+})();
+</script>
+{% endblock %}

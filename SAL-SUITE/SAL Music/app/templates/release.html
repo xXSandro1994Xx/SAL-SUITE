@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Veröffentlichung einreichen · {{ artist.name }} – {{ site_name }}{% endblock %}
+{% block content %}
+<style>
+  .music-studio-wrap{max-width:1120px;margin:0 auto;display:grid;gap:18px}
+  .music-studio-intro{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:22px 24px;border-radius:18px;background:linear-gradient(135deg,rgba(190,18,60,.2),rgba(15,23,42,.65));border:1px solid var(--line)}
+  .music-studio-ident{display:flex;align-items:center;gap:15px}
+  .music-studio-avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;background:#087da9;color:#fff;display:grid;place-items:center;font-size:26px;font-weight:800;flex:none;border:2px solid rgba(255,255,255,.22)}
+  .music-studio-kicker{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fda4af;margin-bottom:4px}
+  .music-studio-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .studio-navigation{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+  .studio-nav-group{display:flex;align-items:center;gap:16px;padding:4px 16px}
+  .studio-nav-group + .studio-nav-group{border-top:1px solid var(--line)}
+  .studio-nav-group > span{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);min-width:115px}
+  .studio-tabs{display:flex;overflow-x:auto;gap:4px;margin:0;padding:0}
+  .studio-tabs a{flex:none;padding:13px 13px;border-bottom:3px solid transparent;color:var(--muted);font-weight:700;font-size:.9rem;text-decoration:none;white-space:nowrap}
+  .studio-tabs a:hover,.studio-tabs a[aria-current="page"]{color:#fff;border-bottom-color:#0bb6fa}
+  .studio-card{padding:22px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:grid;gap:14px;align-content:start;min-width:0}
+  .release-choices-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px}
+  .release-choice-card{display:flex;flex-direction:column;gap:6px;padding:22px 20px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line);text-decoration:none;color:inherit;transition:border-color .15s,background .15s,transform .15s}
+  .release-choice-card:hover{border-color:#0bb6fa;background:rgba(11,182,250,.12);transform:translateY(-2px)}
+  .release-choice-card strong{font-size:1.25rem}
+  .release-choice-card span{color:var(--muted);font-size:.9rem}
+  @media(max-width:700px){.studio-nav-group{display:block;padding:8px 12px}.studio-nav-group > span{display:block;margin-bottom:4px}.studio-tabs a{padding:9px 10px}}
+</style>
+
+<div class="music-studio-wrap">
+  <section class="music-studio-intro">
+    <div class="music-studio-ident">
+      {% if artist.profile_image_filename %}
+        <img class="music-studio-avatar" src="/media/{{ artist.profile_image_filename }}" alt="">
+      {% else %}
+        <span class="music-studio-avatar">{{ artist.name[0]|upper }}</span>
+      {% endif %}
+      <div>
+        <span class="music-studio-kicker">SAL MUSIC STUDIO</span>
+        <h1 style="margin:0 0 3px">{{ artist.name }}</h1>
+        <small style="color:var(--muted)">{% if artist.handle %}@{{ artist.handle }} · {% endif %}Veröffentlichung einreichen · Schritt {% if kind %}2: Details &amp; Dateien{% else %}1: Art auswählen{% endif %}</small>
+      </div>
+    </div>
+    <div class="music-studio-actions">
+      <a class="button secondary" href="{% if artist.handle %}/@{{ artist.handle }}{% else %}/artists/{{ artist.id }}{% endif %}">👁 Artist-Seite ansehen</a>
+      {% if artist.video_channel_id and linked_channel and linked_channel.name %}
+        <a class="button secondary" href="{{ video_base }}/@{{ linked_channel.name }}">▶ Video-Kanal ansehen</a>
+      {% endif %}
+      <a class="button secondary" href="/artists/{{ artist.id }}/manage#uploads">💿 Veröffentlichungen</a>
+    </div>
+  </section>
+
+  <div class="studio-navigation management-menu" aria-label="Artist Studio Navigation">
+    <div class="studio-nav-group">
+      <span>Artist &amp; Profil</span>
+      <nav class="studio-tabs">
+        <a href="/artists/{{ artist.id }}/manage#profil">🎨 Anpassen</a>
+        <a href="/artists/{{ artist.id }}/manage#video-channel">📺 Video-Kanal</a>
+        <a href="/artists/{{ artist.id }}/manage#delete-profile">⚠️ Profil löschen</a>
+      </nav>
+    </div>
+    <div class="studio-nav-group">
+      <span>Inhalte</span>
+      <nav class="studio-tabs">
+        <a href="/artists/{{ artist.id }}/manage#uploads">💿 Veröffentlichungen{% if release_count is defined %} ({{ release_count }}){% endif %}</a>
+        <a href="/artists/{{ artist.id }}/manage#videos">🎬 Musikvideos</a>
+        <a href="/artists/{{ artist.id }}/release" aria-current="page">＋ Single / EP / Album einreichen</a>
+      </nav>
+    </div>
+  </div>
+
+  {% if not kind %}
+  <section class="studio-card">
+    <div>
+      <h2 style="margin:0 0 4px">＋ Veröffentlichung einreichen</h2>
+      <p class="muted" style="margin:0">Schritt 1: Wähle die Art deiner Veröffentlichung aus.</p>
+    </div>
+    <div class="release-choices-grid">
+      <a class="release-choice-card" href="/artists/{{ artist.id }}/release?kind=single">
+        <strong>🎵 Single</strong>
+        <span>1 Titel · optional direkt mit Musikvideo &amp; Liedtext</span>
+      </a>
+      <a class="release-choice-card" href="/artists/{{ artist.id }}/release?kind=ep">
+        <strong>💿 EP</strong>
+        <span>2–6 Titel · gemeinsame Veröffentlichung mit Sortierung</span>
+      </a>
+      <a class="release-choice-card" href="/artists/{{ artist.id }}/release?kind=album">
+        <strong>📀 Album</strong>
+        <span>7–30 Titel · vollständiges Album mit Tracklist</span>
+      </a>
+    </div>
+  </section>
+  {% else %}
+  <form method="post" action="/tracks" enctype="multipart/form-data" class="studio-card release-form" data-progress-upload>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="artist_id" value="{{ artist.id }}">
+    <input type="hidden" name="release_type" value="{{ kind }}">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div>
+        <h2 style="margin:0 0 2px">{% if kind == 'ep' %}💿 Neue EP{% elif kind == 'album' %}📀 Neues Album{% else %}🎵 Neue Single{% endif %} einreichen</h2>
+        <small class="muted">Schritt 2: Titel, Cover, Audiodateien und Details ausfüllen.</small>
+      </div>
+      <a class="button secondary" href="/artists/{{ artist.id }}/release">← Art ändern</a>
+    </div>
+    <label>Veröffentlichungstitel <input name="release_title" maxlength="200" required></label>
+    <label>Eigenes Cover (optional, JPG, PNG oder WebP; max. 8 MB) <input name="cover" type="file" accept=".jpg,.jpeg,.png,.webp"></label>
+    <small class="muted">Ohne eigenes Cover wird, sofern vorhanden, das eingebettete Cover der Audiodatei verwendet.</small>
+    <label class="audio-drop" data-audio-drop>Audiodateien hier ablegen oder auswählen {% if kind == 'single' %}(1 Titel){% elif kind == 'ep' %}(2–6 Titel){% else %}(7–30 Titel){% endif %}
+      <input name="audios" type="file" accept=".mp3,.m4a,.ogg,.opus,.wav,.flac" {% if kind != 'single' %}multiple{% endif %} required>
+    </label>
+    <ol class="selected-track-order" data-upload-order aria-label="Titelreihenfolge"></ol>
+    <p class="muted" style="margin:0">Titel werden aus den Audio-Tags oder Dateinamen übernommen und können später einzeln bearbeitet werden. Die Reihenfolge lässt sich per Ziehen ändern. Audio und Video: pro Datei und zusammen maximal 24 GiB.</p>
+    <div class="form-grid"><label>Genre <input name="genre" maxlength="100"></label><label>Veröffentlichungsdatum <input name="release_date" type="date"></label></div>
+    {% if kind == 'single' %}
+    <label>Liedtext <textarea name="lyrics" maxlength="30000" rows="5"></textarea></label>
+    <label>Musikvideo (MP4/WebM, max. 24 GiB) <input name="video" type="file" accept=".mp4,.webm,video/mp4,video/webm"></label>
+    {% endif %}
+    <label><input type="checkbox" name="is_technical"> Als Technik-Version (KI-Ursprungsversion) kennzeichnen</label>
+<label><input type="checkbox" name="technical_vip_only"> Nur VIP (sonst Premium &amp; VIP)</label>
+<label class="checkbox-label"><input type="checkbox" name="download_allowed"> Downloads für angemeldete Nutzer erlauben</label>
+    <small class="muted">Nur Inhalte hochladen, für die du die erforderlichen Rechte hast. Künstler-Uploads werden einzeln durch den Admin geprüft.</small>
+    <div class="upload-status" data-upload-status aria-live="polite"></div>
+    <progress class="upload-progress" data-upload-progress max="100" value="0" hidden></progress>
+    <div>
+      <button type="submit" data-upload-submit>{% if current_user.role == 'admin' %}Veröffentlichen{% else %}Zur Prüfung einreichen{% endif %}</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/release-upload.js" defer></script>{% endblock %}

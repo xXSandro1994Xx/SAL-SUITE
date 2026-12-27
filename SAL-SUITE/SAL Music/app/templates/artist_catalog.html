@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ artist.name }} – Veröffentlichungen – {{ site_name }}{% endblock %}
+{% block content %}
+<div class="yt-cat-header">
+  <div>
+    <p class="eyebrow" style="margin:0 0 4px"><a href="/artists/{{ artist.id }}">← Zurück zum Künstlerprofil</a></p>
+    <h1 style="margin:0;font-size:1.75rem">{{ artist.name }}</h1>
+  </div>
+  <div class="yt-cat-filter-pills">
+    <a class="yt-filter-pill{% if kind == 'all' %} is-active{% endif %}" href="/artists/{{ artist.id }}/catalog?kind=all">Alle</a>
+    <a class="yt-filter-pill{% if kind == 'albums' %} is-active{% endif %}" href="/artists/{{ artist.id }}/catalog?kind=albums">Alben</a>
+    <a class="yt-filter-pill{% if kind == 'ep' %} is-active{% endif %}" href="/artists/{{ artist.id }}/catalog?kind=ep">EP</a>
+    <a class="yt-filter-pill{% if kind == 'singles' %} is-active{% endif %}" href="/artists/{{ artist.id }}/catalog?kind=singles">Singles</a>
+  </div>
+</div>
+
+{% set real_albums = albums|rejectattr('release_type', 'equalto', 'ep')|list %}
+{% set ep_releases = albums|selectattr('release_type', 'equalto', 'ep')|list %}
+{% set single_tracks = tracks|rejectattr('album_id')|list %}
+
+{% if kind in ('all', 'albums') %}
+<section class="yt-row-section">
+  <h2>Alben</h2>
+  {% if real_albums %}
+  <div class="yt-cat-grid">
+    {% for album in real_albums %}
+      <a class="yt-tile" href="{{ public_release_url(album, artist) }}">
+        <div class="yt-tile-art-wrap">
+          {% if album.id in cover_by_album %}
+            <img class="yt-tile-art" src="{{ cover_by_album[album.id] }}" alt="{{ album.title }}" loading="lazy">
+          {% else %}
+            <span class="yt-tile-ph" aria-hidden="true">♫</span>
+          {% endif %}
+        </div>
+        <span class="yt-tile-title">{{ album.title }}</span>
+        <span class="yt-tile-sub">Album{% if album.release_date %} · {{ album.release_date[:4] }}{% endif %}</span>
+      </a>
+    {% endfor %}
+  </div>
+  {% else %}
+    <p class="muted">Noch keine Alben vorhanden.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if kind in ('all', 'ep') %}
+<section class="yt-row-section">
+  <h2>EP</h2>
+  {% if ep_releases %}
+  <div class="yt-cat-grid">
+    {% for album in ep_releases %}
+      <a class="yt-tile" href="{{ public_release_url(album, artist) }}">
+        <div class="yt-tile-art-wrap">
+          {% if album.id in cover_by_album %}
+            <img class="yt-tile-art" src="{{ cover_by_album[album.id] }}" alt="{{ album.title }}" loading="lazy">
+          {% else %}
+            <span class="yt-tile-ph" aria-hidden="true">♫</span>
+          {% endif %}
+        </div>
+        <span class="yt-tile-title">{{ album.title }}</span>
+        <span class="yt-tile-sub">EP{% if album.release_date %} · {{ album.release_date[:4] }}{% endif %}</span>
+      </a>
+    {% endfor %}
+  </div>
+  {% else %}
+    <p class="muted">Noch keine EPs vorhanden.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if kind in ('all', 'singles') %}
+<section class="yt-row-section">
+  <h2>Singles</h2>
+  {% if single_tracks %}
+  <div class="yt-cat-grid">
+    {% for track in single_tracks %}
+      <a class="yt-tile" href="{{ public_release_url(track, track.artist) }}" {% if can_play_track(track, current_user) %}data-play-track="{{ track.id }}"{% endif %}>
+        <div class="yt-tile-art-wrap">
+          {% if track.cover_filename %}
+            <img class="yt-tile-art" src="/tracks/{{ track.id }}/cover" alt="{{ track.title }}" loading="lazy">
+          {% else %}
+            <span class="yt-tile-ph" aria-hidden="true">♫</span>
+          {% endif %}
+        </div>
+        <span class="yt-tile-title">{{ track.title }}</span>
+        <span class="yt-tile-sub">Single{% if track.release_date %} · {{ track.release_date[:4] }}{% endif %}</span>
+      </a>
+    {% endfor %}
+  </div>
+  {% else %}
+    <p class="muted">Noch keine Singles vorhanden.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

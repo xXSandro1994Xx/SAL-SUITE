@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Über {{ artist.name }} – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="panel"><h1>Über {{ artist.name }}</h1><p class="artist-bio">{{ artist.about_text or "Noch keine ausführliche Beschreibung vorhanden." }}</p><a href="{% if artist.handle %}/@{{ artist.handle }}{% else %}/artists/{{ artist.id }}{% endif %}">Zurück zum Künstlerprofil</a></section>
+{% endblock %}

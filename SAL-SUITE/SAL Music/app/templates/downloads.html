@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Offline-Musik &amp; Downloads – {{ site_name }}{% endblock %}
+{% block content %}
+{% include "_library_tabs.html" %}
+<section class="hero">
+  <p class="eyebrow">Deine Offline-Bibliothek</p>
+  <h1>⬇ Offline-Musik &amp; Downloads</h1>
+  <p>Mit <strong>Premium</strong>, <strong>VIP</strong> oder <strong>Community Partner</strong> speicherst du ganze Playlisten und einzelne Songs direkt im <strong>App-/Browser-Speicher</strong> und hörst sie jederzeit ohne Internet.</p>
+</section>
+
+<div data-music-offline-lib>
+  <section class="offline-status-banner" aria-label="Offline-Status und Speicher">
+    <div>
+      <div class="offline-status-pills">
+        <span class="offline-pill is-online" data-offline-net-badge>🟢 Online</span>
+        <span class="offline-pill" data-offline-storage-info>Speicher wird geprüft …</span>
+      </div>
+      <p class="muted" data-music-offline-summary role="status" style="margin:8px 0 0">Lade lokalen Offline-Cache …</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" data-offline-play-all hidden>▶ Alle offline abspielen</button>
+    </div>
+  </section>
+
+  <section style="margin:20px 0">
+    <h2>🎵 Offline-Playlisten</h2>
+    <p class="muted" data-music-offline-playlists-empty>Noch keine Playlisten offline gespeichert. Wähle unten eine deiner Playlisten aus, um sie mit einem Tipp zu sichern.</p>
+    <div class="offline-grid" data-music-offline-playlists></div>
+  </section>
+
+  <section style="margin:24px 0">
+    <h2>🎧 Einzelne Offline-Titel</h2>
+    <audio data-music-offline-player controls hidden style="width:100%;margin:10px 0"></audio>
+    <div data-music-offline-list></div>
+  </section>
+</div>
+
+{% if user_playlists %}
+<section style="margin:26px 0">
+  <h2>⚡ Deine Playlisten zum Offline-Speichern</h2>
+  <p class="muted">Speichere deine Playlisten mit einem Tipp für unterwegs (Flugzeug, Bahn, Funkloch).</p>
+  <div class="offline-grid">
+    {% for pl in user_playlists %}
+    <article class="offline-pl-card" data-offline-collection-wrap>
+      <div class="offline-pl-head">
+        <div class="offline-pl-cover" aria-hidden="true">♫</div>
+        <div class="offline-pl-meta">
+          <strong><a href="/playlists/{{ pl.id }}">{{ pl.name }}</a></strong>
+          <small>{{ pl.track_count }} Titel</small>
+        </div>
+      </div>
+      <div class="offline-pl-actions">
+        <button type="button" data-offline-playlist-btn="{{ pl.id }}" {% if pl.track_count == 0 %}disabled{% endif %}>⬇ Offline speichern</button>
+        <button type="button" class="secondary" data-offline-cancel hidden>Abbrechen</button>
+      </div>
+      <div class="offline-progress-wrap" data-offline-progress-wrap hidden>
+        <div class="offline-progress-bar"><div class="offline-progress-fill" data-offline-progress-fill></div></div>
+        <small class="muted" data-offline-progress-label></small>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section style="margin-top:28px">
+  <h2>📁 Direkte Datei-Downloads (sofern vom Künstler freigegeben)</h2>
+  {% for track in tracks %}
+  <article class="track">
+    <div class="track-info"><strong><a href="{{ public_release_url(track, track.artist) }}" {% if can_play_track(track, current_user) %}data-play-track="{{ track.id }}"{% endif %}>{{ track.title }}</a></strong><span>{{ track.artist.name }}</span></div>
+    <a class="button secondary" href="/tracks/{{ track.id }}/download" data-navigation-direct>Erneut herunterladen</a>
+  </article>
+  {% else %}
+  <p class="muted">Noch keine direkten Datei-Downloads vorhanden.</p>
+  {% endfor %}
+</section>
+{% endblock %}

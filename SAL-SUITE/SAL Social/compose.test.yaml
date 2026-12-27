@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sal_test
+      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:?Set TEST_POSTGRES_PASSWORD}
+      POSTGRES_DB: sal_test
+    volumes:
+      - test-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sal_test -d sal_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  dating-portal:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${TEST_SECRET_KEY:?Set TEST_SECRET_KEY}
+      ADMIN_INITIAL_PASS: ${TEST_ADMIN_PASSWORD:?Set TEST_ADMIN_PASSWORD}
+      DATABASE_URL: postgresql://sal_test:${TEST_POSTGRES_PASSWORD:?Set TEST_POSTGRES_PASSWORD}@db:5432/sal_test
+    ports:
+      - "127.0.0.1:15055:5000"
+    volumes:
+      - test-uploads:/app/static/uploads
+
+  rtmp-server:
+    image: bluenviron/mediamtx:1.21.3
+    depends_on:
+      - dating-portal
+    command: ["/mediamtx.yml"]
+    ports:
+      - "127.0.0.1:8889:8889"
+      - "127.0.0.1:8189:8189/udp"
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+
+volumes:
+  test-postgres:
+  test-uploads:

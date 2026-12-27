@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SAL Karaoke · DJ &amp; Mod Konsole</title>
+<link rel="manifest" href="__PREFIX__/karaoke/dj/manifest.webmanifest">
+<meta name="theme-color" content="#0f111a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="__PREFIX__/karaoke/icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 0,#1b2646 0,transparent 55%),#090d19;color:#f4f6ff;font:15px/1.45 Inter,"Segoe UI",system-ui,sans-serif;padding-bottom:84px}
+a{color:#74ead3;text-underline-offset:3px}
+header{position:sticky;top:0;z-index:40;background:#0b1222eb;backdrop-filter:blur(12px);border-bottom:1px solid #24314c;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.06em;font-size:14px;color:#74ead3}
+.role-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:750}
+.role-pill.is-admin{background:#7f1d1d;color:#fecaca;border:1px solid #ef4444}
+.role-pill.is-owner{background:#1e3a8a;color:#bfdbfe;border:1px solid #3b82f6}
+.role-pill.is-dj{background:#3b0764;color:#e9d5ff;border:1px solid #a855f7}
+.role-pill.is-moderator{background:#134e4a;color:#99f6e4;border:1px solid #14b8a6}
+.wrap{max-width:1100px;margin:0 auto;padding:14px}
+.card{background:#121a2c;border:1px solid #283450;border-radius:18px;padding:15px;margin-bottom:12px;box-shadow:0 10px 28px rgba(0,0,0,.25)}
+.card h2,.card h3{margin:0 0 10px;font-size:17px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.meta{color:#94a3b8;font-size:13px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.grow{flex:1;min-width:120px}
+input,select,button,.btn{font:inherit;padding:10px 14px;border-radius:11px;border:1px solid #37445e;background:#0b1222;color:inherit}
+button,.btn{cursor:pointer;font-weight:700;background:#6555d8;border-color:transparent;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px}
+button:hover,.btn:hover{filter:brightness(1.14)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:#67eed0;color:#061a21}
+.dark{background:#1e293b;border:1px solid #334155;color:#e2e8f0}
+.danger{background:#7f1d1d;border:1px solid #dc2626;color:#fee2e2}
+.warn{background:#78350f;border:1px solid #d97706;color:#fef3c7}
+.sm{padding:6px 10px;font-size:12.5px;min-height:34px;border-radius:9px}
+#notice{position:sticky;top:60px;z-index:50;background:#ffe1a0;color:#231634;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-weight:650}
+#notice:empty,[hidden]{display:none!important}
+.pwa-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:linear-gradient(135deg,#172554,#1e1b4b);border:1px solid #4f46e5;border-radius:14px;padding:10px 14px;margin-bottom:12px;font-size:13.5px}
+.nav-bar{position:fixed;bottom:0;left:0;right:0;z-index:60;background:#0b1222f5;backdrop-filter:blur(12px);border-top:1px solid #283450;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;box-shadow:0 -8px 24px rgba(0,0,0,.5)}
+.nav-bar button{background:#162038;border:1px solid #2a3756;color:#cbd5e1;font-size:13px;padding:9px 6px;border-radius:12px;min-height:48px;position:relative}
+.nav-bar button.active{background:#153435;border-color:#74ead3;color:#74ead3}
+.badge-cnt{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#ef4444;color:#fff;font-size:11px;font-weight:800;margin-left:4px}
+.now-box{background:linear-gradient(135deg,#132e38,#1a2244);border:1px solid #35676e;border-radius:16px;padding:16px;margin-bottom:12px}
+.now-title{font-size:20px;font-weight:800;color:#fff;margin:2px 0}
+.now-singer{font-size:15px;color:#74ead3;font-weight:700}
+.deck-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.slider-wrap{display:flex;align-items:center;gap:10px;margin:8px 0}
+.slider-wrap input[type=range]{flex:1;accent-color:#74ead3;padding:0;border:0;background:transparent}
+.q-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:14px;background:#162038;border:1px solid #2a3756;margin-bottom:8px}
+.q-item.is-live{border-color:#74ead3;background:linear-gradient(135deg,#132e35,#1a2645)}
+.q-item.is-pending{border-color:#a855f7;background:linear-gradient(135deg,#24193a,#162038)}
+.q-rank{min-width:40px;height:34px;border-radius:9px;background:#0b1222;color:#74ead3;display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
+.q-item.is-live .q-rank{background:#74ead3;color:#061a21}
+.chat-list{max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;margin-bottom:10px}
+.chat-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;background:#162038;border:1px solid #2a3756;border-radius:12px;padding:9px 12px}
+.chat-row.is-host{border-left:3px solid #74ead3}
+.guest-chip{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-radius:11px;background:#162038;border:1px solid #2a3756;margin-bottom:6px}
+.sync-pill{font-variant-numeric:tabular-nums;color:#7dd3fc;font-weight:800}
+@media(min-width:860px){
+  body{padding-bottom:24px}
+  .nav-bar{position:static;max-width:1100px;margin:12px auto 0;border-radius:16px;border:1px solid #283450;box-shadow:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">🎧 SAL KARAOKE · DJ &amp; MOD</div>
+  <div class="row" style="gap:8px">
+    <span id="rolePill" class="role-pill" hidden></span>
+    <a id="fullHostLink" class="btn dark sm" href="__PREFIX__/karaoke" hidden>📺 Vollansicht</a>
+    <a class="btn dark sm" href="__PREFIX__/karaoke/dj">← Kanäle</a>
+  </div>
+</header>
+
+<div class="wrap">
+  <div id="pwaBar" class="pwa-bar" hidden>
+    <span id="pwaTxt">📲 <strong>DJ &amp; Mod App</strong> auf dem Startbildschirm installieren</span>
+    <div class="row" style="gap:6px">
+      <button type="button" id="pwaInstBtn" class="primary sm">📲 App installieren</button>
+      <button type="button" id="pwaDisBtn" class="dark sm">✕</button>
+    </div>
+  </div>
+  <div id="notice" role="status"></div>
+  <main id="app"></main>
+</div>
+
+<nav id="bottomNav" class="nav-bar" hidden>
+  <button type="button" data-tab="deck" class="active">🎛️ DJ Deck</button>
+  <button type="button" data-tab="queue">📋 Liste &amp; Wünsche <span id="reqBadge" class="badge-cnt" hidden>0</span></button>
+  <button type="button" data-tab="mod">💬 Mod &amp; Chat</button>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const PREFIX = '__PREFIX__';
+const BASE = PREFIX + '/karaoke';
+const parts = location.pathname.slice(location.pathname.indexOf('/karaoke/dj') + 11).split('/').filter(Boolean);
+const REF = parts[0] || '';
+
+const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let state = null;
+let activeTab = 'deck';
+let chimeEnabled = localStorage.getItem('sal_dj_chime') !== '0';
+let lastPendingCount = -1;
+let busy = false;
+let noticeTimer = null;
+let trackMeta = null;
+let trackMetaVid = '';
+let lyricOffset = 0;
+let lyricRate = 1.0;
+let syncAnchor1 = null;
+let syncSaveTimer = null;
+let vocalTimer = null;
+
+function note(msg){
+  $('notice').textContent = msg;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { $('notice').textContent = ''; }, 5000);
+}
+
+function playChime(){
+  if(!chimeEnabled) return;
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.36);
+  }catch(_){}
+}
+
+async function apiCall(payload){
+  const r = await fetch(BASE + '/api/host/' + encodeURIComponent(REF), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Karaoke': '1' },
+    body: JSON.stringify(payload),
+    cache: 'no-store'
+  });
+  const d = await r.json().catch(() => ({}));
+  if(!r.ok) throw Object.assign(new Error(d.detail || ('HTTP ' + r.status)), { status: r.status });
+  return d;
+}
+
+async function loadSelector(){
+  try{
+    const r = await fetch(BASE + '/list/mine', { cache: 'no-store' });
+    const d = await r.json().catch(() => ({}));
+    if(!r.ok) throw new Error(d.detail || 'Nicht angemeldet.');
+    const rows = (d.rows || []).filter(c => c.enabled);
+    $('app').innerHTML = `
+      <div class="card">
+        <h2>🎧 DJ &amp; Moderatoren-Konsole</h2>
+        <p class="meta">Wähle einen Karaoke-Kanal aus, um die Warteliste, Songwünsche, Text-Sync und Chat-Moderation zu steuern.</p>
+      </div>
+      ${rows.map(c => `
+        <div class="card">
+          <div class="row">
+            <div class="grow">
+              <div class="meta">${c.live ? '🟢 ABEND LÄUFT' : '⚪ BEREIT'} · @${esc(c.name)}</div>
+              <strong style="font-size:18px">${esc(c.title)}</strong>
+              <div class="meta">Rolle: ${{admin:'🛡️ Admin',owner:'👑 Inhaber',dj:'🎧 DJ',moderator:'🛡️ Moderator'}[c.role] || c.role}</div>
+            </div>
+            <a class="btn primary" href="${BASE}/dj/${c.id}">Konsole öffnen →</a>
+          </div>
+        </div>
+      `).join('') || '<div class="card"><p>Keine freigeschalteten Karaoke-Kanäle gefunden.</p></div>'}
+    `;
+  }catch(err){
+    $('app').innerHTML = `<div class="card"><p>${esc(err.message)}</p><a class="btn primary" href="${PREFIX}/login">Anmelden</a></div>`;
+  }
+}
+
+function singerNames(item){
+  if(!item || !state) return '';
+  return (item.people || []).map(p => state.names?.[p] || 'Gast').join(' & ');
+}
+
+function isDjRole(){
+  return state && ['admin', 'owner', 'dj'].includes(state.role);
+}
+
+async function sendOp(op, extra={}){
+  if(busy || !state) return;
+  busy = true;
+  try{
+    const head = state.queue?.[0]?.id || '';
+    const res = await apiCall({ op, event: state.join, head, ...extra });
+    if(res.message) note(res.message);
+    await poll();
+  }catch(err){
+    note(err.message);
+  }finally{
+    busy = false;
+  }
+}
+
+async function ensureTrackMeta(videoId){
+  if(!videoId || trackMetaVid === videoId) return;
+  trackMetaVid = videoId;
+  trackMeta = null;
+  syncAnchor1 = null;
+  try{
+    const r = await fetch(BASE + '/tracks/' + encodeURIComponent(videoId) + '/meta', { cache: 'no-store' });
+    if(!r.ok) return;
+    const m = await r.json();
+    if(trackMetaVid !== videoId) return;
+    trackMeta = m;
+    const rs = (state?.lyric_sync && state.lyric_sync.video === videoId) ? state.lyric_sync : null;
+    lyricOffset = Number(rs ? rs.offset : (m.lyric_offset || 0)) || 0;
+    lyricRate = Number(rs ? rs.rate : (m.lyric_rate || 1)) || 1;
+    render();
+  }catch(_){}
+}
+
+function pushSync(off, rate){
+  lyricOffset = Math.round((Number(off) || 0) * 100) / 100;
+  lyricRate = Math.max(0.98, Math.min(1.02, Math.round((Number(rate) || 1) * 1000) / 1000));
+  if($('syncOffLbl')) $('syncOffLbl').textContent = (lyricOffset > 0 ? '+' : '') + lyricOffset.toFixed(2) + ' s';
+  if($('syncRateLbl')) $('syncRateLbl').textContent = lyricRate.toFixed(3) + '×';
+  clearTimeout(syncSaveTimer);
+  const vid = state?.queue?.[0]?.video || trackMetaVid;
+  if(!vid || !isDjRole()) return;
+  syncSaveTimer = setTimeout(() => {
+    apiCall({ op: 'lyric_sync', event: state.join, video: vid, offset: lyricOffset, rate: lyricRate })
+      .then(() => note('⏱ Text-Sync gespeichert & an Bühne gesendet.'))
+      .catch(e => note(e.message));
+  }, 240);
+}
+
+function tapSyncNow(){
+  const lines = trackMeta?.lyrics || [];
+  if(!lines.length || !state?.playing) return note('Kein laufender Song mit Text.');
+  const nowV = Number(state.position || 0);
+  const curT = (nowV * lyricRate) + lyricOffset;
+  let best = lines[0], bestD = Infinity;
+  for(const ln of lines){
+    const d = Math.abs((Number(ln.time) || 0) - curT);
+    if(d < bestD){ bestD = d; best = ln; }
+  }
+  const lineStart = Number(best.time) || 0;
+  if(syncAnchor1 && Math.abs(nowV - syncAnchor1.vTime) >= 20 && Math.abs(lineStart - syncAnchor1.lTime) >= 15){
+    const calcRate = (lineStart - syncAnchor1.lTime) / (nowV - syncAnchor1.vTime);
+    if(calcRate >= 0.98 && calcRate <= 1.02){
+      const nr = Math.round(calcRate * 1000) / 1000;
+      const no = Math.round((lineStart - (nowV * nr)) * 100) / 100;
+      syncAnchor1 = null;
+      pushSync(no, nr);
+      return note(`🎯 Drift (${nr.toFixed(3)}×) & Offset (${no.toFixed(2)} s) kalibriert!`);
+    }
+  }
+  const no = Math.round((lineStart - (nowV * lyricRate)) * 100) / 100;
+  syncAnchor1 = { vTime: nowV, lTime: lineStart };
+  pushSync(no, lyricRate);
+  note('🎯 Anker 1 gesetzt! In >20 s erneut tippen für automatische Drift-Korrektur.');
+}
+
+function setVocal(val){
+  const v = Math.max(0, Math.min(100, Number(val) || 0));
+  if($('vocVal')) $('vocVal').textContent = v + ' %';
+  if($('vocRange')) $('vocRange').value = String(v);
+  clearTimeout(vocalTimer);
+  vocalTimer = setTimeout(() => {
+    apiCall({ op: 'vocal', event: state.join, level: v }).catch(e => note(e.message));
+  }, 180);
+}
+
+function renderDeck(){
+  const dj = isDjRole();
+  const q = state.queue || [];
+  const first = q[0];
+  const wait = first ? Math.max(0, (state.called || 0) + 90 - (state.now || 0)) : 0;
+  const joinUrl = state.slug ? `${location.origin}${BASE}/k/${state.slug}` : `${location.origin}${BASE}/join/${state.join}`;
+  const screenUrl = state.screen ? `${BASE}/screen/${state.screen}` : `${BASE}/host/${REF}`;
+  const curLinePreview = (() => {
+    const lines = trackMeta?.lyrics || [];
+    if(!lines.length || !state.playing) return '';
+    const t = ((state.position || 0) * lyricRate) + lyricOffset;
+    let cur = lines[0];
+    for(const ln of lines){ if(t >= Number(ln.time || 0)) cur = ln; else break; }
+    return cur ? `<div class="meta" style="margin-top:6px;color:#7dd3fc">📝 Aktuelle Zeile: „${esc(cur.text)}“</div>` : '';
+  })();
+
+  return `
+    <div class="now-box">
+      <div class="row" style="justify-content:space-between">
+        <span class="meta">${state.playing ? (state.paused ? '⏸ PAUSIERT' : '🟢 LÄUFT GERADE') : (first ? '📣 AUFGERUFEN' : '⚪ WARTET AUF SONGS')}</span>
+        <span class="meta">📋 ${q.length} in Liste · 👥 ${state.guest_count || 0} Gäste</span>
+      </div>
+      ${first ? `
+        <div class="now-title">${esc(first.song || first.title)}</div>
+        <div class="now-singer">🎤 ${esc(singerNames(first))} <span class="meta">· ${esc(first.artist || 'Unbekannt')}</span></div>
+        ${curLinePreview}
+      ` : '<div class="now-title">Keine aktiven Songs</div><div class="meta">Sobald sich Gäste eintragen, erscheint der Auftritt hier.</div>'}
+      <div class="row" style="margin-top:12px">
+        ${dj && first ? (state.playing
+          ? `<button type="button" class="primary" onclick="sendOp('${state.paused ? 'resume' : 'pause'}')">${state.paused ? '▶ Fortsetzen' : '⏸ Pause'}</button>
+             <button type="button" class="danger" onclick="sendOp('finish')">⏹ Auftritt beenden</button>`
+          : `<button type="button" class="primary" onclick="sendOp('start')" ${first.ready === false ? 'disabled' : ''}>▶ Song starten</button>
+             <button type="button" class="dark" onclick="sendOp('skip')">⏭ Nach hinten</button>
+             ${wait > 0 ? `<span class="meta">Abwesend in ${wait} s</span>` : `<button type="button" class="warn" onclick="sendOp('absent')">🚫 Abwesend</button>`}`
+        ) : (!dj && first && !state.playing ? `
+             <button type="button" class="dark" onclick="sendOp('skip')">⏭ Nach hinten</button>
+             ${wait <= 0 ? `<button type="button" class="warn" onclick="sendOp('absent')">🚫 Abwesend</button>` : `<span class="meta">Abwesend in ${wait} s</span>`}
+        ` : '')}
+      </div>
+    </div>
+
+    <div class="deck-grid">
+      ${dj ? `
+      <div class="card">
+        <h3>🎤 Gesangs-Mixer <span id="vocVal" class="sync-pill">${state.vocal_level ?? 35} %</span></h3>
+        <div class="slider-wrap">
+          <input type="range" id="vocRange" min="0" max="100" value="${state.vocal_level ?? 35}" oninput="setVocal(this.value)">
+        </div>
+        <div class="row">
+          <button type="button" class="dark sm" onclick="setVocal(0)">0 % (Karaoke)</button>
+          <button type="button" class="dark sm" onclick="setVocal(35)">35 % (Hilfe)</button>
+          <button type="button" class="dark sm" onclick="setVocal(100)">100 % (Voll)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>⏱ Präzisions-Text-Sync</h3>
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <span class="meta">Offset: <span id="syncOffLbl" class="sync-pill">${(lyricOffset > 0 ? '+' : '') + lyricOffset.toFixed(2)} s</span></span>
+          <span class="meta">Drift: <span id="syncRateLbl" class="sync-pill">${lyricRate.toFixed(3)}×</span></span>
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <button type="button" class="dark sm" onclick="pushSync(lyricOffset-0.5, lyricRate)">−0.5</button>
+          <button type="button" class="dark sm" onclick="pushSync(lyricOffset-0.1, lyricRate)">−0.1</button>
+          <button type="button" class="dark sm" onclick="pushSync(lyricOffset-0.05, lyricRate)">−0.05</button>
+          <button type="button" class="dark sm" onclick="syncAnchor1=null;pushSync(0,1)">↺ 0</button>
+          <button type="button" class="dark sm" onclick="pushSync(lyricOffset+0.05, lyricRate)">+0.05</button>
+          <button type="button" class="dark sm" onclick="pushSync(lyricOffset+0.1, lyricRate)">+0.1</button>
+          <button type="button" class="dark sm" onclick="pushSync(lyricOffset+0.5, lyricRate)">+0.5</button>
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <button type="button" class="dark sm" onclick="pushSync(lyricOffset, lyricRate-0.001)">−0.001×</button>
+          <button type="button" class="dark sm" onclick="pushSync(lyricOffset, 1)">1.000×</button>
+          <button type="button" class="dark sm" onclick="pushSync(lyricOffset, lyricRate+0.001)">+0.001×</button>
+          <button type="button" class="primary sm" onclick="tapSyncNow()">🎯 Jetzt singt diese Zeile</button>
+        </div>
+        <div class="row">
+          <button type="button" class="sm ${state.lyrics_visible !== false ? 'primary' : 'dark'}" onclick="sendOp('lyrics_visible',{enabled:${state.lyrics_visible === false ? 'true' : 'false'}})">📝 Lyrics: ${state.lyrics_visible !== false ? 'An' : 'Aus'}</button>
+        </div>
+      </div>` : `<div class="card"><h3>🛡️ Moderatoren-Modus</h3><p class="meta">Du steuerst Warteliste, Songwünsche, Abwesend/Bereit-Status, Durchsagen und Chat-Moderation. Bühnen-Playback, Mixer &amp; Text-Sync liegen beim DJ.</p></div>`}
+
+      <div class="card">
+        <h3>📣 Bühnen-Durchsage</h3>
+        <div class="row">
+          <input id="annInput" class="grow" maxlength="240" placeholder="z. B. Nächster Sänger bitte zur Bühne!">
+          <button type="button" class="primary sm" onclick="const v=$('annInput').value.trim();if(v){sendOp('announce',{text:v});$('annInput').value=''}">Senden</button>
+        </div>
+        ${state.announcement ? `<p class="meta" style="margin:8px 0 0">Aktiv: „${esc(state.announcement.text)}“ <button type="button" class="dark sm" onclick="sendOp('announce',{text:''})">Löschen</button></p>` : ''}
+      </div>
+
+      <div class="card">
+        <h3>📺 Bühne &amp; Gäste-QR</h3>
+        <div class="row" style="align-items:flex-start">
+          <img src="${BASE}/qr/${esc(state.join)}?origin=${encodeURIComponent(location.origin)}" alt="QR" style="width:96px;border-radius:10px;background:#fff;padding:4px">
+          <div class="grow">
+            <div class="meta" style="word-break:break-all;margin-bottom:8px">${esc(joinUrl)}</div>
+            <div class="row">
+              <a class="btn dark sm" target="_blank" rel="noopener" href="${esc(screenUrl)}">📺 Bühne öffnen ↗</a>
+              <a class="btn dark sm" target="_blank" rel="noopener" href="${esc(joinUrl)}">🎤 Gäste-Link ↗</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderQueue(){
+  const q = state.queue || [];
+  const pendingReqs = (state.pending_items || []).filter(r => ['pending', 'error'].includes(r.status));
+  const awayEntries = Object.entries(state.manualAway || {});
+  const minMovable = state.playing ? 1 : 0;
+
+  return `
+    <div class="card">
+      <h2>📨 Offene Songwünsche (${pendingReqs.length})
+        <button type="button" class="sm ${chimeEnabled ? 'primary' : 'dark'}" onclick="chimeEnabled=!chimeEnabled;localStorage.setItem('sal_dj_chime',chimeEnabled?'1':'0');render()">${chimeEnabled ? '🔔 Ton: An' : '🔕 Ton: Aus'}</button>
+      </h2>
+      ${pendingReqs.map(r => `
+        <div class="q-item is-pending">
+          <div class="grow">
+            <strong>${esc(r.title)}</strong>
+            <div class="meta">Von ${esc(r.sender)} · ${r.status === 'error' ? '❌ Fehler: ' + esc(r.error_message) : '⏳ Wartet auf Freigabe'}</div>
+          </div>
+          <div class="row" style="gap:6px">
+            <button type="button" class="primary sm" onclick="sendOp('approve',{id:'${esc(r.id)}'})">✓ Freigeben</button>
+            <button type="button" class="danger sm" onclick="sendOp('reject',{id:'${esc(r.id)}'})">✕</button>
+          </div>
+        </div>
+      `).join('') || '<p class="meta">Aktuell keine offenen YouTube-Wünsche.</p>'}
+    </div>
+
+    ${awayEntries.length ? `
+    <div class="card">
+      <h3>⏸ Abwesende Sänger (${awayEntries.length})</h3>
+      <div class="row">
+        ${awayEntries.map(([id, nm]) => `<button type="button" class="primary sm" onclick="sendOp('ready',{id:'${esc(id)}'})">✓ ${esc(nm)} ist bereit</button>`).join('')}
+      </div>
+    </div>` : ''}
+
+    <div class="card">
+      <h2>📋 Warteliste (${q.length})</h2>
+      ${q.map((x, i) => {
+        const isLive = i === 0 && state.playing;
+        const canMove = !isLive && (!state.locked || ['admin','owner'].includes(state.role));
+        return `
+          <div class="q-item ${isLive ? 'is-live' : ''}">
+            <div class="q-rank">${isLive ? 'LIVE' : '#' + (i + 1)}</div>
+            <div class="grow">
+              <strong>${esc(singerNames(x))}</strong>
+              <div class="meta">${esc(x.song || x.title)} · ${esc(x.artist || 'Unbekannt')} ${x.ready === false ? '· ⏳ ' + esc(x.not_ready_reason || 'Lädt') : ''}</div>
+            </div>
+            <div class="row" style="gap:5px">
+              ${canMove && i > minMovable ? `<button type="button" class="dark sm" title="Als Nächstes" onclick="sendOp('move',{id:'${esc(x.id)}',position:${minMovable}})">⏫</button>` : ''}
+              ${canMove && i > minMovable ? `<button type="button" class="dark sm" title="Hoch" onclick="sendOp('move',{id:'${esc(x.id)}',position:${i - 1}})">↑</button>` : ''}
+              ${canMove && i < q.length - 1 ? `<button type="button" class="dark sm" title="Runter" onclick="sendOp('move',{id:'${esc(x.id)}',position:${i + 1}})">↓</button>` : ''}
+              ${!isLive ? `<button type="button" class="danger sm" title="Entfernen" onclick="sendOp('remove',{id:'${esc(x.id)}'})">✕</button>` : ''}
+            </div>
+          </div>`;
+      }).join('') || '<p class="meta">Die Warteliste ist leer.</p>'}
+    </div>
+  `;
+}
+
+function renderMod(){
+  const msgs = (state.chat || []).slice().reverse();
+  const mutedSet = new Set(state.muted_guests || []);
+  const guests = (state.chat_guests || []).filter(g => !g.is_host);
+
+  return `
+    <div class="card">
+      <h2>💬 Live-Chat &amp; Moderation</h2>
+      <div class="row" style="margin-bottom:10px">
+        <input id="modChatInput" class="grow" maxlength="240" placeholder="Nachricht an alle Gäste …" onkeydown="if(event.key==='Enter'){event.preventDefault();sendModChat()}">
+        <button type="button" class="primary sm" onclick="sendModChat()">Senden</button>
+      </div>
+      <div class="chat-list">
+        ${msgs.map(m => `
+          <div class="chat-row ${m.host ? 'is-host' : ''}">
+            <div class="grow">
+              <div class="meta"><strong>${esc(m.name)}</strong> · ${new Date((m.ts || 0) * 1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} ${m.scope !== 'room' ? '· ' + esc(m.scope) : ''}</div>
+              <div>${esc(m.text)}</div>
+            </div>
+            <button type="button" class="danger sm" title="Nachricht löschen" onclick="sendOp('delete_chat',{id:'${esc(m.id)}'})">🗑️</button>
+          </div>
+        `).join('') || '<p class="meta">Noch keine Chat-Nachrichten.</p>'}
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>👥 Angemeldete Gäste (${guests.length})</h3>
+      ${guests.map(g => {
+        const isMuted = mutedSet.has(g.id);
+        return `
+          <div class="guest-chip">
+            <div class="grow">
+              <strong>${esc(g.name)}</strong>
+              <span class="meta">${g.in_queue ? ' · 🎤 in Liste' : ''}${isMuted ? ' · 🔇 Stummgeschaltet' : ''}</span>
+            </div>
+            <div class="row" style="gap:6px">
+              <button type="button" class="sm ${isMuted ? 'primary' : 'warn'}" onclick="sendOp('mute_guest',{id:'${esc(g.id)}',muted:${isMuted ? 'false' : 'true'}})">${isMuted ? '🔊 Entstummen' : '🔇 Stumm'}</button>
+              <button type="button" class="danger sm" onclick="if(confirm('Gast wirklich entfernen?'))sendOp('mute_guest',{id:'${esc(g.id)}',kick:true})">🚫 Kick</button>
+            </div>
+          </div>`;
+      }).join('') || '<p class="meta">Noch keine Gäste angemeldet.</p>'}
+    </div>
+  `;
+}
+
+function sendModChat(){
+  const inp = $('modChatInput');
+  const txt = (inp?.value || '').trim();
+  if(!txt) return;
+  inp.value = '';
+  sendOp('chat', { scope: 'room', target: '', text: txt });
+}
+
+function render(){
+  if(!state) return;
+  const rp = $('rolePill');
+  rp.hidden = false;
+  rp.className = 'role-pill is-' + state.role;
+  rp.textContent = { admin:'🛡️ Admin', owner:'👑 Inhaber', dj:'🎧 DJ', moderator:'🛡️ Moderator' }[state.role] || state.role;
+  if(isDjRole()){
+    $('fullHostLink').hidden = false;
+    $('fullHostLink').href = BASE + '/host/' + encodeURIComponent(REF);
+  }
+  if(!state.join){
+    $('bottomNav').hidden = true;
+    $('app').innerHTML = `
+      <div class="card">
+        <h2>${esc(state.title || 'Karaoke')}</h2>
+        <p class="meta">Aktuell läuft kein Karaoke-Abend für diesen Kanal.</p>
+        ${isDjRole() ? `<a class="btn primary" href="${BASE}/host/${encodeURIComponent(REF)}">Abend starten →</a>` : ''}
+      </div>`;
+    return;
+  }
+  $('bottomNav').hidden = false;
+  const pendingCnt = Number(state.pending || 0);
+  const rb = $('reqBadge');
+  rb.hidden = pendingCnt <= 0;
+  rb.textContent = String(pendingCnt);
+  for(const b of $('bottomNav').querySelectorAll('button')){
+    b.classList.toggle('active', b.dataset.tab === activeTab);
+  }
+  const focusedId = document.activeElement?.id;
+  if(focusedId === 'annInput' || focusedId === 'modChatInput') return;
+  $('app').innerHTML = activeTab === 'deck' ? renderDeck() : activeTab === 'queue' ? renderQueue() : renderMod();
+}
+
+async function poll(){
+  try{
+    const d = await apiCall({ op: 'read' });
+    const firstLoad = !state;
+    state = d;
+    if(firstLoad && state.role === 'moderator') activeTab = 'queue';
+    const pendingCnt = Number(state.pending || 0);
+    if(lastPendingCount >= 0 && pendingCnt > lastPendingCount) playChime();
+    lastPendingCount = pendingCnt;
+    const vid = state.queue?.[0]?.video || '';
+    if(vid) ensureTrackMeta(vid);
+    if(state.lyric_sync && state.lyric_sync.video === vid && !syncSaveTimer){
+      lyricOffset = Number(state.lyric_sync.offset || 0);
+      lyricRate = Number(state.lyric_sync.rate || 1);
+    }
+    render();
+  }catch(err){
+    if([401, 403, 404].includes(err.status)){
+      $('bottomNav').hidden = true;
+      $('app').innerHTML = `<div class="card"><p>${esc(err.message)}</p><a class="btn primary" href="${BASE}/dj">Zur Kanalauswahl</a></div>`;
+      return;
+    }
+    note(err.message);
+  }
+}
+
+$('bottomNav').addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-tab]');
+  if(!b) return;
+  activeTab = b.dataset.tab;
+  render();
+});
+
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register(BASE + '/sw.js', { scope: BASE }).catch(() => {});
+}
+(() => {
+  const bar = $('pwaBar'), inst = $('pwaInstBtn'), dis = $('pwaDisBtn'), txt = $('pwaTxt');
+  if(!bar || localStorage.getItem('sal_dj_pwa_dismissed') === '1') return;
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if(standalone) return;
+  let promptEv = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptEv = e; bar.hidden = false; });
+  inst.onclick = async () => {
+    if(promptEv){ promptEv.prompt(); await promptEv.userChoice.catch(() => {}); promptEv = null; bar.hidden = true; }
+  };
+  dis.onclick = () => { bar.hidden = true; try{ localStorage.setItem('sal_dj_pwa_dismissed', '1'); }catch(_){} };
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent);
+  if(isIos){
+    txt.innerHTML = '📲 <strong>DJ &amp; Mod App installieren:</strong> In Safari auf <strong>Teilen</strong> → <strong>Zum Home-Bildschirm</strong>';
+    inst.hidden = true;
+    bar.hidden = false;
+  }
+})();
+
+if(!REF){
+  loadSelector();
+}else{
+  poll();
+  setInterval(() => { if(!busy) poll(); }, 2500);
+}
+</script>
+</body>
+</html>

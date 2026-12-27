@@ -1,0 +1,44 @@
+# Umgebungsvariablen & geheime Schlüssel (NIEMALS committen)
+.env
+.env.*
+!.env.example
+
+# Generierte Proxy-Konfigurationen & Zertifikate
+nginx/subdomains.conf
+*.crt
+*.key
+*.pem
+*.jks
+
+# Laufzeitdaten, Uploads, Datenbanken & Backups
+data/
+uploads/
+backups/
+session-state/
+*.db
+*.sqlite
+*.sqlite3
+
+# Python & Node Cache / Build-Artefakte
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+node_modules/
+dist/
+build/
+
+# IDE & OS Dateien
+.vscode/
+*.code-workspace
+.idea/
+.vs/
+.DS_Store
+Thumbs.db
+*.bak
+*.backup-*
+
+SAL DATA/

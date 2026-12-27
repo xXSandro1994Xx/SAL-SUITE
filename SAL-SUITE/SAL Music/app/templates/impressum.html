@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Impressum – {{ site_name }}{% endblock %}
+{% block content %}
+<section class="panel prose">
+  <h1>Impressum</h1>
+  <p>{{ impressum_text }}</p>
+  <p>Die Angaben können über <code>IMPRESSUM_TEXT</code> in der <code>.env</code>-Datei angepasst werden. Bitte vor öffentlichem Betrieb rechtlich erforderliche Angaben ergänzen.</p>
+</section>
+{% endblock %}

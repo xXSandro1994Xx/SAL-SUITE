@@ -1,0 +1,11 @@
+{
+  "id": "sal_live_windows",
+  "name": "SAL Live-Zeitfenster",
+  "version": "1.0.0",
+  "description": "Livestream-Freigabe-Zeitfenster für alle Gratis-Mitglieder oder einzelne Benutzer. Schaltet das Live-Studio für das Zeitfenster automatisch frei und zeigt oben einen schmalen roten Hinweis-Banner (wegklickbar bis zum nächsten Login).",
+  "route_prefixes": [
+    "/admin/live-windows",
+    "/api/live-windows",
+    "/live-windows/"
+  ]
+}

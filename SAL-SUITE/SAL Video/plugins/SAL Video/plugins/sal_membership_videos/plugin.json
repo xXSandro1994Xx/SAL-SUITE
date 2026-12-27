@@ -1,0 +1,10 @@
+{
+  "id": "sal_membership_videos",
+  "name": "SAL Kanal-Mitgliedschafts-Videos",
+  "version": "1.0.1",
+  "description": "Videos für bestimmte Kanal-Mitgliedschaften freigeben, Vorab-Zugang vs. Mitglieder-Countdown bei geplanten Veröffentlichungen steuern und Mitglieder-Videos zuverlässig auf jeder Kanal-Seite und im Mitgliederbereich anzeigen.",
+  "route_prefixes": [
+    "/api/membership-videos",
+    "/membership-videos/"
+  ]
+}
