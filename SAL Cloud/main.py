@@ -956,6 +956,24 @@ def spa_shell(request: Request, db: Session = Depends(get_db)):
     return HTMLResponse(rendered, headers={"Cache-Control": "no-store"})
 
 
+def _sso_login_origin() -> str:
+    sso_env = (os.getenv("SAL_SSO_URL") or "").strip().rstrip("/")
+    if sso_env.endswith("/sso"):
+        sso_env = sso_env[:-4]
+    if sso_env.startswith(("http://", "https://")):
+        return sso_env
+    parsed = urllib.parse.urlsplit(SAL_PUBLIC_URL)
+    host = (parsed.hostname or "").lower()
+    for pref in ("www.", "agency.", "sso."):
+        if host.startswith(pref):
+            host = host[len(pref):]
+            break
+    port = f":{parsed.port}" if parsed.port else ""
+    if host and "." in host and not re.fullmatch(r"[0-9.]+", host):
+        return f"{parsed.scheme or 'https'}://sso.{host}{port}"
+    return SAL_PUBLIC_URL
+
+
 @app.get("/sso/start")
 def sso_start(request: Request, silent: int = 0):
     state = secrets.token_urlsafe(36)
@@ -966,7 +984,7 @@ def sso_start(request: Request, silent: int = 0):
         params["alias"] = alias
     if silent:
         params["silent"] = "1"
-    base = SAL_PUBLIC_URL if alias else ""
+    base = _sso_login_origin() if alias else ""
     target = f"{base}/agency/cloud-login?" + urllib.parse.urlencode(params)
     return RedirectResponse(target, status_code=303, headers={"Cache-Control": "no-store"})
 

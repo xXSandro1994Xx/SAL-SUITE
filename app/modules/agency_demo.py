@@ -30,7 +30,7 @@ import time
 from urllib.parse import urlencode
 
 from fastapi import Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 import httpx
 import jwt
 
@@ -691,3 +691,114 @@ def install_agency_demo(
         media[kind] = kept
         save_demo_media(db, Setting, media)
         return RedirectResponse("/agency/demo?" + urlencode({"notice": "Beispiel-Datei wurde entfernt."}), status_code=303)
+
+    # ---------------- INTERNE API FÜR SAL BACKEND (/demo-mode) ----------------
+    @app.get("/internal/demo/summary")
+    def internal_demo_summary(db=Depends(get_db)):
+        return JSONResponse({
+            "ok": True,
+            "config": load_demo_config(db, Setting),
+            "media": load_demo_media(db, Setting),
+            "state": load_demo_state(db, Setting),
+        })
+
+    @app.post("/internal/demo/settings")
+    async def internal_demo_settings(request: Request, db=Depends(get_db)):
+        data = await request.json()
+        enabled = bool(data.get("enabled"))
+        try:
+            interval_h = max(1, min(168, int(data.get("reset_interval_hours") or 2)))
+        except (ValueError, TypeError):
+            interval_h = 2
+        try:
+            rand_cnt = max(0, min(30, int(data.get("random_account_count") or 6)))
+        except (ValueError, TypeError):
+            rand_cnt = 6
+        da_u = re.sub(r"[^a-zA-Z0-9._-]", "", str(data.get("demo_admin_username") or "demo-admin").strip())[:40] or "demo-admin"
+        da_p = str(data.get("demo_admin_password") or "DemoAdmin2026!").strip()
+        du_u = re.sub(r"[^a-zA-Z0-9._-]", "", str(data.get("demo_user_username") or "demo-user").strip())[:40] or "demo-user"
+        du_p = str(data.get("demo_user_password") or "DemoUser2026!").strip()
+        if len(da_p) < 12 or len(du_p) < 12:
+            return JSONResponse({"ok": False, "error": "Demo-Passwörter müssen mindestens 12 Zeichen lang sein."}, status_code=400)
+        cfg = {
+            "enabled": enabled,
+            "reset_interval_hours": interval_h,
+            "random_account_count": rand_cnt,
+            "demo_admin_username": da_u,
+            "demo_admin_password": da_p,
+            "demo_user_username": du_u,
+            "demo_user_password": du_p,
+        }
+        save_demo_config(db, Setting, cfg)
+        state = load_demo_state(db, Setting)
+        state["next_reset_at"] = (datetime.now(timezone.utc) + timedelta(hours=interval_h)).isoformat() if enabled else ""
+        save_demo_state(db, Setting, state)
+        return JSONResponse({"ok": True, "message": f"Demo-Einstellungen gespeichert (Intervall: alle {interval_h} Std.)."})
+
+    @app.post("/internal/demo/reset")
+    async def internal_demo_reset(request: Request, db=Depends(get_db)):
+        body_j = {}
+        try:
+            body_j = await request.json()
+        except Exception:
+            pass
+        actor = str(body_j.get("actor") or "admin")
+        res = run_demo_reset(db, seed_data=True, triggered_by=actor)
+        return JSONResponse(res)
+
+    @app.post("/internal/demo/cleanup")
+    async def internal_demo_cleanup(request: Request, db=Depends(get_db)):
+        body_j = {}
+        try:
+            body_j = await request.json()
+        except Exception:
+            pass
+        actor = str(body_j.get("actor") or "admin")
+        res = run_demo_reset(db, seed_data=False, triggered_by=f"{actor} (cleanup)")
+        return JSONResponse(res)
+
+    @app.post("/internal/demo/media/upload-video")
+    async def internal_demo_upload_video(title: str = Form(...), description: str = Form(""), file: UploadFile = File(...), db=Depends(get_db)):
+        ext = Path(file.filename or "demo.mp4").suffix.lower()
+        if ext not in {".mp4", ".webm"}:
+            return JSONResponse({"ok": False, "error": "Nur .mp4 oder .webm erlaubt."}, status_code=400)
+        item_id = secrets.token_hex(8)
+        fname = f"demo_vid_{item_id}{ext}"
+        content = await file.read()
+        (demo_media_root / "videos" / fname).write_bytes(content)
+        media = load_demo_media(db, Setting)
+        media["videos"].append({"id": item_id, "title": title.strip()[:200], "description": description.strip()[:1000], "filename": fname, "size": len(content)})
+        save_demo_media(db, Setting, media)
+        return JSONResponse({"ok": True, "message": "Beispiel-Video hochgeladen."})
+
+    @app.post("/internal/demo/media/upload-track")
+    async def internal_demo_upload_track(title: str = Form(...), genre: str = Form("Pop"), file: UploadFile = File(...), db=Depends(get_db)):
+        ext = Path(file.filename or "demo.mp3").suffix.lower()
+        if ext not in {".mp3", ".wav", ".flac", ".ogg", ".m4a", ".opus", ".webm"}:
+            return JSONResponse({"ok": False, "error": "Nicht unterstütztes Audioformat."}, status_code=400)
+        item_id = secrets.token_hex(8)
+        fname = f"demo_trk_{item_id}{ext}"
+        content = await file.read()
+        (demo_media_root / "tracks" / fname).write_bytes(content)
+        media = load_demo_media(db, Setting)
+        media["tracks"].append({"id": item_id, "title": title.strip()[:200], "genre": (genre or "Pop").strip()[:100], "filename": fname, "size": len(content)})
+        save_demo_media(db, Setting, media)
+        return JSONResponse({"ok": True, "message": "Beispiel-Track hochgeladen."})
+
+    @app.post("/internal/demo/media/delete")
+    async def internal_demo_delete_media(request: Request, db=Depends(get_db)):
+        data = await request.json()
+        kind = str(data.get("kind") or "")
+        item_id = str(data.get("item_id") or "")
+        if kind not in {"videos", "tracks"}:
+            return JSONResponse({"ok": False, "error": "Ungültiger Typ"}, status_code=400)
+        media = load_demo_media(db, Setting)
+        kept = []
+        for it in media[kind]:
+            if it.get("id") == item_id:
+                (demo_media_root / kind / it["filename"]).unlink(missing_ok=True)
+            else:
+                kept.append(it)
+        media[kind] = kept
+        save_demo_media(db, Setting, media)
+        return JSONResponse({"ok": True, "message": "Beispiel-Datei entfernt."})

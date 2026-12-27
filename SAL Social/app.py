@@ -3600,7 +3600,19 @@ def suite_login():
     params = {'state': state}
     if request.headers.get('x-sal-direct-alias') == 'social' and request.host:
         params['alias'] = request.host.split(':', 1)[0].lower()
-    return redirect(os.environ.get('SAL_SUITE_URL', 'https://sal-sys.de').rstrip('/') + '/agency/social-login?' + urlencode(params), code=303)
+    _sso_base = (os.environ.get('SAL_SSO_URL') or '').strip().rstrip('/')
+    if _sso_base.endswith('/sso'):
+        _sso_base = _sso_base[:-4]
+    if not _sso_base.startswith(('http://', 'https://')):
+        _raw_pub = os.environ.get('SAL_SUITE_URL', 'https://sal-sys.de').rstrip('/')
+        _pu = urlsplit(_raw_pub)
+        _ph = (_pu.hostname or '').lower()
+        for _pr in ('www.', 'agency.', 'sso.'):
+            if _ph.startswith(_pr):
+                _ph = _ph[len(_pr):]
+                break
+        _sso_base = f"{_pu.scheme or 'https'}://sso.{_ph}" + (f":{_pu.port}" if _pu.port else "") if (_ph and '.' in _ph) else _raw_pub
+    return redirect(_sso_base + '/agency/social-login?' + urlencode(params), code=303)
 
 
 @app.route('/suite/callback')

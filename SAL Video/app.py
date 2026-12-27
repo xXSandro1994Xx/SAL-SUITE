@@ -6191,8 +6191,22 @@ def sso_start(request: Request):
     else:
         request.session.pop('sso_link_uid', None)
     alias = request.url.hostname if request.headers.get('x-sal-direct-alias') == 'video' else None
-    suite = os.environ.get('SAL_SUITE_URL', '').rstrip('/') if alias else ''
+    suite = ''
     if alias:
+        raw_sso = (os.environ.get('SAL_SSO_URL') or '').strip().rstrip('/')
+        if raw_sso.endswith('/sso'):
+            raw_sso = raw_sso[:-4]
+        if raw_sso.startswith(('http://', 'https://')):
+            suite = raw_sso
+        else:
+            raw_pub = os.environ.get('SAL_SUITE_URL', '').rstrip('/')
+            p_pub = urlsplit(raw_pub)
+            h_pub = (p_pub.hostname or '').lower()
+            for _pr in ('www.', 'agency.', 'sso.'):
+                if h_pub.startswith(_pr):
+                    h_pub = h_pub[len(_pr):]
+                    break
+            suite = f"{p_pub.scheme or 'https'}://sso.{h_pub}" + (f":{p_pub.port}" if p_pub.port else "") if (h_pub and '.' in h_pub) else raw_pub
         parts = urlsplit(suite)
         if parts.scheme != 'https' or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
             raise HTTPException(503, 'SAL_SUITE_URL ist nicht gültig.')

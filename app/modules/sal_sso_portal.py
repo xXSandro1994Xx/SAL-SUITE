@@ -257,8 +257,10 @@ def _platform_cards(primary_domains: dict, user_role: str) -> list[dict]:
     parsed_pub = urllib.parse.urlsplit(pub)
     pub_scheme = parsed_pub.scheme or "https"
     pub_host = (parsed_pub.hostname or "").lower()
-    if pub_host.startswith("www."):
-        pub_host = pub_host[4:]
+    for _pref in ("www.", "agency.", "sso."):
+        if pub_host.startswith(_pref):
+            pub_host = pub_host[len(_pref):]
+            break
     pub_port = f":{parsed_pub.port}" if parsed_pub.port else ""
     is_real_domain = bool(pub_host and "." in pub_host and not re.fullmatch(r"[0-9.]+", pub_host))
 

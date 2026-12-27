@@ -81,6 +81,17 @@ SOCIAL_SSO_SECRET = SSO_SHARED_SECRET
 MUSIC_API_KEY = (os.getenv("SAL_MUSIC_API_KEY", "") or "").strip()
 
 AGENCY_INTERNAL_URL = os.getenv("SAL_AGENCY_INTERNAL_URL", "http://suite:8081").rstrip("/")
+AGENCY_INTERNAL_CANDIDATES = [
+    u.rstrip("/")
+    for u in [
+        AGENCY_INTERNAL_URL,
+        "http://suite:8081",
+        "http://sal-agency-suite-1:8081",
+        "http://sal-suite-suite-1:8081",
+        "http://127.0.0.1:8081",
+    ]
+    if u
+]
 VIDEO_INTERNAL_CANDIDATES = [
     u.rstrip("/") for u in [
         os.getenv("SAL_VIDEO_INTERNAL_URL", ""),
@@ -727,6 +738,9 @@ def render_page(request: Request, active: str, title: str, subtitle: str, body: 
         ("sys-update", f"{b}/system-update", "🔄", "System Updaten"),
         ("license-status", f"{b}/license-status", "📜", "Lizenz & Updates"),
     ]
+    _cur_u = str(admin_user or "").strip().lower()
+    if not _cur_u.startswith("demo"):
+        nav_items.append(("demo", f"{b}/demo-mode", "🎭", "Demo-Modus"))
     if LICENSE_SERVER_ENABLED:
         nav_items.append(("licenses", f"{b}/licenses", "🛰️", "Instanzen-Server"))
         nav_items.append(("patches", f"{b}/patch-manager", "🚀", "Patches & App-Updates"))
@@ -4146,6 +4160,293 @@ def system_update_status(request: Request):
     if isinstance(auth, RedirectResponse):
         return JSONResponse({"ok": False}, status_code=401)
     return JSONResponse(_SYS_UPDATE_JOB)
+
+
+# ==============================================================================
+# 11. Demo-Modus Verwaltung (direkt im SAL Backend – für Demo-Admins unsichtbar!)
+# ==============================================================================
+def _is_demo_admin_user(auth: Any) -> bool:
+    if isinstance(auth, dict):
+        u = str(auth.get("username") or "").strip().lower()
+    else:
+        u = str(auth or "").strip().lower()
+    return u.startswith("demo")
+
+
+def _fetch_demo_summary() -> dict[str, Any]:
+    for base in AGENCY_INTERNAL_CANDIDATES:
+        try:
+            r = httpx.get(f"{base}/internal/demo/summary", timeout=5.0)
+            if r.status_code == 200:
+                return r.json()
+        except Exception:
+            continue
+    return {"ok": False, "config": {}, "media": {"videos": [], "tracks": []}, "state": {}}
+
+
+@app.get("/demo-mode", response_class=HTMLResponse)
+def demo_mode_page(request: Request, flash: str = "", error: str = ""):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    if _is_demo_admin_user(auth):
+        return RedirectResponse(_url(request, "/"), status_code=303)
+
+    b = _base(request)
+    data = _fetch_demo_summary()
+    cfg = data.get("config") or {}
+    media = data.get("media") or {"videos": [], "tracks": []}
+    state = data.get("state") or {}
+    enabled = bool(cfg.get("enabled"))
+    interval_h = int(cfg.get("reset_interval_hours") or 2)
+    rand_cnt = int(cfg.get("random_account_count") or 6)
+    last_reset = str(state.get("last_reset_at") or "Noch kein Reset durchgeführt")
+    next_reset = str(state.get("next_reset_at") or ("Inaktiv" if not enabled else "Wird berechnet"))
+
+    interval_opts = "".join(
+        f'<option value="{h}" {"selected" if interval_h == h else ""}>Alle {h} {"Stunde" if h == 1 else "Stunden"}</option>'
+        for h in (1, 2, 4, 6, 12, 24, 48, 168)
+    )
+    res_rows = "".join(
+        f"<tr><th>{html.escape(str(k))}</th><td>{html.escape(str(v))}</td></tr>"
+        for k, v in (state.get("results") or {}).items()
+    ) or '<tr><td colspan="2" class="muted">Noch keine Reset-Ergebnisse vorhanden.</td></tr>'
+
+    video_rows = "".join(
+        f'<tr><td><strong>{html.escape(str(v.get("title") or ""))}</strong><br><small style="color:#64748b;">{html.escape(str(v.get("description") or "–"))}</small></td>'
+        f'<td><code>{html.escape(str(v.get("filename") or ""))}</code> ({_fmt_bytes(int(v.get("size") or 0))})</td>'
+        f'<td><form method="post" action="{b}/demo-mode/media/delete" style="display:inline;" onsubmit="return confirm(\'Beispiel-Video entfernen?\');">'
+        f'<input type="hidden" name="kind" value="videos"><input type="hidden" name="item_id" value="{html.escape(str(v.get("id") or ""))}">'
+        f'<button type="submit" class="btn btn-sm btn-danger">🗑️ Entfernen</button></form></td></tr>'
+        for v in (media.get("videos") or [])
+    ) or '<tr><td colspan="3" class="muted">Noch keine Beispiel-Videos hochgeladen.</td></tr>'
+
+    track_rows = "".join(
+        f'<tr><td><strong>{html.escape(str(t.get("title") or ""))}</strong><br><small style="color:#64748b;">Genre: {html.escape(str(t.get("genre") or "Pop"))}</small></td>'
+        f'<td><code>{html.escape(str(t.get("filename") or ""))}</code> ({_fmt_bytes(int(t.get("size") or 0))})</td>'
+        f'<td><form method="post" action="{b}/demo-mode/media/delete" style="display:inline;" onsubmit="return confirm(\'Beispiel-Track entfernen?\');">'
+        f'<input type="hidden" name="kind" value="tracks"><input type="hidden" name="item_id" value="{html.escape(str(t.get("id") or ""))}">'
+        f'<button type="submit" class="btn btn-sm btn-danger">🗑️ Entfernen</button></form></td></tr>'
+        for t in (media.get("tracks") or [])
+    ) or '<tr><td colspan="3" class="muted">Noch keine Beispiel-Tracks hochgeladen.</td></tr>'
+
+    body = f"""
+    <div class="card" style="background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a;">
+      <strong>🔒 Exklusiv für den Haupt-Admin:</strong> Demo-Konten (wie <code>{html.escape(str(cfg.get('demo_admin_username') or 'demo-admin'))}</code>) sehen diesen Menüpunkt nicht und können das Demo-Modul weder öffnen noch zurücksetzen.
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2 style="margin:0 0 10px;">🎭 Status &amp; Schnellaktionen</h2>
+        <p><span class="badge {'badge-ok' if enabled else 'badge-muted'}">{'🟢 Demo-Modus AKTIV' if enabled else '⚪ Demo-Modus INAKTIV'}</span></p>
+        <p class="muted" style="line-height:1.6;">
+          <strong>Letzter Reset:</strong> {html.escape(last_reset)}<br>
+          <strong>Nächster Reset:</strong> {html.escape(next_reset)}
+        </p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+          <form method="post" action="{b}/demo-mode/reset" onsubmit="return confirm('Demo-Umgebung jetzt auf allen Plattformen zurücksetzen &amp; neu befüllen?');">
+            <button type="submit" class="btn btn-primary">🔄 Jetzt zurücksetzen &amp; neu befüllen</button>
+          </form>
+          <form method="post" action="{b}/demo-mode/cleanup" onsubmit="return confirm('Alle Demo-Konten &amp; Beispiel-Daten auf allen Plattformen löschen?');">
+            <button type="submit" class="btn btn-danger">🧹 Alle Demo-Daten entfernen</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 10px;">⚙️ Demo-Einstellungen &amp; Zugangsdaten</h2>
+        <form method="post" action="{b}/demo-mode/settings">
+          <div style="margin-bottom:10px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" name="enabled" value="1" {'checked' if enabled else ''}> <strong>Automatischen Demo-Modus aktivieren</strong>
+            </label>
+          </div>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <div><label>Reset-Intervall</label><select name="reset_interval_hours">{interval_opts}</select></div>
+            <div><label>Zufalls-Konten pro Plattform</label><input type="number" name="random_account_count" min="0" max="30" value="{rand_cnt}"></div>
+          </div>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <div><label>Demo-Admin Benutzer</label><input type="text" name="demo_admin_username" value="{html.escape(str(cfg.get('demo_admin_username') or 'demo-admin'))}"></div>
+            <div><label>Demo-Admin Passwort (min. 12)</label><input type="text" name="demo_admin_password" value="{html.escape(str(cfg.get('demo_admin_password') or 'DemoAdmin2026!'))}"></div>
+          </div>
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div><label>Demo-User Benutzer</label><input type="text" name="demo_user_username" value="{html.escape(str(cfg.get('demo_user_username') or 'demo-user'))}"></div>
+            <div><label>Demo-User Passwort (min. 12)</label><input type="text" name="demo_user_password" value="{html.escape(str(cfg.get('demo_user_password') or 'DemoUser2026!'))}"></div>
+          </div>
+          <button type="submit" class="btn btn-primary">💾 Demo-Einstellungen speichern</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3 style="margin:0 0 10px;">🎬 Beispiel-Videos ({len(media.get('videos') or [])})</h3>
+        <form method="post" action="{b}/demo-mode/media/upload-video" enctype="multipart/form-data" style="margin-bottom:14px;background:#f8fafc;padding:12px;border-radius:10px;border:1px solid #e2e8f0;">
+          <div style="margin-bottom:8px;"><label>Video-Titel</label><input type="text" name="title" required placeholder="z. B. Demo-Trailer"></div>
+          <div style="margin-bottom:8px;"><label>Beschreibung</label><input type="text" name="description" placeholder="Optional"></div>
+          <div style="margin-bottom:10px;"><label>Video-Datei (.mp4 / .webm)</label><input type="file" name="file" accept=".mp4,.webm" required></div>
+          <button type="submit" class="btn btn-primary btn-sm">⬆️ Beispiel-Video hochladen</button>
+        </form>
+        <table><thead><tr><th>Titel</th><th>Datei</th><th></th></tr></thead><tbody>{video_rows}</tbody></table>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px;">🎵 Beispiel-Tracks ({len(media.get('tracks') or [])})</h3>
+        <form method="post" action="{b}/demo-mode/media/upload-track" enctype="multipart/form-data" style="margin-bottom:14px;background:#f8fafc;padding:12px;border-radius:10px;border:1px solid #e2e8f0;">
+          <div class="grid-2" style="margin-bottom:8px;">
+            <div><label>Track-Titel</label><input type="text" name="title" required placeholder="z. B. Demo Song"></div>
+            <div><label>Genre</label><input type="text" name="genre" value="Pop"></div>
+          </div>
+          <div style="margin-bottom:10px;"><label>Audio-Datei (.mp3 / .wav / .flac / .ogg)</label><input type="file" name="file" accept=".mp3,.wav,.flac,.ogg,.m4a,.opus,.webm" required></div>
+          <button type="submit" class="btn btn-primary btn-sm">⬆️ Beispiel-Track hochladen</button>
+        </form>
+        <table><thead><tr><th>Titel</th><th>Datei</th><th></th></tr></thead><tbody>{track_rows}</tbody></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 10px;">📋 Letztes Reset-Protokoll (Plattformübergreifend)</h3>
+      <table><tbody>{res_rows}</tbody></table>
+    </div>
+    """
+    return render_page(request, "demo", "Demo-Modus", "Zufällige Demo-Konten, Beispiel-Medien & automatischer Reset auf allen Plattformen.", body, flash=flash, error=error)
+
+
+@app.post("/demo-mode/settings")
+def demo_mode_save_settings(
+    request: Request,
+    enabled: str = Form("0"),
+    reset_interval_hours: int = Form(2),
+    random_account_count: int = Form(6),
+    demo_admin_username: str = Form("demo-admin"),
+    demo_admin_password: str = Form("DemoAdmin2026!"),
+    demo_user_username: str = Form("demo-user"),
+    demo_user_password: str = Form("DemoUser2026!"),
+):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    if _is_demo_admin_user(auth):
+        return RedirectResponse(_url(request, "/"), status_code=303)
+    payload = {
+        "enabled": enabled in ("1", "true", "on"),
+        "reset_interval_hours": reset_interval_hours,
+        "random_account_count": random_account_count,
+        "demo_admin_username": demo_admin_username,
+        "demo_admin_password": demo_admin_password,
+        "demo_user_username": demo_user_username,
+        "demo_user_password": demo_user_password,
+    }
+    for base in AGENCY_INTERNAL_CANDIDATES:
+        try:
+            r = httpx.post(f"{base}/internal/demo/settings", json=payload, timeout=10.0)
+            d = r.json()
+            if d.get("ok"):
+                return RedirectResponse(_url(request, "/demo-mode?flash=" + quote(str(d.get("message") or "Gespeichert"))), status_code=303)
+            return RedirectResponse(_url(request, "/demo-mode?error=" + quote(str(d.get("error") or "Fehler"))), status_code=303)
+        except Exception:
+            continue
+    return RedirectResponse(_url(request, "/demo-mode?error=" + quote("Suite-API nicht erreichbar.")), status_code=303)
+
+
+@app.post("/demo-mode/reset")
+def demo_mode_reset(request: Request):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    if _is_demo_admin_user(auth):
+        return RedirectResponse(_url(request, "/"), status_code=303)
+    actor = auth if isinstance(auth, str) else str((auth or {}).get("username") or "admin")
+    for base in AGENCY_INTERNAL_CANDIDATES:
+        try:
+            r = httpx.post(f"{base}/internal/demo/reset", json={"actor": actor}, timeout=120.0)
+            d = r.json()
+            if d.get("ok"):
+                return RedirectResponse(_url(request, "/demo-mode?flash=" + quote("Demo-Umgebung auf allen Plattformen zurückgesetzt & neu befüllt!")), status_code=303)
+            return RedirectResponse(_url(request, "/demo-mode?error=" + quote(str(d.get("error") or "Reset fehlgeschlagen"))), status_code=303)
+        except Exception:
+            continue
+    return RedirectResponse(_url(request, "/demo-mode?error=" + quote("Suite-API nicht erreichbar.")), status_code=303)
+
+
+@app.post("/demo-mode/cleanup")
+def demo_mode_cleanup(request: Request):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    if _is_demo_admin_user(auth):
+        return RedirectResponse(_url(request, "/"), status_code=303)
+    actor = auth if isinstance(auth, str) else str((auth or {}).get("username") or "admin")
+    for base in AGENCY_INTERNAL_CANDIDATES:
+        try:
+            r = httpx.post(f"{base}/internal/demo/cleanup", json={"actor": actor}, timeout=120.0)
+            d = r.json()
+            if d.get("ok"):
+                return RedirectResponse(_url(request, "/demo-mode?flash=" + quote("Alle Demo-Daten wurden auf allen Plattformen entfernt.")), status_code=303)
+            return RedirectResponse(_url(request, "/demo-mode?error=" + quote(str(d.get("error") or "Bereinigung fehlgeschlagen"))), status_code=303)
+        except Exception:
+            continue
+    return RedirectResponse(_url(request, "/demo-mode?error=" + quote("Suite-API nicht erreichbar.")), status_code=303)
+
+
+@app.post("/demo-mode/media/upload-video")
+async def demo_mode_upload_video(request: Request, title: str = Form(...), description: str = Form(""), file: UploadFile = File(...)):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    if _is_demo_admin_user(auth):
+        return RedirectResponse(_url(request, "/"), status_code=303)
+    raw = await file.read()
+    for base in AGENCY_INTERNAL_CANDIDATES:
+        try:
+            with httpx.Client(timeout=180.0) as client:
+                r = client.post(f"{base}/internal/demo/media/upload-video", data={"title": title, "description": description}, files={"file": (file.filename or "demo.mp4", raw, file.content_type or "video/mp4")})
+                d = r.json()
+                if d.get("ok"):
+                    return RedirectResponse(_url(request, "/demo-mode?flash=" + quote(str(d.get("message") or "Hochgeladen"))), status_code=303)
+                return RedirectResponse(_url(request, "/demo-mode?error=" + quote(str(d.get("error") or "Upload-Fehler"))), status_code=303)
+        except Exception:
+            continue
+    return RedirectResponse(_url(request, "/demo-mode?error=" + quote("Suite-API nicht erreichbar.")), status_code=303)
+
+
+@app.post("/demo-mode/media/upload-track")
+async def demo_mode_upload_track(request: Request, title: str = Form(...), genre: str = Form("Pop"), file: UploadFile = File(...)):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    if _is_demo_admin_user(auth):
+        return RedirectResponse(_url(request, "/"), status_code=303)
+    raw = await file.read()
+    for base in AGENCY_INTERNAL_CANDIDATES:
+        try:
+            with httpx.Client(timeout=180.0) as client:
+                r = client.post(f"{base}/internal/demo/media/upload-track", data={"title": title, "genre": genre}, files={"file": (file.filename or "demo.mp3", raw, file.content_type or "audio/mpeg")})
+                d = r.json()
+                if d.get("ok"):
+                    return RedirectResponse(_url(request, "/demo-mode?flash=" + quote(str(d.get("message") or "Hochgeladen"))), status_code=303)
+                return RedirectResponse(_url(request, "/demo-mode?error=" + quote(str(d.get("error") or "Upload-Fehler"))), status_code=303)
+        except Exception:
+            continue
+    return RedirectResponse(_url(request, "/demo-mode?error=" + quote("Suite-API nicht erreichbar.")), status_code=303)
+
+
+@app.post("/demo-mode/media/delete")
+def demo_mode_delete_media(request: Request, kind: str = Form(...), item_id: str = Form(...)):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    if _is_demo_admin_user(auth):
+        return RedirectResponse(_url(request, "/"), status_code=303)
+    for base in AGENCY_INTERNAL_CANDIDATES:
+        try:
+            r = httpx.post(f"{base}/internal/demo/media/delete", json={"kind": kind, "item_id": item_id}, timeout=15.0)
+            d = r.json()
+            if d.get("ok"):
+                return RedirectResponse(_url(request, "/demo-mode?flash=" + quote("Beispiel-Datei entfernt.")), status_code=303)
+        except Exception:
+            continue
+    return RedirectResponse(_url(request, "/demo-mode?error=" + quote("Löschen fehlgeschlagen.")), status_code=303)
 
 
 @app.get("/health")

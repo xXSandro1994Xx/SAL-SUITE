@@ -2577,7 +2577,7 @@
     if (BOOT.public_url) {
       try {
         const pu = new URL(BOOT.public_url);
-        const host = pu.hostname.replace(/^www\./i, '');
+        const host = pu.hostname.replace(/^(www|agency|sso)\./i, '');
         const isRealDom = host.includes('.') && !/^[0-9.]+$/.test(host);
         const portPart = pu.port ? (':' + pu.port) : '';
         const picUrl = isRealDom

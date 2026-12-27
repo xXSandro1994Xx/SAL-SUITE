@@ -1046,9 +1046,33 @@ def artist_account_sso_callback(request: Request, state: str = '', db: Session =
 def alias_callback(db: Session, service: str, alias: str, path: str) -> str | None:
     if not alias:
         return None
-    if normalize_platform_domain(alias) != alias or platform_aliases(db).get(alias) != service:
+    norm = normalize_platform_domain(alias)
+    if norm != alias:
         raise HTTPException(400, 'Diese Domain ist nicht als Alias für den Dienst eingerichtet.')
-    return 'https://' + alias + path
+    if platform_aliases(db).get(alias) == service:
+        return 'https://' + alias + path
+    # Standard-Subdomains der eigenen Basis-Domain automatisch akzeptieren (z. B. social.demo2.sal-sys.de)
+    _std_prefixes = {
+        'social': ('social.',),
+        'video': ('videos.', 'video.'),
+        'music': ('music.', 'musik.'),
+        'cloud': ('cloud.',),
+        'pictures': ('photos.', 'pictures.', 'fotos.'),
+        'chat': ('chat.',),
+        'backend': ('backend.',),
+        'artist': ('artist.',),
+        'git': ('git.',),
+    }
+    if any(norm.startswith(p) for p in _std_prefixes.get(service, ())):
+        pub_h = urllib.parse.urlsplit(os.getenv('SAL_PUBLIC_URL', '')).hostname or ''
+        pub_h = pub_h.lower()
+        for _pr in ('www.', 'agency.', 'sso.'):
+            if pub_h.startswith(_pr):
+                pub_h = pub_h[len(_pr):]
+                break
+        if pub_h and (norm.endswith('.' + pub_h) or norm == pub_h):
+            return 'https://' + norm + path
+    raise HTTPException(400, 'Diese Domain ist nicht als Alias für den Dienst eingerichtet.')
 
 
 @app.get('/agency/chat-login')
@@ -1141,8 +1165,8 @@ def cloud_sso_authorize(request: Request, state: str = '', db: Session = Depends
     if not re.fullmatch(r'[A-Za-z0-9_-]{32,100}', state):
         raise HTTPException(400, 'Ungültige Anmeldeanfrage.')
     clean_alias = (alias or '').strip().lower().rstrip('.')
-    if clean_alias == 'cloud.sal-sys.de':
-        callback = 'https://cloud.sal-sys.de/sso/callback'
+    if clean_alias == 'cloud.sal-sys.de' or clean_alias.startswith('cloud.'):
+        callback = f'https://{clean_alias}/sso/callback'
     else:
         callback = alias_callback(db, 'cloud', alias, '/sso/callback')
     user = get_current_user(request, db)
@@ -1243,7 +1267,7 @@ def pictures_sso_authorize(request: Request, state: str = '', db: Session = Depe
     if not re.fullmatch(r'[A-Za-z0-9_-]{32,100}', state):
         raise HTTPException(400, 'Ungültige Anmeldeanfrage.')
     clean_alias = (alias or '').strip().lower().rstrip('.')
-    if clean_alias in ('photos.sal-sys.de', 'pictures.sal-sys.de', 'fotos.sal-sys.de'):
+    if clean_alias in ('photos.sal-sys.de', 'pictures.sal-sys.de', 'fotos.sal-sys.de') or clean_alias.startswith(('photos.', 'pictures.', 'fotos.')):
         callback = f'https://{clean_alias}/sso/callback'
     else:
         callback = alias_callback(db, 'pictures', alias, '/sso/callback')

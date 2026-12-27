@@ -2647,7 +2647,20 @@ def login_page(request: Request):
 def suite_login_start(request: Request):
     if not (os.environ.get('SAL_MUSIC_SSO_SECRET') or os.environ.get('SAL_AGENCY_API_KEY', '')).strip():
         return page(request, 'login.html', error='Die SAL-Suite-Anmeldung ist noch nicht eingerichtet. Bitte die Music-Verbindung im Agency-Hauptordner einrichten und SAL Music neu starten.')
-    suite = os.environ.get('SAL_SUITE_URL', 'https://sal-sys.de').rstrip('/')
+    raw_sso = (os.environ.get('SAL_SSO_URL') or '').strip().rstrip('/')
+    if raw_sso.endswith('/sso'):
+        raw_sso = raw_sso[:-4]
+    if raw_sso.startswith(('http://', 'https://')):
+        suite = raw_sso
+    else:
+        raw_pub = os.environ.get('SAL_SUITE_URL', 'https://sal-sys.de').rstrip('/')
+        p_pub = urlsplit(raw_pub)
+        h_pub = (p_pub.hostname or '').lower()
+        for _pr in ('www.', 'agency.', 'sso.'):
+            if h_pub.startswith(_pr):
+                h_pub = h_pub[len(_pr):]
+                break
+        suite = f"{p_pub.scheme or 'https'}://sso.{h_pub}" + (f":{p_pub.port}" if p_pub.port else "") if (h_pub and '.' in h_pub) else raw_pub
     parts = urlsplit(suite)
     if parts.scheme != 'https' or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
         raise HTTPException(503, 'SAL_SUITE_URL ist nicht gültig.')
