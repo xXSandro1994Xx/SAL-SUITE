@@ -85,10 +85,13 @@ def request_hostname(request: Request) -> str:
 
 
 def is_sso_host(request: Request) -> bool:
-    target = sso_hostname()
-    if not target:
+    host = request_hostname(request)
+    if not host:
         return False
-    return request_hostname(request) == target
+    if host.startswith("sso."):
+        return True
+    target = sso_hostname()
+    return bool(target and host == target)
 
 
 def shared_cookie_domain(request: Optional[Request] = None) -> Optional[str]:
@@ -281,7 +284,7 @@ def _platform_cards(primary_domains: dict, user_role: str) -> list[dict]:
     social_base = _sub_or_path("social", "/SALSocial", "SAL_SOCIAL_PUBLIC_URL", "social")
     cloud_base = _sub_or_path("cloud", "/SALCloud", "SAL_CLOUD_PUBLIC_URL", "cloud")
     photos_base = _sub_or_path("photos", "/SALPictures", "SAL_PHOTOS_PUBLIC_URL", "pictures")
-    rdp_base = _sub_or_path("rdp", "/SALRDP", "SAL_RDP_URL")
+    rdp_base = _sub_or_path("rdp", "/RDP", "SAL_RDP_URL")
     backend_base = _sub_or_path("backend", "/SALBackend", "SAL_BACKEND_PUBLIC_URL")
     artist_base = _sub_or_path("artist", "/SALArtist", "SAL_ARTIST_PUBLIC_URL")
     git_base = _sub_or_path("git", "/GIT", "SAL_GIT_PUBLIC_URL", "git")

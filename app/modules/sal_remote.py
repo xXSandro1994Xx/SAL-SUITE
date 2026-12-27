@@ -1,4 +1,4 @@
-"""SAL Remote – Integrierte Fernwartung (wie Remotely) mit SSO, Live-Chat, Dateiübertragung, Konsole & /RDP/ + example.local."""
+"""SAL Remote – Integrierte Fernwartung (wie Remotely) mit SSO, Live-Chat, Dateiübertragung, Konsole & /RDP/ + rdp.sal-sys.de."""
 from __future__ import annotations
 
 import asyncio
@@ -27,23 +27,19 @@ _STANDALONE_RENDERER: Callable[..., Any] | None = None
 
 
 def rdp_origin() -> str:
-    pub = os.getenv("SAL_PUBLIC_URL", "").strip().rstrip("/")
-    default_url = (pub + "/RDP") if pub else "https://sal-suite/RDP"
-    raw = (os.getenv("SAL_RDP_URL") or default_url).strip().rstrip("/")
+    raw = (os.getenv("SAL_RDP_URL") or "https://rdp.sal-sys.de").strip().rstrip("/")
     parsed = urllib.parse.urlsplit(raw)
     if parsed.scheme in ("http", "https") and parsed.hostname:
         return raw
-    return default_url
+    return "https://rdp.sal-sys.de"
 
 
 def rdp_backup_url() -> str:
-    pub = os.getenv("SAL_PUBLIC_URL", "").strip().rstrip("/")
-    default_url = (pub + "/RDP") if pub else "https://sal-suite/RDP"
-    raw = (os.getenv("SAL_RDP_BACKUP_URL") or default_url).strip().rstrip("/")
+    raw = (os.getenv("SAL_RDP_BACKUP_URL") or "https://sal-sys.de/RDP").strip().rstrip("/")
     parsed = urllib.parse.urlsplit(raw)
     if parsed.scheme in ("http", "https") and parsed.hostname:
         return raw
-    return default_url
+    return "https://sal-sys.de/RDP"
 
 
 def rdp_hostname() -> str:
@@ -53,10 +49,13 @@ def rdp_hostname() -> str:
 def is_rdp_host(request: Request) -> bool:
     from modules.sal_sso_portal import request_hostname
 
-    target = rdp_hostname()
-    if not target:
+    host = request_hostname(request)
+    if not host:
         return False
-    return request_hostname(request) == target
+    if host.startswith("rdp."):
+        return True
+    target = rdp_hostname()
+    return bool(target and host == target)
 
 
 def render_rdp_standalone(request: Request, db, notice: str = ""):
@@ -249,7 +248,7 @@ def install_sal_remote(
     uploads_dir,
     User,
 ):
-    """Install SAL Remote (Fernwartung + SSO + Live-Chat + Konsole + Dateiübertragung + /RDP/ & example.local)."""
+    """Install SAL Remote (Fernwartung + SSO + Live-Chat + Konsole + Dateiübertragung + /RDP/ & rdp.sal-sys.de)."""
     global _STANDALONE_RENDERER
 
     def _optional_user(request: Request, db):
@@ -363,7 +362,7 @@ def install_sal_remote(
         from modules.sal_sso_portal import sso_login_redirect_url
 
         if is_rdp_host(request):
-            target = rdp_origin() + (request.url.path or "/")
+            target = _public_server_url(request) + (request.url.path or "/")
             if request.url.query:
                 target += "?" + request.url.query
         else:
@@ -452,7 +451,7 @@ def install_sal_remote(
         return buf.getvalue(), dl_name
 
     # ------------------------------------------------------------------
-    # Standalone Web View (example.local & /RDP/) + Backend Embedded View
+    # Standalone Web View (rdp.sal-sys.de & /RDP/) + Backend Embedded View
     # ------------------------------------------------------------------
 
     def _render_standalone_page(request: Request, db, notice: str = ""):
@@ -599,6 +598,10 @@ def install_sal_remote(
     @app.get("/RDP")
     @app.get("/rdp")
     @app.get("/rdp/")
+    @app.get("/SALRDP")
+    @app.get("/SALRDP/")
+    @app.get("/salrdp")
+    @app.get("/salrdp/")
     def rdp_redirect():
         return RedirectResponse("/RDP/", status_code=308)
 

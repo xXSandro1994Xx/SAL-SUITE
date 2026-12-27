@@ -948,7 +948,7 @@ def valid_sso_return_path(value: str) -> bool:
         return True
     if re.fullmatch(r'/artist-account/sso/callback\?state=[A-Za-z0-9._-]{20,300}', (value or '').strip()):
         return True
-    if re.fullmatch(r'/(?:RDP|rdp|agency/remote)(?:/(?:client-auth(?:\?code=[A-Za-z0-9_-]{4,32})?)?)?', (value or '').strip()):
+    if re.fullmatch(r'/(?:SALRDP|salrdp|RDP|rdp|agency/remote)(?:/(?:client-auth(?:\?code=[A-Za-z0-9_-]{4,32})?)?)?', (value or '').strip()):
         return True
     # Künstlerseiten melden sich am zentralen Agency-Login an und benötigen
     # danach einen sicheren Rücksprung auf die ursprüngliche Seite. Es werden
@@ -958,10 +958,15 @@ def valid_sso_return_path(value: str) -> bool:
         target = urllib.parse.urlsplit((value or '').strip())
         if target.scheme != 'https' or not target.hostname or target.username or target.password:
             return False
-        configured = urllib.parse.urlsplit(os.getenv('SAL_PUBLIC_URL', '')).hostname
+        configured = (urllib.parse.urlsplit(os.getenv('SAL_PUBLIC_URL', '')).hostname or '').lower().rstrip('.')
+        root_cfg = configured
+        for _pfx in ('www.', 'agency.', 'sso.', 'backend.'):
+            if root_cfg.startswith(_pfx):
+                root_cfg = root_cfg[len(_pfx):]
+                break
         host = target.hostname.lower().rstrip('.')
-        allowed = {h.lower().rstrip('.') for h in (configured, 'sal-sys.de') if h}
-        return host in allowed or host.endswith('.sal-sys.de')
+        allowed = {h for h in (configured, root_cfg, 'sal-sys.de') if h}
+        return host in allowed or any(host.endswith('.' + h) for h in allowed)
     except ValueError:
         return False
 
