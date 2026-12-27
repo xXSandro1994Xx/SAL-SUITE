@@ -1422,13 +1422,36 @@ def sso_callback(request: Request, token: str = "", next: str = "/"):
     return resp
 
 
+_SAL_SSO_POLICY_CACHE: dict = {"ts": 0.0, "enforced": False, "allow_fallback": True}
+
+
+def _get_sso_policy() -> tuple[bool, bool]:
+    now = time.time()
+    if now - float(_SAL_SSO_POLICY_CACHE["ts"]) < 5.0:
+        return bool(_SAL_SSO_POLICY_CACHE["enforced"]), bool(_SAL_SSO_POLICY_CACHE["allow_fallback"])
+    base = (os.environ.get("SAL_BACKEND_INTERNAL_URL") or "http://sal-backend:8000").strip().rstrip("/")
+    enforced, allow_fallback = False, True
+    try:
+        import urllib.request as _ureq
+        with _ureq.urlopen(f"{base}/internal/backend/policy", timeout=1.5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        pol = (data or {}).get("sso_policy") or {}
+        enforced = bool(pol.get("enforce_all")) or bool((pol.get("platforms") or {}).get("git"))
+        allow_fallback = bool(pol.get("allow_local_admin_fallback", True))
+    except Exception:
+        pass
+    _SAL_SSO_POLICY_CACHE.update({"ts": now, "enforced": enforced, "allow_fallback": allow_fallback})
+    return enforced, allow_fallback
+
+
 @app.get("/login", response_class=HTMLResponse)
 def login_page(request: Request, err: str = ""):
-    body = f"""
-    <div class="card" style="max-width:460px;margin:40px auto;">
-      <h2>🐙 Anmelden bei SAL GitHub</h2>
-      <p class="muted" style="margin-bottom:16px;">Nutze dein zentrales SAL SSO Konto oder melde dich lokal an.</p>
-      <a class="btn btn-primary" style="width:100%;justify-content:center;padding:11px;" href="{u(request, '/sso/start')}">🔐 Mit SAL SSO anmelden (Empfohlen)</a>
+    sso_enforced, allow_fallback = _get_sso_policy()
+    if sso_enforced and not err and (not allow_fallback or request.query_params.get("local_admin") != "1"):
+        return RedirectResponse(u(request, "/sso/start"), status_code=302)
+    local_form = ""
+    if not sso_enforced or allow_fallback:
+        local_form = f"""
       <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;">
       <form method="post" action="{u(request, '/login')}">
         <div style="margin-bottom:12px;">
@@ -1440,7 +1463,12 @@ def login_page(request: Request, err: str = ""):
           <input type="password" name="password" required>
         </div>
         <button class="btn" type="submit" style="width:100%;justify-content:center;">Lokal anmelden</button>
-      </form>
+      </form>"""
+    body = f"""
+    <div class="card" style="max-width:460px;margin:40px auto;">
+      <h2>🐙 Anmelden bei SAL GitHub</h2>
+      <p class="muted" style="margin-bottom:16px;">{'Anmeldung ist nur über das zentrale SAL SSO Konto erlaubt.' if sso_enforced else 'Nutze dein zentrales SAL SSO Konto oder melde dich lokal an.'}</p>
+      <a class="btn btn-primary" style="width:100%;justify-content:center;padding:11px;" href="{u(request, '/sso/start')}">🔐 Mit SAL SSO anmelden (Empfohlen)</a>{local_form}
     </div>
     """
     return render_page(request, "Anmelden", body, None, flash=err, flash_type="err" if err else "ok")
@@ -1448,10 +1476,15 @@ def login_page(request: Request, err: str = ""):
 
 @app.post("/login")
 def login_submit(request: Request, username: str = Form(...), password: str = Form(...)):
+    sso_enforced, allow_fallback = _get_sso_policy()
+    if sso_enforced and not allow_fallback:
+        return RedirectResponse(u(request, "/login?err=Anmeldung+nur+über+SAL+Login+(SSO)+erlaubt."), status_code=302)
     with SessionLocal() as db:
         user = db.query(GitUser).filter(GitUser.username == username.strip()).first()
         if not user or user.status != "active" or not verify_password(password, user.password_hash):
             return RedirectResponse(u(request, "/login?err=Ungültige+Zugangsdaten"), status_code=302)
+        if sso_enforced and allow_fallback and user.role != "admin":
+            return RedirectResponse(u(request, "/login?err=Anmeldung+nur+über+SAL+Login+(SSO)+erlaubt."), status_code=302)
         tok = make_session_token(user)
     resp = RedirectResponse(u(request, "/"), status_code=302)
     resp.set_cookie(SESSION_COOKIE, tok, httponly=True, samesite="lax", max_age=7 * 86400, path="/")

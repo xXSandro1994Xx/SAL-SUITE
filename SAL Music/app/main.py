@@ -2557,14 +2557,42 @@ def ensure_registration_email_index():
         conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_music_users_email ON users (email)"))
 
 
+_SAL_SSO_POLICY_CACHE: dict = {"ts": 0.0, "enforced": False, "allow_fallback": True}
+
+
+def _get_sso_policy() -> tuple[bool, bool]:
+    now = time.time()
+    if now - float(_SAL_SSO_POLICY_CACHE["ts"]) < 5.0:
+        return bool(_SAL_SSO_POLICY_CACHE["enforced"]), bool(_SAL_SSO_POLICY_CACHE["allow_fallback"])
+    base = (os.environ.get("SAL_BACKEND_INTERNAL_URL") or "http://sal-backend:8000").strip().rstrip("/")
+    enforced, allow_fallback = False, True
+    try:
+        import urllib.request as _ureq
+        with _ureq.urlopen(f"{base}/internal/backend/policy", timeout=1.5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        pol = (data or {}).get("sso_policy") or {}
+        enforced = bool(pol.get("enforce_all")) or bool((pol.get("platforms") or {}).get("music"))
+        allow_fallback = bool(pol.get("allow_local_admin_fallback", True))
+    except Exception:
+        pass
+    _SAL_SSO_POLICY_CACHE.update({"ts": now, "enforced": enforced, "allow_fallback": allow_fallback})
+    return enforced, allow_fallback
+
+
 @app.get("/register")
 def register_page(request: Request):
+    sso_enforced, _ = _get_sso_policy()
+    if sso_enforced:
+        return RedirectResponse("/sso/start", status_code=303, headers={"Cache-Control": "no-store"})
     with request_db_context(request) as db:
         return page(request, "register.html", error=None, legal_version=legal_version(db.get(SiteSettings, 1)))
 
 
 @app.post("/register")
 async def register(request: Request, db: DbSession):
+    sso_enforced, _ = _get_sso_policy()
+    if sso_enforced:
+        return RedirectResponse("/sso/start", status_code=303, headers={"Cache-Control": "no-store"})
     form = await checked_form(request)
     username = str(form.get("username", "")).strip()
     password = str(form.get("password", ""))
@@ -2640,6 +2668,9 @@ def login_page(request: Request):
         request.session.pop('login_next', None)
         return RedirectResponse(target, status_code=303, headers={'Cache-Control': 'no-store'})
     request.session['login_next'] = target
+    sso_enforced, allow_fallback = _get_sso_policy()
+    if sso_enforced and (not allow_fallback or request.query_params.get("local_admin") != "1"):
+        return RedirectResponse('/sso/start', status_code=303, headers={'Cache-Control': 'no-store'})
     return page(request, "login.html", error=None)
 
 
@@ -2794,12 +2825,17 @@ def complete_music_sso(request, db, agency_id, claims, link_uid=None, email=None
 async def login(request: Request, db: DbSession):
     if current_user(request):
         return RedirectResponse(music_login_target(request), status_code=303)
+    sso_enforced, allow_fallback = _get_sso_policy()
+    if sso_enforced and not allow_fallback:
+        return page(request, "login.html", error="Anmeldung nur über SAL Login (SSO) erlaubt.")
     form = await checked_form(request)
     username = str(form.get("username", "")).strip()
     password = str(form.get("password", ""))
     user = db.scalar(select(User).where(User.username == username))
     if user is None or not PASSWORD_HASHER.verify(password, user.password_hash):
         return page(request, "login.html", error="Benutzername oder Passwort ist falsch.")
+    if sso_enforced and allow_fallback and not bool(getattr(user, "is_admin", False)):
+        return page(request, "login.html", error="Anmeldung nur über SAL Login (SSO) erlaubt.")
     if (getattr(user, "status", None) or "active") != "active":
         return page(request, "login.html", error="Dieses Konto ist deaktiviert oder gesperrt.")
     target = music_login_target(request)

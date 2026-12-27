@@ -3950,6 +3950,8 @@ def patch_manager_app_delete(request: Request, app_id: str):
 DEFAULT_UPDATE_GIT_URL = os.getenv("SAL_UPDATE_GIT_URL", "https://git.sal-sys.de/sandro/SAL-SUITE.git").strip()
 DEFAULT_UPDATE_GIT_BRANCH = os.getenv("SAL_UPDATE_GIT_BRANCH", "main").strip() or "main"
 
+SYS_UPDATE_STATUS_FILE = DATA_DIR / "system_update_status.json"
+
 _SYS_UPDATE_JOB: dict[str, Any] = {
     "running": False,
     "percent": 0,
@@ -3957,7 +3959,34 @@ _SYS_UPDATE_JOB: dict[str, Any] = {
     "done": False,
     "ok": True,
     "logs": [],
+    "updated_at": 0.0,
 }
+
+
+def _save_sys_update_job(job: dict[str, Any]) -> None:
+    try:
+        job["updated_at"] = time.time()
+        tmp = SYS_UPDATE_STATUS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, SYS_UPDATE_STATUS_FILE)
+    except Exception:
+        pass
+
+
+def _load_sys_update_job() -> dict[str, Any]:
+    default = {"running": False, "percent": 0, "step": "Bereit", "done": False, "ok": True, "logs": [], "updated_at": 0.0}
+    try:
+        if SYS_UPDATE_STATUS_FILE.exists():
+            data = json.loads(SYS_UPDATE_STATUS_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                merged = {**default, **data}
+                # Falls ein früherer Container-Neustart einen laufenden Job abgebrochen hat (>15 Min. kein Update)
+                if merged.get("running") and merged.get("updated_at") and (time.time() - float(merged["updated_at"])) > 900:
+                    merged["running"] = False
+                return merged
+    except Exception:
+        pass
+    return dict(_SYS_UPDATE_JOB)
 
 
 def _sys_update_log(pct: int, step: str, line: str = "") -> None:
@@ -3968,6 +3997,7 @@ def _sys_update_log(pct: int, step: str, line: str = "") -> None:
         _SYS_UPDATE_JOB["logs"].append(f"[{ts}] {line}")
         if len(_SYS_UPDATE_JOB["logs"]) > 250:
             _SYS_UPDATE_JOB["logs"] = _SYS_UPDATE_JOB["logs"][-250:]
+    _save_sys_update_job(_SYS_UPDATE_JOB)
 
 
 def _run_system_update_worker(repo_url: str, branch: str, rebuild_services: bool) -> None:
@@ -4051,15 +4081,16 @@ def _run_system_update_worker(repo_url: str, branch: str, rebuild_services: bool
                 else:
                     _sys_update_log(pct, f"Hinweis bei {svc}", f"⚠️ Build übersprungen: {(pr.stderr or '')[-160:]}")
 
-        _sys_update_log(100, f"✅ System-Update auf v{new_ver} abgeschlossen!", "Alle Schritte erfolgreich beendet.")
         _SYS_UPDATE_JOB["done"] = True
         _SYS_UPDATE_JOB["ok"] = True
+        _sys_update_log(100, f"✅ System-Update auf v{new_ver} abgeschlossen!", "Alle Schritte erfolgreich beendet.")
     except Exception as exc:
-        _sys_update_log(_SYS_UPDATE_JOB.get("percent", 0), "❌ Update fehlgeschlagen", str(exc))
         _SYS_UPDATE_JOB["done"] = True
         _SYS_UPDATE_JOB["ok"] = False
+        _sys_update_log(_SYS_UPDATE_JOB.get("percent", 0), "❌ Update fehlgeschlagen", str(exc))
     finally:
         _SYS_UPDATE_JOB["running"] = False
+        _save_sys_update_job(_SYS_UPDATE_JOB)
 
 
 def _check_remote_git_version(repo_url: str, branch: str) -> str:
@@ -4093,6 +4124,7 @@ def system_update_page(request: Request, flash: str = "", error: str = ""):
         else (f'<span class="badge badge-ok">✅ Aktuell (v{html.escape(APP_VERSION)})</span>' if remote_ver else '<span class="badge badge-muted">Remote-Version nicht abrufbar</span>')
     )
 
+    job = _load_sys_update_job()
     body = f"""
     <div class="grid-kpi">
       <div class="card"><div class="kpi-val">v{html.escape(APP_VERSION)}</div><div class="kpi-lbl">Installierte Version</div></div>
@@ -4115,15 +4147,15 @@ def system_update_page(request: Request, flash: str = "", error: str = ""):
       </div>
     </div>
 
-    <div id="suProgressCard" class="card" style="display:{'block' if (_SYS_UPDATE_JOB['running'] or _SYS_UPDATE_JOB['logs']) else 'none'};">
+    <div id="suProgressCard" class="card" style="display:{'block' if (job['running'] or job['logs']) else 'none'};">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <strong id="suStepLabel">{html.escape(str(_SYS_UPDATE_JOB['step']))}</strong>
-        <strong id="suPctLabel" style="color:#2563eb;">{int(_SYS_UPDATE_JOB['percent'])}%</strong>
+        <strong id="suStepLabel">{html.escape(str(job['step']))}</strong>
+        <strong id="suPctLabel" style="color:#2563eb;">{int(job['percent'])}%</strong>
       </div>
       <div style="height:14px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-bottom:14px;">
-        <div id="suBarFill" style="height:100%;width:{int(_SYS_UPDATE_JOB['percent'])}%;background:linear-gradient(90deg,#2563eb,#06b6d4);transition:width .35s ease;"></div>
+        <div id="suBarFill" style="height:100%;width:{int(job['percent'])}%;background:linear-gradient(90deg,#2563eb,#06b6d4);transition:width .35s ease;"></div>
       </div>
-      <pre id="suLogBox" style="background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;max-height:320px;overflow:auto;font-size:12.5px;line-height:1.5;margin:0;">{html.escape(chr(10).join(_SYS_UPDATE_JOB['logs']))}</pre>
+      <pre id="suLogBox" style="background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;max-height:320px;overflow:auto;font-size:12.5px;line-height:1.5;margin:0;">{html.escape(chr(10).join(job['logs']))}</pre>
     </div>
 
     <script>
@@ -4131,7 +4163,7 @@ def system_update_page(request: Request, flash: str = "", error: str = ""):
         var pollTimer = null;
         async function pollStatus() {{
           try {{
-            var r = await fetch('{b}/system-update/status');
+            var r = await fetch('{b}/system-update/status?t=' + Date.now(), {{ cache: 'no-store' }});
             var d = await r.json();
             document.getElementById('suProgressCard').style.display = 'block';
             document.getElementById('suStepLabel').textContent = d.step || '';
@@ -4165,7 +4197,7 @@ def system_update_page(request: Request, flash: str = "", error: str = ""):
           pollStatus();
           if (!pollTimer) pollTimer = setInterval(pollStatus, 1500);
         }};
-        if ({'true' if _SYS_UPDATE_JOB['running'] else 'false'}) {{
+        if ({'true' if job['running'] else 'false'}) {{
           pollTimer = setInterval(pollStatus, 1500);
         }}
       }})();
@@ -4179,11 +4211,13 @@ def system_update_start(request: Request, repo_url: str = Form(DEFAULT_UPDATE_GI
     auth = _require_admin(request)
     if isinstance(auth, RedirectResponse):
         return JSONResponse({"ok": False, "error": "Nicht angemeldet"}, status_code=401)
-    if _SYS_UPDATE_JOB["running"]:
+    if _load_sys_update_job().get("running"):
         return JSONResponse({"ok": True, "already_running": True})
     st = load_state()
     st["system_update"] = {"repo_url": repo_url.strip() or DEFAULT_UPDATE_GIT_URL, "branch": branch.strip() or "main"}
     save_state(st)
+    _SYS_UPDATE_JOB.update({"running": True, "percent": 5, "step": "Initialisiere Update...", "done": False, "ok": True, "logs": []})
+    _save_sys_update_job(_SYS_UPDATE_JOB)
     import threading
     threading.Thread(target=_run_system_update_worker, args=(st["system_update"]["repo_url"], st["system_update"]["branch"], rebuild == "1"), daemon=True).start()
     return JSONResponse({"ok": True})
@@ -4194,7 +4228,7 @@ def system_update_status(request: Request):
     auth = _require_admin(request)
     if isinstance(auth, RedirectResponse):
         return JSONResponse({"ok": False}, status_code=401)
-    return JSONResponse(_SYS_UPDATE_JOB)
+    return JSONResponse(_load_sys_update_job())
 
 
 # ==============================================================================

@@ -1115,10 +1115,46 @@ def sso_callback(request: Request, token: str = ""):
         return RedirectResponse(_url(request, "/login?error=" + quote("SAL SSO Anmeldung fehlgeschlagen oder abgelaufen.")), status_code=303)
 
 
+_SAL_SSO_POLICY_CACHE: dict = {"ts": 0.0, "enforced": False, "allow_fallback": True}
+
+
+def _get_sso_policy() -> tuple[bool, bool]:
+    now = time.time()
+    if now - float(_SAL_SSO_POLICY_CACHE["ts"]) < 5.0:
+        return bool(_SAL_SSO_POLICY_CACHE["enforced"]), bool(_SAL_SSO_POLICY_CACHE["allow_fallback"])
+    base = (os.environ.get("SAL_BACKEND_INTERNAL_URL") or "http://sal-backend:8000").strip().rstrip("/")
+    enforced, allow_fallback = False, True
+    try:
+        import urllib.request as _ureq
+        with _ureq.urlopen(f"{base}/internal/backend/policy", timeout=1.5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        pol = (data or {}).get("sso_policy") or {}
+        enforced = bool(pol.get("enforce_all")) or bool((pol.get("platforms") or {}).get("artist"))
+        allow_fallback = bool(pol.get("allow_local_admin_fallback", True))
+    except Exception:
+        pass
+    _SAL_SSO_POLICY_CACHE.update({"ts": now, "enforced": enforced, "allow_fallback": allow_fallback})
+    return enforced, allow_fallback
+
+
 @app.get("/login", response_class=HTMLResponse)
 def login_page(request: Request, error: str = ""):
+    sso_enforced, allow_fallback = _get_sso_policy()
+    if sso_enforced and not error and (not allow_fallback or request.query_params.get("local_admin") != "1"):
+        return RedirectResponse(_url(request, "/sso/start"), status_code=303)
     b = _base(request)
     err_box = f'<div class="alert alert-err">{html.escape(error)}</div>' if error else ""
+    local_box = ""
+    if not sso_enforced or allow_fallback:
+        local_box = f"""
+    <details>
+      <summary style="cursor:pointer;font-size:13px;color:#64748b;margin-bottom:10px;">Lokaler Login (Fallback)</summary>
+      <form method="post" action="{b}/login" style="display:flex;flex-direction:column;gap:12px;margin-top:10px;">
+        <div><label>Benutzername</label><input type="text" name="username" value="{html.escape(ADMIN_USERNAME)}" required></div>
+        <div><label>Passwort</label><input type="password" name="password" required></div>
+        <button type="submit" class="btn" style="justify-content:center;">Lokal einloggen</button>
+      </form>
+    </details>"""
     return HTMLResponse(f"""<!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Anmelden – SAL Artist</title><style>{STUDIO_CSS}</style></head>
@@ -1127,15 +1163,7 @@ def login_page(request: Request, error: str = ""):
     <h1 style="margin:0 0 6px;font-size:22px;">🎤 SAL Artist Studio</h1>
     <p style="margin:0 0 16px;color:#64748b;font-size:14px;">Verwalte Künstlerprofile, Label, Website, Video-Channels &amp; Releases zentral per API.</p>
     {err_box}
-    <a href="{b}/sso/start" class="btn btn-primary" style="width:100%;justify-content:center;margin-bottom:14px;">🔐 Mit SAL Login (SSO) anmelden</a>
-    <details>
-      <summary style="cursor:pointer;font-size:13px;color:#64748b;margin-bottom:10px;">Lokaler Login (Fallback)</summary>
-      <form method="post" action="{b}/login" style="display:flex;flex-direction:column;gap:12px;margin-top:10px;">
-        <div><label>Benutzername</label><input type="text" name="username" value="{html.escape(ADMIN_USERNAME)}" required></div>
-        <div><label>Passwort</label><input type="password" name="password" required></div>
-        <button type="submit" class="btn" style="justify-content:center;">Lokal einloggen</button>
-      </form>
-    </details>
+    <a href="{b}/sso/start" class="btn btn-primary" style="width:100%;justify-content:center;margin-bottom:14px;">🔐 Mit SAL Login (SSO) anmelden</a>{local_box}
   </div>
 </body>
 </html>""")
@@ -1143,6 +1171,9 @@ def login_page(request: Request, error: str = ""):
 
 @app.post("/login")
 def login_submit(request: Request, username: str = Form(...), password: str = Form(...)):
+    sso_enforced, allow_fallback = _get_sso_policy()
+    if sso_enforced and not allow_fallback:
+        return RedirectResponse(_url(request, "/login?error=" + quote("Anmeldung nur über SAL Login (SSO) erlaubt.")), status_code=303)
     if not ADMIN_PASSWORD:
         return RedirectResponse(_url(request, "/login?error=" + quote("Zugangsdaten nicht konfiguriert.")), status_code=303)
     if hmac.compare_digest(username.strip(), ADMIN_USERNAME) and hmac.compare_digest(password, ADMIN_PASSWORD):

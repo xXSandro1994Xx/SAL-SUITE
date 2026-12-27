@@ -632,7 +632,23 @@
     el('adminToggleBtn').hidden = true;
     el('identityBar').hidden = true;
     el('authView').hidden = false;
-    el('suiteSsoLink').hidden = !state.publicSettings.suite_enabled;
+    const ssoEnforced = Boolean(state.publicSettings.sso_enforced);
+    const allowLocalAdmin = Boolean(state.publicSettings.sso_allow_local_admin);
+    const suiteEnabled = Boolean(state.publicSettings.suite_enabled);
+    el('suiteSsoLink').hidden = !suiteEnabled;
+    const isLocalAdminMode = new URLSearchParams(location.search).get('local_admin') === '1';
+    if (ssoEnforced && suiteEnabled && (!allowLocalAdmin || !isLocalAdminMode) && !sessionStorage.getItem('sal_chat_sso_tried')) {
+      sessionStorage.setItem('sal_chat_sso_tried', String(Date.now()));
+      window.location.href = './api/auth/suite-start';
+      return;
+    }
+    const hideLocal = ssoEnforced && !allowLocalAdmin;
+    const authForm = el('authForm');
+    if (authForm) authForm.hidden = hideLocal;
+    const divider = document.querySelector('#authView .auth-divider');
+    if (divider) divider.hidden = hideLocal;
+    const footerActions = document.querySelector('#authView .auth-footer-actions');
+    if (footerActions) footerActions.hidden = ssoEnforced;
   }
 
   function handleDeepLinkConnect() {

@@ -6022,8 +6022,33 @@ def search(request: Request, q: str = ''):
             f'<h2 style="margin-top:32px">Videos ({len(videos)})</h2>' + (video_results or '<p>Keine Videos gefunden.</p>'))
     return page(f'Suche: {query}', body, user['username'] if user else None)
 
+_SAL_SSO_POLICY_CACHE: dict = {'ts': 0.0, 'enforced': False, 'allow_fallback': True}
+
+
+def _get_sso_policy() -> tuple[bool, bool]:
+    now = time.time()
+    if now - float(_SAL_SSO_POLICY_CACHE['ts']) < 5.0:
+        return bool(_SAL_SSO_POLICY_CACHE['enforced']), bool(_SAL_SSO_POLICY_CACHE['allow_fallback'])
+    base = (os.environ.get('SAL_BACKEND_INTERNAL_URL') or 'http://sal-backend:8000').strip().rstrip('/')
+    enforced, allow_fallback = False, True
+    try:
+        import urllib.request as _ureq
+        with _ureq.urlopen(f'{base}/internal/backend/policy', timeout=1.5) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+        pol = (data or {}).get('sso_policy') or {}
+        enforced = bool(pol.get('enforce_all')) or bool((pol.get('platforms') or {}).get('videos'))
+        allow_fallback = bool(pol.get('allow_local_admin_fallback', True))
+    except Exception:
+        pass
+    _SAL_SSO_POLICY_CACHE.update({'ts': now, 'enforced': enforced, 'allow_fallback': allow_fallback})
+    return enforced, allow_fallback
+
+
 @app.get('/register')
 def register_form():
+    sso_enforced, _ = _get_sso_policy()
+    if sso_enforced:
+        return RedirectResponse(PREFIX + '/sso/start', status_code=303, headers={'Cache-Control': 'no-store'})
     from modules.mail_service import get_auth_mail_policies
     from modules.social_login import render_social_login_buttons
     with database() as db:
@@ -6054,6 +6079,9 @@ def register_form():
 
 @app.post('/register')
 def register(request: Request, username: str = Form(...), email: str = Form(...), password: str = Form(...)):
+    sso_enforced, _ = _get_sso_policy()
+    if sso_enforced:
+        raise HTTPException(403, 'Registrierung deaktiviert – Anmeldung nur über SAL Login (SSO) erlaubt.')
     from modules.mail_service import (
         create_email_token,
         dispatch_mail_event_async,
@@ -6147,6 +6175,19 @@ def login_form(request: Request, notice: str = '', error: str = '', unverified: 
         return RedirectResponse(PREFIX + '/my', status_code=303, headers={'Cache-Control': 'no-store'})
     if request.headers.get('x-sal-direct-alias') == 'video' and not current(request) and request.query_params.get('sso_unavailable') != '1':
         return RedirectResponse(PREFIX + '/sso/start?silent=1', status_code=303, headers={'Cache-Control': 'no-store'})
+    sso_enforced, allow_fallback = _get_sso_policy()
+    if sso_enforced and (not allow_fallback or (request.query_params.get('local_admin') != '1' and not error and not notice)):
+        if not error and not notice:
+            return RedirectResponse(PREFIX + '/sso/start', status_code=303, headers={'Cache-Control': 'no-store'})
+        if not allow_fallback:
+            err_box = f'<div role="alert" style="margin-bottom:14px;padding:11px 14px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-weight:600">⚠️ {escape(error)}</div>' if error else ''
+            return page(
+                'Anmelden',
+                f'{err_box}<section class="card" style="max-width:460px;margin:24px auto">'
+                '<h2 style="margin-top:0">🔐 Anmeldung nur über SAL Login (SSO)</h2>'
+                '<p>Der Administrator hat den zentralen SAL Login (SSO) für SAL Videos aktiviert.</p>'
+                f'<p><a class="button" href="{PREFIX}/sso/start">🔐 Mit SAL Login (SSO) anmelden</a></p></section>',
+            )
     from modules.mail_service import get_auth_mail_policies
     from modules.social_login import render_social_login_buttons
     with database() as db:
@@ -6266,6 +6307,9 @@ def sso_callback(request: Request, token: str = ''):
 
 @app.post('/login')
 def login(request: Request, username: str = Form(...), password: str = Form(...)):
+    sso_enforced, allow_fallback = _get_sso_policy()
+    if sso_enforced and not allow_fallback:
+        raise HTTPException(403, 'Anmeldung nur über SAL Login (SSO) erlaubt.')
     from modules.mail_service import get_auth_mail_policies
     ident = username.strip()
     with database() as db:
@@ -6273,6 +6317,14 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
         policies = get_auth_mail_policies(db)
     if not user or user['status'] != 'active' or not user['password_hash'] or not passwords.verify(password, user['password_hash']):
         raise HTTPException(401, 'Benutzername oder Passwort ungültig.')
+    if sso_enforced and allow_fallback:
+        is_adm = (
+            bool(user['is_admin'] if 'is_admin' in user.keys() else 0)
+            or str(user['role'] if 'role' in user.keys() else '').lower() == 'admin'
+            or str(user['username']).lower() == str(os.environ.get('SAL_ADMIN_USERNAME', 'admin')).strip().lower()
+        )
+        if not is_adm:
+            raise HTTPException(403, 'Anmeldung nur über SAL Login (SSO) erlaubt.')
     if policies['email_verification_required'] and not int(user['email_verified'] if 'email_verified' in user.keys() else 1):
         return RedirectResponse(
             PREFIX + '/login?unverified=1&error=' + quote('Dein Konto ist noch nicht aktiviert. Bitte bestätige zuerst deine E-Mail-Adresse.'),

@@ -818,8 +818,32 @@ def api_session_context(request: Request):
         return response
 
 
+_SAL_SSO_POLICY_CACHE: dict = {"ts": 0.0, "enforced": False, "allow_fallback": True}
+
+
+def _get_sso_policy() -> tuple[bool, bool]:
+    import time as _time
+    now = _time.time()
+    if now - float(_SAL_SSO_POLICY_CACHE["ts"]) < 5.0:
+        return bool(_SAL_SSO_POLICY_CACHE["enforced"]), bool(_SAL_SSO_POLICY_CACHE["allow_fallback"])
+    base = (os.environ.get("SAL_BACKEND_INTERNAL_URL") or "http://sal-backend:8000").strip().rstrip("/")
+    enforced, allow_fallback = False, True
+    try:
+        import urllib.request as _ureq
+        with _ureq.urlopen(f"{base}/internal/backend/policy", timeout=1.5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        pol = (data or {}).get("sso_policy") or {}
+        enforced = bool(pol.get("enforce_all")) or bool((pol.get("platforms") or {}).get("chat"))
+        allow_fallback = bool(pol.get("allow_local_admin_fallback", True))
+    except Exception:
+        pass
+    _SAL_SSO_POLICY_CACHE.update({"ts": now, "enforced": enforced, "allow_fallback": allow_fallback})
+    return enforced, allow_fallback
+
+
 @app.get("/api/bootstrap")
 def api_bootstrap(request: Request):
+    sso_enforced, sso_allow_local_admin = _get_sso_policy()
     with get_db() as db:
         cfg = load_settings(db)
         pub = {
@@ -829,7 +853,9 @@ def api_bootstrap(request: Request):
             "imprint": cfg.get("imprint", ""),
             "mail_enabled": mail_ready(cfg),
             "suite_enabled": bool(os.environ.get("SUITE_PUBLIC_URL", "").strip()),
-            "open_registration": cfg.get("open_registration") == "true",
+            "open_registration": (cfg.get("open_registration") == "true") and not sso_enforced,
+            "sso_enforced": sso_enforced,
+            "sso_allow_local_admin": sso_allow_local_admin,
         }
         token_raw = request.cookies.get("sal_chat") or ""
         me = _resolve_session(token_raw, db)
@@ -882,6 +908,9 @@ def api_bootstrap(request: Request):
 
 @app.post("/api/auth/login")
 def api_login(payload: AuthLoginPayload, request: Request):
+    sso_enforced, allow_fallback = _get_sso_policy()
+    if sso_enforced and not allow_fallback:
+        raise HTTPException(403, "Anmeldung nur über SAL Login (SSO) erlaubt.")
     name = payload.name.strip().lower()
     if not re.fullmatch(r"[a-z0-9._-]{3,32}", name) or not payload.password or len(payload.password) > 72:
         raise HTTPException(400, "Benutzername oder Passwort ungültig.")
@@ -889,6 +918,8 @@ def api_login(payload: AuthLoginPayload, request: Request):
         acc = db.fetch_one("SELECT * FROM accounts WHERE name = %s", (name,))
         if not acc or not verify_password(payload.password, acc["password_hash"]):
             raise HTTPException(401, "Anmeldung fehlgeschlagen.")
+        if sso_enforced and allow_fallback and not acc.get("is_admin"):
+            raise HTTPException(403, "Anmeldung nur über SAL Login (SSO) erlaubt.")
         if acc.get("email") and not acc.get("verified"):
             raise HTTPException(403, "Bitte zuerst die E-Mail-Adresse bestätigen.")
         token, ttl = _issue_session(db, int(acc["id"]), False, request)
@@ -899,6 +930,9 @@ def api_login(payload: AuthLoginPayload, request: Request):
 
 @app.post("/api/auth/register")
 def api_register(payload: AuthRegisterPayload, request: Request):
+    sso_enforced, _ = _get_sso_policy()
+    if sso_enforced:
+        raise HTTPException(403, "Registrierung deaktiviert – Anmeldung nur über SAL Login (SSO) erlaubt.")
     name = payload.name.strip().lower()
     if not re.fullmatch(r"[a-z0-9._-]{3,32}", name):
         raise HTTPException(400, "Benutzername: 3–32 Zeichen (a-z, 0-9, Punkt, Unter- oder Bindestrich).")

@@ -3558,14 +3558,47 @@ def internal_sso_update_fanpage(page_id):
     return jsonify({"ok": True})
 
 
+_SAL_SSO_POLICY_CACHE = {"ts": 0.0, "enforced": False, "allow_fallback": True}
+
+
+def _get_sso_policy():
+    import time as _time
+    now = _time.time()
+    if now - float(_SAL_SSO_POLICY_CACHE["ts"]) < 5.0:
+        return bool(_SAL_SSO_POLICY_CACHE["enforced"]), bool(_SAL_SSO_POLICY_CACHE["allow_fallback"])
+    base = (os.environ.get("SAL_BACKEND_INTERNAL_URL") or "http://sal-backend:8000").strip().rstrip("/")
+    enforced, allow_fallback = False, True
+    try:
+        import urllib.request as _ureq
+        with _ureq.urlopen(f"{base}/internal/backend/policy", timeout=1.5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        pol = (data or {}).get("sso_policy") or {}
+        enforced = bool(pol.get("enforce_all")) or bool((pol.get("platforms") or {}).get("social"))
+        allow_fallback = bool(pol.get("allow_local_admin_fallback", True))
+    except Exception:
+        pass
+    _SAL_SSO_POLICY_CACHE.update({"ts": now, "enforced": enforced, "allow_fallback": allow_fallback})
+    return enforced, allow_fallback
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    sso_enforced, allow_fallback = _get_sso_policy()
+    suite_avail = bool(os.environ.get("SAL_SUITE_SSO_SECRET"))
+    if request.method == "GET" and sso_enforced and suite_avail:
+        if not allow_fallback or request.args.get("local_admin") != "1":
+            return redirect(url_for("suite_login"), code=303)
     if request.method == "POST":
+        if sso_enforced and not allow_fallback:
+            flash("Anmeldung nur über SAL Login (SSO) erlaubt.")
+            return redirect(url_for("suite_login") if suite_avail else url_for("login"), code=303)
         ident = request.form["username"].strip().lstrip("@").lower()
         pw = request.form["password"]
         u = User.query.filter((db.func.lower(User.username) == ident) | (db.func.lower(User.nickname) == ident)).first()
         if u and check_password_hash(u.password_hash, pw):
-            if (getattr(u, "status", None) or "active") != "active":
+            if sso_enforced and allow_fallback and not bool(getattr(u, "is_admin", False)):
+                flash("Anmeldung nur über SAL Login (SSO) erlaubt.")
+            elif (getattr(u, "status", None) or "active") != "active":
                 flash("Dieses Konto ist deaktiviert oder gesperrt.")
             else:
                 session["user_id"] = u.id
@@ -3581,14 +3614,16 @@ def login():
                 🔐 {{ cfg.sso_button_text }}
             </a>
         {% endif %}
-        {% if suite_login_available %}<a href="{{ url_for('suite_login') }}" class="btn" style="display:block;width:100%;margin-bottom:1.2rem;">Mit SAL Suite anmelden</a>{% endif %}
+        {% if suite_login_available %}<a href="{{ url_for('suite_login') }}" class="btn" style="display:block;width:100%;margin-bottom:1.2rem;">🔐 Mit SAL Login (SSO) anmelden</a>{% endif %}
+        {% if not sso_enforced or allow_fallback %}
         <form method="post">
             <div class="form-group"><label>Account-Name oder @Nickname</label><input name="username" required></div>
             <div class="form-group"><label>Passwort</label><input type="password" name="password" required></div>
             <button type="submit" style="width:100%;">Einloggen</button>
         </form>
+        {% endif %}
     </div>
-    """, suite_login_available=bool(os.environ.get('SAL_SUITE_SSO_SECRET')))
+    """, suite_login_available=suite_avail, sso_enforced=sso_enforced, allow_fallback=allow_fallback)
 
 
 @app.route('/suite/login')
@@ -4013,6 +4048,12 @@ def sso_callback():
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
+    sso_enforced, _ = _get_sso_policy()
+    if sso_enforced:
+        if os.environ.get("SAL_SUITE_SSO_SECRET"):
+            return redirect(url_for("suite_login"), code=303)
+        flash("Registrierung deaktiviert – Anmeldung nur über SAL Login (SSO) erlaubt.")
+        return redirect(url_for("login"), code=303)
     if request.method == "POST":
         uname = request.form["username"].strip().lower()
         nick = clean_nickname(request.form["nickname"].strip())
