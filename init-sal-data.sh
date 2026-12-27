@@ -39,6 +39,10 @@ mkdir -p \
   "$BASE/SAL GitHub/DB" \
   "$BASE/SAL GitHub/repos"
 
+# Non-Root-Container (salvideo & salmusic nutzen UID 10001) Schreibrechte auf ihre SAL DATA-Ordner geben
+chown -R 10001:10001 "$BASE/SAL Video" "$BASE/SAL Music" 2>/dev/null || \
+  chmod -R a+rwX "$BASE/SAL Video" "$BASE/SAL Music" 2>/dev/null || true
+
 # Einmalige verlustfreie Übernahme bestehender Bilder aus dem alten Docker-Volume agency-uploads
 if command -v docker >/dev/null 2>&1; then
   if [ -z "$(ls -A "$BASE/SAL Artist/uploads" 2>/dev/null || true)" ]; then
