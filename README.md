@@ -2,7 +2,7 @@
 <img src="./assets/sal%20suite%20logo.jpeg?raw=true" width="300" height="300" alt="Logo" />
 
 # SAL Suite v2.0.0 (Open-Source Self-Hosted Release)
-<img src="./assets/sal%20suite%20banner.jpeg?raw=true" width="1200" height="500" alt="Banner" />
+<img src="./assets/sal%20suite%20banner.jpeg?raw=true" width="800" height="300" alt="Banner" />
 </p>
 
 Die Idee hinter der **SAL Suite** war von Anfang an einfach: eine zusammenhängende, selbst gehostete Plattform-Anwendung für verschiedene Lebens- und Arbeitsbereiche unter einem Dach – statt vieler isolierter Insellösungen. Mit zentralem **SAL Backend**, eigenständigem **SAL Artist Studio**, **Single Sign-On (SAL SSO)**, Video-/Livestreaming, Musik-Plattform, Echtzeit-Chat, Cloud, Fotogalerie, sozialem Netzwerk und integriertem **RDP-Remote-Desktop-Modul** ist sie komplett über **Docker Compose** vorkonfiguriert, föderationsfähig und mobil-optimiert.
