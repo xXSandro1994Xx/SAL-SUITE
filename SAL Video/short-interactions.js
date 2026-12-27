@@ -1,8 +1,92 @@
-﻿/* SAL Videos Shorts — SPA-kompatibel, zuverlässiges Autoplay, Inline-Kommentare direkt am Video */
+﻿/* SAL Videos Shorts — Strict Lazy-Loading (max 1-2 Streams), eigenes SAL-Videos Player-Design, SPA-kompatibel */
 (() => {
   const apiBase = location.pathname.startsWith('/SALVideos/') ? '/SALVideos' : '';
   let soundUnlocked = false;
   let activeObserver = null;
+  let activeIndex = 0;
+
+  function fmtTime(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return '0:00';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function resolveMediaUrl(video) {
+    let raw = video.getAttribute('data-src') || '';
+    if (!raw) return '';
+    if (apiBase === '' && raw.startsWith('/SALVideos/')) {
+      raw = raw.slice('/SALVideos'.length);
+    }
+    return raw;
+  }
+
+  function unloadVideo(video) {
+    if (!video) return;
+    try { video.pause(); } catch (_) {}
+    if (video.getAttribute('src')) {
+      video.removeAttribute('src');
+      try { video.load(); } catch (_) {}
+    }
+    const frame = video.closest('.short-frame');
+    if (frame) {
+      frame.classList.remove('is-paused');
+      const loader = frame.querySelector('[data-short-loader]');
+      if (loader) loader.hidden = true;
+    }
+  }
+
+  function syncPlayerUI(card) {
+    const video = card.querySelector('video');
+    const frame = card.querySelector('.short-frame');
+    if (!video || !frame) return;
+    const playBtn = frame.querySelector('[data-short-playbtn]');
+    const muteBtn = frame.querySelector('[data-short-mutebtn]');
+    const soundBtn = frame.querySelector('.short-sound');
+    const timeEl = frame.querySelector('[data-short-time]');
+    const seekEl = frame.querySelector('[data-short-seek]');
+    const paused = video.paused;
+    frame.classList.toggle('is-paused', paused);
+    if (playBtn) playBtn.textContent = paused ? '▶' : '⏸';
+    if (muteBtn) muteBtn.textContent = video.muted ? '🔇' : '🔊';
+    if (soundBtn) soundBtn.hidden = !video.muted;
+    if (timeEl) timeEl.textContent = fmtTime(video.currentTime) + ' / ' + fmtTime(video.duration || 0);
+    if (seekEl && Number.isFinite(video.duration) && video.duration > 0 && document.activeElement !== seekEl) {
+      seekEl.value = String(Math.round((video.currentTime / video.duration) * 1000));
+    }
+  }
+
+  async function activateCard(cards, targetIdx) {
+    activeIndex = targetIdx;
+    // Alle weiter entfernten Videos entladen -> maximal 1 aktiver Stream, kein Hängen oder Container-Absturz!
+    cards.forEach((c, i) => {
+      const v = c.querySelector('video');
+      if (!v) return;
+      if (i === targetIdx) {
+        const wanted = resolveMediaUrl(v);
+        if (wanted && v.getAttribute('src') !== wanted) {
+          v.preload = 'auto';
+          v.src = wanted;
+          try { v.load(); } catch (_) {}
+        }
+        v.muted = !soundUnlocked;
+        const loader = c.querySelector('[data-short-loader]');
+        if (loader && v.readyState < 3) loader.hidden = false;
+        v.play().then(() => {
+          syncPlayerUI(c);
+        }).catch(() => {
+          v.muted = true;
+          v.play().catch(() => {}).finally(() => syncPlayerUI(c));
+        });
+      } else if (i === targetIdx + 1) {
+        // Nur nächstes Short pausieren (ohne komplettes Auto-Streamen)
+        try { v.pause(); } catch (_) {}
+        syncPlayerUI(c);
+      } else {
+        unloadVideo(v);
+      }
+    });
+  }
 
   async function loadComments(card) {
     const list = card.querySelector('[data-comment-list]');
@@ -43,38 +127,13 @@
         nodes.set(comment.id, replies);
         (nodes.get(comment.parent_id) || list).append(article);
       }
-      const btnCount = card.querySelector('[data-short-comments] span');
+      const btnCount = card.querySelector('[data-short-comments] .sa-lbl');
       if (btnCount) btnCount.textContent = data.comments.length;
       const headCount = card.querySelector('[data-comment-count]');
       if (headCount) headCount.textContent = data.comments.length;
       card.dataset.commentsLoaded = 'true';
     } catch (error) {
       status.textContent = error.message;
-    }
-  }
-
-  async function playShortVideo(video) {
-    if (!video) return;
-    const frame = video.closest('.short-frame');
-    const soundBtn = frame ? frame.querySelector('.short-sound') : null;
-    if (video.readyState === 0) {
-      video.preload = 'auto';
-      try { video.load(); } catch (_) {}
-    }
-    video.muted = !soundUnlocked;
-    try {
-      await video.play();
-      if (soundBtn) soundBtn.hidden = !video.muted;
-    } catch (_) {
-      // Browser blockiert Autoplay mit Ton -> sofort stumm abspielen, damit kein schwarzes Bild bleibt
-      video.muted = true;
-      try {
-        await video.play();
-      } catch (__) {}
-      if (soundBtn) {
-        soundBtn.hidden = false;
-        soundBtn.textContent = '🔇 Ton einschalten';
-      }
     }
   }
 
@@ -89,10 +148,11 @@
 
     activeObserver = new IntersectionObserver(entries => {
       for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
         const card = entry.target;
-        const video = card.querySelector('video');
-        if (entry.isIntersecting) {
-          playShortVideo(video);
+        const idx = cards.indexOf(card);
+        if (idx >= 0) {
+          activateCard(cards, idx);
           try {
             const url = new URL(location.href);
             if (url.searchParams.get('start') !== card.dataset.shortId) {
@@ -100,55 +160,121 @@
               history.replaceState(history.state, '', url.href);
             }
           } catch (_) {}
-        } else if (video) {
-          try { video.pause(); } catch (_) {}
         }
       }
-    }, {root: feed, threshold: 0.6});
+    }, {root: feed, threshold: 0.65});
 
-    cards.forEach(card => {
+    cards.forEach((card, idx) => {
       const video = card.querySelector('video');
-      const soundBtn = card.querySelector('.short-sound');
+      const frame = card.querySelector('.short-frame');
+      const loader = card.querySelector('[data-short-loader]');
+      const seekEl = card.querySelector('[data-short-seek]');
       if (video && !video.dataset.shortBound) {
         video.dataset.shortBound = '1';
         video.volume = 1;
+        video.addEventListener('waiting', () => { if (loader) loader.hidden = false; });
+        video.addEventListener('canplay', () => { if (loader) loader.hidden = true; syncPlayerUI(card); });
+        video.addEventListener('playing', () => { if (loader) loader.hidden = true; syncPlayerUI(card); });
+        video.addEventListener('pause', () => syncPlayerUI(card));
+        video.addEventListener('timeupdate', () => syncPlayerUI(card));
+        video.addEventListener('loadedmetadata', () => syncPlayerUI(card));
         video.addEventListener('volumechange', () => {
           if (!video.muted) soundUnlocked = true;
-          if (soundBtn) soundBtn.hidden = !video.muted;
+          syncPlayerUI(card);
         });
         video.addEventListener('error', () => {
-          // Fallback falls /SALVideos/media/... auf Subdomain abweicht
-          if (video.src.includes('/SALVideos/media/') && !video.dataset.retriedRoot) {
+          if (loader) loader.hidden = true;
+          if (video.src && video.src.includes('/SALVideos/media/') && !video.dataset.retriedRoot) {
             video.dataset.retriedRoot = '1';
             video.src = video.src.replace('/SALVideos/media/', '/media/');
             video.load();
-            playShortVideo(video);
+            video.play().catch(() => {});
           }
         });
       }
-      if (soundBtn && !soundBtn.dataset.shortBound) {
-        soundBtn.dataset.shortBound = '1';
-        soundBtn.addEventListener('click', () => {
-          soundUnlocked = true;
-          if (video) {
-            video.muted = false;
-            video.play().catch(() => {});
+      if (seekEl && !seekEl.dataset.shortBound) {
+        seekEl.dataset.shortBound = '1';
+        seekEl.addEventListener('input', () => {
+          if (video && Number.isFinite(video.duration) && video.duration > 0) {
+            video.currentTime = (Number(seekEl.value) / 1000) * video.duration;
+            syncPlayerUI(card);
           }
-          soundBtn.hidden = true;
         });
       }
       activeObserver.observe(card);
     });
 
-    // Erstes Short sofort anspielen
-    const firstVideo = cards[0]?.querySelector('video');
-    if (firstVideo) playShortVideo(firstVideo);
+    activateCard(cards, 0);
+  }
+
+  function scrollToShort(delta) {
+    const cards = [...document.querySelectorAll('.short-feed-item[data-short-id]')];
+    if (!cards.length) return;
+    const next = Math.max(0, Math.min(cards.length - 1, activeIndex + delta));
+    if (cards[next]) cards[next].scrollIntoView({behavior: 'smooth', block: 'start'});
   }
 
   if (!window.__salShortDelegationBound) {
     window.__salShortDelegationBound = true;
 
+    document.addEventListener('keydown', e => {
+      if (!document.querySelector('.short-feed')) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target && e.target.tagName) || '')) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); scrollToShort(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); scrollToShort(-1); }
+      else if (e.key === ' ') {
+        e.preventDefault();
+        const cards = [...document.querySelectorAll('.short-feed-item[data-short-id]')];
+        const v = cards[activeIndex]?.querySelector('video');
+        if (v) { if (v.paused) v.play().catch(() => {}); else v.pause(); }
+      } else if (e.key === 'm' || e.key === 'M') {
+        const cards = [...document.querySelectorAll('.short-feed-item[data-short-id]')];
+        const v = cards[activeIndex]?.querySelector('video');
+        if (v) { v.muted = !v.muted; soundUnlocked = !v.muted; }
+      }
+    });
+
     document.addEventListener('click', async event => {
+      const prevBtn = event.target.closest('[data-short-prev]');
+      if (prevBtn) { scrollToShort(-1); return; }
+      const nextBtn = event.target.closest('[data-short-next]');
+      if (nextBtn) { scrollToShort(1); return; }
+
+      const togglePlay = event.target.closest('[data-short-toggle], [data-short-playbtn]');
+      if (togglePlay) {
+        const card = togglePlay.closest('[data-short-id]');
+        const video = card?.querySelector('video');
+        if (video) {
+          if (video.paused) video.play().catch(() => {});
+          else video.pause();
+          syncPlayerUI(card);
+        }
+        return;
+      }
+
+      const muteToggle = event.target.closest('[data-short-mutebtn], .short-sound');
+      if (muteToggle) {
+        const card = muteToggle.closest('[data-short-id]');
+        const video = card?.querySelector('video');
+        if (video) {
+          video.muted = muteToggle.classList.contains('short-sound') ? false : !video.muted;
+          soundUnlocked = !video.muted;
+          if (video.paused) video.play().catch(() => {});
+          syncPlayerUI(card);
+        }
+        return;
+      }
+
+      const fsBtn = event.target.closest('[data-short-fs]');
+      if (fsBtn) {
+        const frame = fsBtn.closest('.short-frame');
+        if (frame) {
+          if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+          else frame.requestFullscreen?.().catch(() => {});
+        }
+        return;
+      }
+
       const openComments = event.target.closest('[data-short-comments]');
       const closeComments = event.target.closest('[data-short-comments-close]');
       if (openComments || closeComments) {
@@ -219,7 +345,8 @@
         const result = await response.json();
         buttons.forEach(item => {
           item.setAttribute('aria-pressed', String(Number(item.dataset.shortVote) === result.selected));
-          item.querySelector('span').textContent = item.dataset.shortVote === '1' ? result.likes : result.dislikes;
+          const lbl = item.querySelector('.sa-lbl');
+          if (lbl) lbl.textContent = item.dataset.shortVote === '1' ? result.likes : result.dislikes;
         });
         if (message) message.textContent = '';
       } catch (error) {

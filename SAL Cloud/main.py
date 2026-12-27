@@ -1145,6 +1145,10 @@ def api_list_files(
         query = query.filter(CloudItem.parent_id == folder_id)
 
     rows = query.order_by(CloudItem.is_folder.desc(), CloudItem.name.asc()).all()
+    primary_owner = str(user.get("owner_key") or user.get("username") or "")
+    # Bevorzuge primären Owner bei verknüpften Profilen, damit identische Ordnernamen nicht doppelt erscheinen
+    rows.sort(key=lambda it: (0 if it.is_folder else 1, 0 if str(it.owner or "") == primary_owner else 1, (it.name or "").lower()))
+    seen_folders: set[tuple[Any, str]] = set()
     items = []
     for itm in rows:
         if not _has_access(db, itm, user):
@@ -1159,6 +1163,11 @@ def api_list_files(
                 if not include_hidden:
                     continue
                 is_hidden_profile_folder = True
+        if itm.is_folder and not is_hidden_profile_folder:
+            fkey = (itm.parent_id, (itm.name or "").strip().lower())
+            if fkey in seen_folders:
+                continue
+            seen_folders.add(fkey)
         ser = _serialize_item(itm, user, fav_ids, prefix)
         if is_hidden_profile_folder:
             ser["is_hidden_folder"] = True
@@ -4636,8 +4645,123 @@ def api_forms_submissions(token: str, request: Request, db: Session = Depends(ge
             "submission_sha256": s.submission_sha256,
             "created_at": s.created_at.isoformat(timespec="minutes") if s.created_at else "",
             "print_url": f"{prefix}/form/submission/{s.id}/print",
+            "pdf_url": f"{prefix}/form/submission/{s.id}/pdf",
         })
     return JSONResponse({"title": tpl.title, "submissions": out}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/form/submission/{sub_id}/pdf")
+def form_submission_certified_pdf(sub_id: int, request: Request, db: Session = Depends(get_db)):
+    """Exportiert ein ausgefülltes Formular als PDF inkl. kryptografischem SAL-Cloud-Zertifikat."""
+    user = _require_user(request, db)
+    sub = db.get(CloudFormSubmission, sub_id)
+    if not sub:
+        raise HTTPException(404, "Einreichung nicht gefunden.")
+    tpl = db.get(CloudFormTemplate, sub.template_id)
+    if not tpl or (tpl.creator_id != int(user["id"]) and user.get("role") != "admin"):
+        raise HTTPException(403, "Kein Zugriff.")
+    try:
+        answers = json.loads(sub.answers_json or "{}")
+    except Exception:
+        answers = {}
+    try:
+        fields = json.loads(tpl.fields_json or "[]")
+    except Exception:
+        fields = []
+
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas as rl_canvas
+    from reportlab.lib.utils import ImageReader
+
+    buf = io.BytesIO()
+    c = rl_canvas.Canvas(buf, pagesize=A4)
+    w, h = A4
+    y = h - 54
+
+    c.setTitle(f"{tpl.title} - Zertifiziertes Formular #{sub.id}")
+    c.setFont("Helvetica-Bold", 17)
+    c.drawString(48, y, f"{tpl.title[:80]}")
+    y -= 20
+    c.setFont("Helvetica", 10)
+    c.setFillColorRGB(0.35, 0.42, 0.5)
+    c.drawString(48, y, f"SAL Cloud Forms · Einreichung #{sub.id} · Eingereicht am {(sub.created_at.strftime('%d.%m.%Y %H:%M UTC') if sub.created_at else '-')}")
+    y -= 14
+    c.setStrokeColorRGB(0.8, 0.85, 0.9)
+    c.line(48, y, w - 48, y)
+    y -= 22
+
+    c.setFillColorRGB(0.06, 0.09, 0.16)
+    c.setFont("Helvetica-Bold", 11)
+    c.drawString(48, y, f"Ausgefüllt von: {sub.signer_name or '-'} ({sub.signer_email or '-'})")
+    y -= 20
+
+    if tpl.description:
+        c.setFont("Helvetica", 10)
+        c.drawString(48, y, tpl.description[:110])
+        y -= 18
+
+    field_labels = {str(f.get("key") or ""): str(f.get("label") or f.get("key") or "") for f in fields if isinstance(f, dict)}
+    for k, v in answers.items():
+        if y < 140:
+            c.showPage()
+            y = h - 54
+        lbl = field_labels.get(str(k), str(k))
+        val = str(v if v is not None else "-")
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(48, y, f"{lbl}:")
+        y -= 14
+        c.setFont("Helvetica", 10)
+        for chunk in [val[i:i + 95] for i in range(0, max(1, len(val)), 95)]:
+            if y < 130:
+                c.showPage()
+                y = h - 54
+            c.drawString(58, y, chunk)
+            y -= 13
+        y -= 6
+
+    if sub.signature_data and "," in str(sub.signature_data):
+        try:
+            sig_b64 = str(sub.signature_data).split(",", 1)[1]
+            sig_bytes = base64.b64decode(sig_b64)
+            if y < 160:
+                c.showPage()
+                y = h - 54
+            c.setFont("Helvetica-Bold", 10)
+            c.drawString(48, y, "Digitale Unterschrift:")
+            y -= 70
+            c.drawImage(ImageReader(io.BytesIO(sig_bytes)), 48, y, width=200, height=62, preserveAspectRatio=True, mask="auto")
+            y -= 16
+        except Exception:
+            pass
+
+    # Digitales Zertifikats-Siegel (SHA-256 + HMAC-SHA256)
+    if y < 115:
+        c.showPage()
+        y = h - 54
+    doc_hash = sub.submission_sha256 or hashlib.sha256(f"{tpl.id}|{sub.id}|{sub.signer_name}|{sub.answers_json}".encode("utf-8")).hexdigest()
+    cert_sig = hmac.new(SESSION_SECRET.encode("utf-8"), doc_hash.encode("utf-8"), hashlib.sha256).hexdigest()
+    box_h = 78
+    c.setFillColorRGB(0.95, 0.98, 1.0)
+    c.setStrokeColorRGB(0.15, 0.39, 0.92)
+    c.roundRect(48, y - box_h, w - 96, box_h, 6, fill=1, stroke=1)
+    c.setFillColorRGB(0.08, 0.25, 0.65)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(58, y - 18, "DIGITALES ZERTIFIKAT · SAL CLOUD CERTIFICATE AUTHORITY")
+    c.setFillColorRGB(0.15, 0.2, 0.3)
+    c.setFont("Helvetica", 8.5)
+    c.drawString(58, y - 34, f"Dokument-SHA256: {doc_hash}")
+    c.drawString(58, y - 48, f"Zertifikat-Signatur (HMAC-SHA256): {cert_sig}")
+    c.drawString(58, y - 62, f"Ausgestellt für: {sub.signer_name or '-'} · Aussteller: SAL Cloud ({SAL_PUBLIC_URL}) · Verifiziert: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
+
+    c.showPage()
+    c.save()
+    pdf_bytes = buf.getvalue()
+    safe_fn = re.sub(r"[^A-Za-z0-9._-]+", "_", tpl.title)[:60] or f"Formular_{sub.id}"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{safe_fn}_#{sub.id}_zertifiziert.pdf"'},
+    )
 
 
 @app.delete("/api/forms/{token}")

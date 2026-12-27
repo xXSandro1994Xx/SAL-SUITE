@@ -110,25 +110,16 @@ services:
       - ./VERSION:/app/VERSION:ro
 
   # ----------------------------------------------------------------------------
-  # 3. CalDAV / CardDAV Kalender- & Adressbuch-Dienst (internes Netzwerk)
-  # ----------------------------------------------------------------------------
-  sal-calendar:
-    build: ./calendar-service
-    restart: unless-stopped
-    networks:
-      - calendar-private
-    volumes:
-      - ./SAL DATA/SAL Calendar/data:/data
-
-  # ----------------------------------------------------------------------------
-  # 4. SAL Cloud (Cloud-Frontend für Nutzer)
+  # 3. SAL Cloud (Cloud-Frontend inkl. integriertem CalDAV/CardDAV Radicale)
   # ----------------------------------------------------------------------------
   sal-cloud:
     build: ./SAL Cloud
     restart: unless-stopped
     networks:
-      - default
-      - calendar-private
+      default:
+        aliases: [sal-calendar]
+      calendar-private:
+        aliases: [sal-calendar]
     depends_on:
       database:
         condition: service_healthy
@@ -151,7 +142,7 @@ services:
       SAL_PUBLIC_URL: ${SAL_PUBLIC_URL:?Set SAL_PUBLIC_URL}
       SAL_SSO_URL: ${SAL_SSO_URL:-${SAL_PUBLIC_URL}/sso}
       CHAT_PUBLIC_URL: ${CHAT_PUBLIC_URL:-${SAL_PUBLIC_URL}/SALChat}
-      SAL_CALENDAR_URL: http://sal-calendar:5232
+      SAL_CALENDAR_URL: http://127.0.0.1:5232
       SAL_CLOUD_INTERNAL_URL: http://sal-cloud:8000
       SAL_AGENCY_UPLOADS_DIR: /app/agency_uploads
     volumes:
@@ -159,6 +150,7 @@ services:
       - ./SAL DATA/SAL Photos/files:/app/pictures_files
       - ./SAL DATA/SAL Video/data:/sal-videos-data
       - ./SAL DATA/SAL Artist/uploads:/app/agency_uploads
+      - ./SAL DATA/SAL Calendar/data:/calendar-data
 
   # ----------------------------------------------------------------------------
   # 5. SAL Pictures / SAL Photos (Foto- & Galerie-Plattform)
@@ -190,11 +182,14 @@ services:
       - ./SAL DATA/SAL Photos/thumbs:/app/pictures_thumbs
 
   # ----------------------------------------------------------------------------
-  # 6. SAL Videos (Video- & Livestream-Plattform) + MediaMTX + Restreamer
+  # 6. SAL Videos (Video- & Livestream-Plattform inkl. MediaMTX & Restreamer)
   # ----------------------------------------------------------------------------
   sal-videos:
     build: ./SAL Video
     restart: unless-stopped
+    networks:
+      default:
+        aliases: [mediamtx, restreamer]
     depends_on:
       database:
         condition: service_healthy
@@ -204,9 +199,16 @@ services:
       SAL_SUITE_URL: ${SAL_PUBLIC_URL:?Set SAL_PUBLIC_URL}
       SAL_VIDEO_WEBRTC_URL: ${SAL_PUBLIC_URL}/media-webrtc
       SAL_VIDEO_RTMP_URL: rtmp://${SAL_STREAM_HOST:-127.0.0.1}:${SAL_RTMP_PORT:-1936}
-      SAL_RESTREAMER_API_URL: http://restreamer:8080
+      SAL_RESTREAMER_API_URL: http://127.0.0.1:8080
       SAL_RESTREAMER_USERNAME: sal-agency
       SAL_RESTREAMER_PASSWORD: ${SAL_RESTREAMER_PASSWORD:-${SAL_MEDIA_AUTH_KEY}}
+      MTX_AUTHHTTPADDRESS: http://suite:8081/agency/media-auth/${SAL_MEDIA_AUTH_KEY:?Set SAL_MEDIA_AUTH_KEY}
+      MTX_WEBRTCADDITIONALHOSTS: ${SAL_STREAM_HOST:-127.0.0.1}
+      MTX_WEBRTCLOCALUDPADDRESS: ":${SAL_WEBRTC_PORT:-8190}"
+      CORE_API_AUTH_ENABLE: "true"
+      CORE_API_AUTH_USERNAME: sal-agency
+      CORE_API_AUTH_PASSWORD: ${SAL_RESTREAMER_PASSWORD:-${SAL_MEDIA_AUTH_KEY}}
+      CORE_FFMPEG_ACCESS_OUTPUT_ALLOW: ^rtmps?://
       SAL_VIDEO_SESSION_SECRET: ${SAL_VIDEO_SESSION_SECRET:-${SAL_SESSION_SECRET}}
       SAL_VIDEO_SSO_SECRET: ${SAL_VIDEO_SSO_SECRET:-${SAL_SESSION_SECRET}}
       SAL_MUSIC_API_URL: http://sal-music:8000
@@ -217,66 +219,27 @@ services:
       SAL_ARTIST_PUBLIC_URL: ${SAL_ARTIST_PUBLIC_URL:-${SAL_PUBLIC_URL}/SALArtist}
       SAL_CHAT_VIDEO_KEY: ${SAL_CHAT_VIDEO_KEY:-${SAL_SESSION_SECRET}}
       CHAT_PUBLIC_URL: ${CHAT_PUBLIC_URL:-${SAL_PUBLIC_URL}/SALChat}
-    volumes:
-      - ./SAL DATA/SAL Video/data:/data
-      - ./VERSION:/app/VERSION:ro
-
-  mediamtx:
-    image: bluenviron/mediamtx:1.21.4
-    restart: unless-stopped
-    depends_on:
-      - suite
-    environment:
-      MTX_AUTHHTTPADDRESS: http://suite:8081/agency/media-auth/${SAL_MEDIA_AUTH_KEY:?Set SAL_MEDIA_AUTH_KEY}
-      MTX_WEBRTCADDITIONALHOSTS: ${SAL_STREAM_HOST:-127.0.0.1}
-      MTX_WEBRTCLOCALUDPADDRESS: ":${SAL_WEBRTC_PORT:-8190}"
     ports:
       - "${SAL_RTMP_PORT:-1936}:1935"
       - "${SAL_WEBRTC_PORT:-8190}:${SAL_WEBRTC_PORT:-8190}/udp"
     volumes:
+      - ./SAL DATA/SAL Video/data:/data
       - ./app/mediamtx.yml:/mediamtx.yml:ro
-
-  restreamer:
-    image: datarhei/restreamer:2.12.0
-    restart: unless-stopped
-    environment:
-      CORE_API_AUTH_ENABLE: "true"
-      CORE_API_AUTH_USERNAME: sal-agency
-      CORE_API_AUTH_PASSWORD: ${SAL_RESTREAMER_PASSWORD:-${SAL_MEDIA_AUTH_KEY}}
-      CORE_FFMPEG_ACCESS_OUTPUT_ALLOW: ^rtmps?://
-    volumes:
       - ./SAL DATA/SAL Video/restreamer-config:/core/config
       - ./SAL DATA/SAL Video/restreamer-data:/core/data
+      - ./VERSION:/app/VERSION:ro
 
   # ----------------------------------------------------------------------------
-  # 7. SAL Music (Musik- & Artist-Plattform) + eigene PostgreSQL-DB
+  # 7. SAL Music (Musik- & Artist-Plattform – nutzt zentrale DB 'salmusic')
   # ----------------------------------------------------------------------------
-  sal-music-db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: salmusic
-      POSTGRES_USER: salmusic
-      POSTGRES_PASSWORD: ${SAL_MUSIC_DB_PASSWORD:?Set SAL_MUSIC_DB_PASSWORD}
-    volumes:
-      - ./SAL DATA/SAL Music/DB:/var/lib/postgresql/data
-    networks:
-      default:
-        aliases: [music-db]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U salmusic -d salmusic"]
-      interval: 5s
-      timeout: 5s
-      retries: 15
-
   sal-music:
     build: ./SAL Music
     restart: unless-stopped
     depends_on:
-      sal-music-db:
+      database:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+psycopg://salmusic:${SAL_MUSIC_DB_PASSWORD:?Set SAL_MUSIC_DB_PASSWORD}@sal-music-db/salmusic
+      DATABASE_URL: postgresql+psycopg://agency:${SAL_DB_PASSWORD:?Set SAL_DB_PASSWORD}@database:5432/salmusic
       SESSION_SECRET: ${SAL_MUSIC_SESSION_SECRET:-${SAL_SESSION_SECRET}}
       SAL_ADMIN_USERNAME: ${SAL_ADMIN_USERNAME:-admin}
       SAL_ADMIN_PASSWORD: ${SAL_INITIAL_ADMIN_PASSWORD:?Set SAL_INITIAL_ADMIN_PASSWORD}
@@ -306,43 +269,25 @@ services:
       - ./VERSION:/app/VERSION:ro
 
   # ----------------------------------------------------------------------------
-  # 8. SAL Social (Soziales Netzwerk & Fanpages) + eigene PostgreSQL-DB
+  # 8. SAL Social (Soziales Netzwerk & Fanpages – nutzt zentrale DB 'salsocial')
   # ----------------------------------------------------------------------------
-  sal-social-db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: salsocial
-      POSTGRES_USER: salsocial
-      POSTGRES_PASSWORD: ${SAL_SOCIAL_DB_PASSWORD:?Set SAL_SOCIAL_DB_PASSWORD}
-    volumes:
-      - ./SAL DATA/SAL Social/DB:/var/lib/postgresql/data
-    networks:
-      social-private:
-        aliases: [db]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U salsocial -d salsocial"]
-      interval: 5s
-      timeout: 5s
-      retries: 15
-
   sal-social:
     build: ./SAL Social
     restart: unless-stopped
     depends_on:
-      sal-social-db:
+      database:
         condition: service_healthy
     environment:
       POSTGRES_DB: salsocial
-      POSTGRES_USER: salsocial
-      POSTGRES_PASSWORD: ${SAL_SOCIAL_DB_PASSWORD:?Set SAL_SOCIAL_DB_PASSWORD}
-      DATABASE_URL: postgresql+psycopg2://salsocial:${SAL_SOCIAL_DB_PASSWORD:?Set SAL_SOCIAL_DB_PASSWORD}@sal-social-db/salsocial
+      POSTGRES_USER: agency
+      POSTGRES_PASSWORD: ${SAL_DB_PASSWORD:?Set SAL_DB_PASSWORD}
+      DATABASE_URL: postgresql+psycopg2://agency:${SAL_DB_PASSWORD:?Set SAL_DB_PASSWORD}@database:5432/salsocial
       SECRET_KEY: ${SAL_SOCIAL_SECRET_KEY:-${SAL_SESSION_SECRET}}
       SAL_ADMIN_USERNAME: ${SAL_ADMIN_USERNAME:-admin}
       ADMIN_INITIAL_PASS: ${SAL_INITIAL_ADMIN_PASSWORD:?Set SAL_INITIAL_ADMIN_PASSWORD}
       SAL_SUITE_SSO_SECRET: ${SAL_SUITE_SSO_SECRET:-${SAL_SESSION_SECRET}}
       SAL_SUITE_URL: ${SAL_PUBLIC_URL:?Set SAL_PUBLIC_URL}
-      SAL_SOCIAL_DB_HOST: sal-social-db
+      SAL_SOCIAL_DB_HOST: database
       SAL_MUSIC_API_URL: http://sal-music:8000
       SAL_VIDEO_INTERNAL_URL: http://sal-videos:8000
       SAL_MUSIC_API_KEY: ${SAL_MUSIC_API_KEY:-${SAL_SESSION_SECRET}}
@@ -357,31 +302,13 @@ services:
       - social-private
 
   # ----------------------------------------------------------------------------
-  # 9. SAL Chat (Echtzeit-Chat-Plattform) + eigene PostgreSQL-DB
+  # 9. SAL Chat (Echtzeit-Chat-Plattform – nutzt zentrale DB 'salchat')
   # ----------------------------------------------------------------------------
-  sal-chat-db:
-    image: postgres:17-alpine
-    restart: unless-stopped
-    networks:
-      - chat-private
-    environment:
-      POSTGRES_DB: salchat
-      POSTGRES_USER: salchat
-      POSTGRES_PASSWORD: ${SAL_CHAT_DB_PASSWORD:?Set SAL_CHAT_DB_PASSWORD}
-    volumes:
-      - ./SAL DATA/SAL Chat/DB:/var/lib/postgresql/data
-      - ./SAL Chat/schema.sql:/docker-entrypoint-initdb.d/001.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U salchat -d salchat"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
   sal-chat:
     build: ./SAL Chat
     restart: unless-stopped
     depends_on:
-      sal-chat-db:
+      database:
         condition: service_healthy
     networks:
       chat-private:
@@ -390,8 +317,10 @@ services:
         aliases:
           - sal-chat-python
     environment:
-      CHAT_DB_HOST: sal-chat-db
-      CHAT_DB_PASSWORD: ${SAL_CHAT_DB_PASSWORD:?Set SAL_CHAT_DB_PASSWORD}
+      CHAT_DB_HOST: database
+      CHAT_DB_NAME: salchat
+      CHAT_DB_USER: agency
+      CHAT_DB_PASSWORD: ${SAL_DB_PASSWORD:?Set SAL_DB_PASSWORD}
       CHAT_INVITE: ${SAL_CHAT_INVITE:-SAL-SUITE-TEST}
       SUITE_PUBLIC_URL: ${SAL_PUBLIC_URL:?Set SAL_PUBLIC_URL}
       SAL_SUITE_INTERNAL_URL: http://suite:8081

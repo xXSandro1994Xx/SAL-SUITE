@@ -398,6 +398,10 @@ def install_license_client(
         is_ok = "Verbunden" in last_status or "Hauptinstanz" in last_status
         return JSONResponse({"ok": is_ok, "last_error": "" if is_ok else last_status, "last_status": last_status, "licensed": bool(state.get("licensed"))})
 
+    @app.get("/api/license/v1/ping")
+    def license_client_ping():
+        return {"ok": True, "service": "sal-license-client", "version": read_suite_version()}
+
     @app.post("/api/license/v1/push")
     async def receive_license_push(request: Request, db=Depends(get_db)):
         """Empfängt Sofort-Updates (Sperre, Wartung, Broadcast-Banner) direkt vom Lizenz-Server."""
@@ -407,6 +411,8 @@ def install_license_client(
         if not expected or not hmac.compare_digest(expected, provided):
             raise HTTPException(403, "Ungültiges Push-Token.")
         payload = await request.json()
+        if payload.get("ping"):
+            return {"ok": True, "pong": True, "version": read_suite_version()}
         for k in ("blocked", "force_footer", "security_maintenance", "allow_admin_backend"):
             if k in payload:
                 state[k] = bool(payload[k])

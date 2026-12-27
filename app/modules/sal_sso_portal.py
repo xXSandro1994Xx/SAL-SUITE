@@ -189,18 +189,100 @@ def _describe_return_target(return_to: str) -> str:
     return "SAL Plattform"
 
 
+def _render_sso_app_downloads_section() -> str:
+    """Zeigt Nutzern automatisch die neuesten App-Versionen aus /app/app-downloads/ zum Download an."""
+    from pathlib import Path as _P
+    dl_dir = _P("/app/app-downloads")
+    if not dl_dir.is_dir():
+        return ""
+    apps_list = []
+    mf = dl_dir / "manifest.json"
+    if mf.is_file():
+        try:
+            data = json.loads(mf.read_text(encoding="utf-8"))
+            for a in (data.get("apps") or {}).values():
+                cur = a.get("current") or {}
+                fn = str(cur.get("filename") or "")
+                if fn and (dl_dir / fn).is_file():
+                    apps_list.append({
+                        "name": str(a.get("name") or fn),
+                        "platform": str(a.get("platform") or "App"),
+                        "version": str(cur.get("version") or ""),
+                        "filename": fn,
+                        "changelog": str(cur.get("changelog") or ""),
+                    })
+        except Exception:
+            pass
+    if not apps_list:
+        for fp in sorted(dl_dir.iterdir()):
+            if fp.is_file() and fp.name not in ("manifest.json", ".gitkeep") and not fp.name.startswith("."):
+                ext = fp.suffix.lower()
+                plat = "Android" if ext == ".apk" else ("Windows" if ext in (".exe", ".msi") else "App")
+                apps_list.append({
+                    "name": fp.stem.replace("-", " ").replace("_", " "),
+                    "platform": plat,
+                    "version": "",
+                    "filename": fp.name,
+                    "changelog": "",
+                })
+    if not apps_list:
+        return ""
+    pub = backend_origin().rstrip("/")
+    cards = []
+    for a in apps_list:
+        ico = "🤖" if "android" in a["platform"].lower() else ("🪟" if "windows" in a["platform"].lower() else "📱")
+        ver_b = f' · v{html.escape(a["version"])}' if a["version"] else ""
+        chg = f'<div class="muted" style="font-size:12px;margin-top:4px;">{html.escape(a["changelog"])}</div>' if a["changelog"] else ""
+        href = f'{pub}/app-downloads/{urllib.parse.quote(a["filename"])}'
+        cards.append(
+            f'<a class="app-card" href="{html.escape(href)}" download>'
+            f'<div class="app-head"><span class="app-ico">{ico}</span><span class="app-badge">{html.escape(a["platform"])}{ver_b}</span></div>'
+            f'<div class="app-name">{html.escape(a["name"])}</div>'
+            f'<div class="app-desc">Neueste Version direkt herunterladen ({html.escape(a["filename"])})</div>'
+            f'{chg}'
+            f'<div class="app-status is-ok">⬇️ Jetzt herunterladen</div>'
+            f'</a>'
+        )
+    return (
+        '<section class="sso-card" style="margin-top:18px;">'
+        '<h2>📱 SAL Apps &amp; Clients (Neueste Versionen)</h2>'
+        '<div class="muted" style="margin-bottom:14px;">Lade dir die aktuellsten nativen Apps für Android &amp; Windows direkt herunter.</div>'
+        f'<div class="grid-apps">{"".join(cards)}</div>'
+        '</section>'
+    )
+
+
 def _platform_cards(primary_domains: dict, user_role: str) -> list[dict]:
-    pub = backend_origin()
-    chat_url = (os.getenv("CHAT_PUBLIC_URL") or "https://chat.sal-sys.de").strip().rstrip("/") + "/"
-    video_base = ("https://" + primary_domains["video"]) if primary_domains.get("video") else (pub + "/SALVideos")
-    music_base = ("https://" + primary_domains["music"]) if primary_domains.get("music") else (pub + "/SALMUSIC")
-    social_base = ("https://" + primary_domains["social"]) if primary_domains.get("social") else (pub + "/SALSocial")
-    cloud_base = ("https://" + primary_domains["cloud"]) if primary_domains.get("cloud") else (pub + "/SALCloud")
-    photos_base = ("https://" + primary_domains["pictures"]) if primary_domains.get("pictures") else (pub + "/SALPictures")
-    rdp_base = (os.getenv("SAL_RDP_URL") or "https://rdp.sal-sys.de").strip().rstrip("/")
-    backend_base = (os.getenv("SAL_BACKEND_PUBLIC_URL") or (pub + "/SALBackend")).strip().rstrip("/")
-    artist_base = (os.getenv("SAL_ARTIST_PUBLIC_URL") or (pub + "/SALArtist")).strip().rstrip("/")
-    git_base = (os.getenv("SAL_GIT_PUBLIC_URL") or (pub + "/GIT")).strip().rstrip("/")
+    pub = backend_origin().rstrip("/")
+    parsed_pub = urllib.parse.urlsplit(pub)
+    pub_scheme = parsed_pub.scheme or "https"
+    pub_host = (parsed_pub.hostname or "").lower()
+    if pub_host.startswith("www."):
+        pub_host = pub_host[4:]
+    pub_port = f":{parsed_pub.port}" if parsed_pub.port else ""
+    is_real_domain = bool(pub_host and "." in pub_host and not re.fullmatch(r"[0-9.]+", pub_host))
+
+    def _sub_or_path(sub: str, path_fallback: str, env_key: str = "", dom_key: str = "") -> str:
+        if dom_key and primary_domains.get(dom_key):
+            return f"{pub_scheme}://{primary_domains[dom_key]}".rstrip("/")
+        if env_key:
+            env_val = (os.getenv(env_key) or "").strip().rstrip("/")
+            if env_val:
+                return env_val
+        if is_real_domain:
+            return f"{pub_scheme}://{sub}.{pub_host}{pub_port}"
+        return f"{pub}{path_fallback}"
+
+    chat_url = _sub_or_path("chat", "/SALChat", "CHAT_PUBLIC_URL") + "/"
+    video_base = _sub_or_path("videos", "/SALVideos", "SAL_VIDEO_PUBLIC_URL", "video")
+    music_base = _sub_or_path("music", "/SALMUSIC", "SAL_MUSIC_PUBLIC_URL", "music")
+    social_base = _sub_or_path("social", "/SALSocial", "SAL_SOCIAL_PUBLIC_URL", "social")
+    cloud_base = _sub_or_path("cloud", "/SALCloud", "SAL_CLOUD_PUBLIC_URL", "cloud")
+    photos_base = _sub_or_path("photos", "/SALPictures", "SAL_PHOTOS_PUBLIC_URL", "pictures")
+    rdp_base = _sub_or_path("rdp", "/SALRDP", "SAL_RDP_URL")
+    backend_base = _sub_or_path("backend", "/SALBackend", "SAL_BACKEND_PUBLIC_URL")
+    artist_base = _sub_or_path("artist", "/SALArtist", "SAL_ARTIST_PUBLIC_URL")
+    git_base = _sub_or_path("git", "/GIT", "SAL_GIT_PUBLIC_URL", "git")
 
     cards = [
         {
@@ -1399,6 +1481,7 @@ def install_sso_portal(
           </div>
           <div class="grid-apps">{cards_html}</div>
         </section>
+        {_render_sso_app_downloads_section()}
       </div>
 
       <div class="sso-tab-panel {"is-active" if active_tab == "profile" else ""}" data-sso-panel="profile" role="tabpanel">

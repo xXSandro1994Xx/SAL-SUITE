@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -52,6 +53,15 @@ _IMMICH_META_CACHE: Dict[tuple, tuple[float, List[Dict[str, Any]]]] = {}
 _IMMICH_META_TTL = 60.0
 _IMMICH_SYNC_CLIENT: Optional[httpx.Client] = None
 _IMMICH_ASYNC_CLIENT: Optional[httpx.AsyncClient] = None
+_IMMICH_THUMB_SEM: Optional[asyncio.Semaphore] = None
+_LOCAL_MEDIA_CACHE: Dict[int, tuple[float, Dict[str, Any]]] = {}
+
+
+def _get_immich_sem() -> asyncio.Semaphore:
+    global _IMMICH_THUMB_SEM
+    if _IMMICH_THUMB_SEM is None:
+        _IMMICH_THUMB_SEM = asyncio.Semaphore(8)
+    return _IMMICH_THUMB_SEM
 
 
 def _get_immich_sync_client() -> httpx.Client:
@@ -84,7 +94,18 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
 VIDEO_EXTS = {".mp4", ".webm", ".mov", ".m4v", ".ogv"}
 
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, connect_args=connect_args)
+if DATABASE_URL.startswith("sqlite"):
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True, connect_args=connect_args)
+else:
+    engine = create_engine(
+        DATABASE_URL,
+        pool_pre_ping=True,
+        pool_size=10,
+        max_overflow=20,
+        pool_recycle=300,
+        pool_timeout=30,
+        connect_args=connect_args,
+    )
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
@@ -476,6 +497,31 @@ def _load_integrations(db: Session, owner_key: str) -> Dict[str, Any]:
     return cfg
 
 
+_AUTH_INT_CACHE: Dict[str, tuple[float, Dict[str, Any], Dict[str, Any]]] = {}
+
+
+def _resolve_user_and_integrations_cached(request: Request) -> tuple[Dict[str, Any], Dict[str, Any]]:
+    """Cached Auth + Integrations-Lookup (60s TTL) ohne gehaltene DB-Verbindung bei Bild-/Thumbnail-Streams."""
+    raw_cookie = request.cookies.get("sal_pictures_session") or request.cookies.get("session") or ""
+    ck = hashlib.sha256(raw_cookie.encode("utf-8")).hexdigest()[:24] if raw_cookie else ""
+    now = time.time()
+    if ck:
+        hit = _AUTH_INT_CACHE.get(ck)
+        if hit and (now - hit[0]) < 60.0:
+            return hit[1], hit[2]
+    db = SessionLocal()
+    try:
+        user = _require_user(request, db)
+        cfg = _load_integrations(db, user["owner_key"])
+    finally:
+        db.close()
+    if ck:
+        if len(_AUTH_INT_CACHE) > 200:
+            _AUTH_INT_CACHE.clear()
+        _AUTH_INT_CACHE[ck] = (now, user, cfg)
+    return user, cfg
+
+
 def _save_integrations(db: Session, owner_key: str, cfg: Dict[str, Any]) -> None:
     key = f"integrations:{owner_key}"
     raw = json.dumps(cfg, ensure_ascii=False)
@@ -486,6 +532,7 @@ def _save_integrations(db: Session, owner_key: str, cfg: Dict[str, Any]) -> None
     else:
         db.add(PicturesSetting(key=key, value=raw, updated_at=datetime.now()))
     db.commit()
+    _AUTH_INT_CACHE.clear()
 
 
 def _encode_rel_token(rel_posix: str) -> str:
@@ -1070,34 +1117,60 @@ async def api_upload(
     return JSONResponse({"ok": True, "target": "local", "items": created})
 
 
+def _get_local_media_cached(media_id: int) -> Optional[Dict[str, Any]]:
+    now = time.time()
+    hit = _LOCAL_MEDIA_CACHE.get(media_id)
+    if hit and (now - hit[0]) < 60.0:
+        return hit[1]
+    db = SessionLocal()
+    try:
+        rec = db.get(PicturesMedia, media_id)
+        if not rec:
+            return None
+        info = {
+            "id": int(rec.id),
+            "owner": str(rec.owner),
+            "rel_path": str(rec.rel_path),
+            "thumb_name": str(rec.thumb_name or ""),
+            "mime_type": str(rec.mime_type or "application/octet-stream"),
+            "filename": str(rec.filename or "media.bin"),
+        }
+    finally:
+        db.close()
+    if len(_LOCAL_MEDIA_CACHE) > 2000:
+        _LOCAL_MEDIA_CACHE.clear()
+    _LOCAL_MEDIA_CACHE[media_id] = (now, info)
+    return info
+
+
 @app.get("/api/media/{media_id}/file")
-def api_media_file(media_id: int, request: Request, download: int = 0, db: Session = Depends(get_db)):
-    user = _require_user(request, db)
-    rec = db.get(PicturesMedia, media_id)
-    if not rec or (user.get("role") != "admin" and rec.owner not in (user["username"], user["owner_key"])):
+def api_media_file(media_id: int, request: Request, download: int = 0):
+    user, _ = _resolve_user_and_integrations_cached(request)
+    rec = _get_local_media_cached(media_id)
+    if not rec or (user.get("role") != "admin" and rec["owner"] not in (user["username"], user["owner_key"])):
         raise HTTPException(404, "Medium nicht gefunden.")
-    p = PICTURES_DIR / rec.rel_path
+    p = PICTURES_DIR / rec["rel_path"]
     if not p.is_file():
         raise HTTPException(404, "Datei fehlt auf dem Datenträger.")
     if download:
-        return FileResponse(str(p), filename=rec.filename)
-    return FileResponse(str(p), media_type=rec.mime_type)
+        return FileResponse(str(p), filename=rec["filename"])
+    return FileResponse(str(p), media_type=rec["mime_type"], headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.get("/api/media/{media_id}/thumb")
-def api_media_thumb(media_id: int, request: Request, db: Session = Depends(get_db)):
-    user = _require_user(request, db)
-    rec = db.get(PicturesMedia, media_id)
-    if not rec or (user.get("role") != "admin" and rec.owner not in (user["username"], user["owner_key"])):
+def api_media_thumb(media_id: int, request: Request):
+    user, _ = _resolve_user_and_integrations_cached(request)
+    rec = _get_local_media_cached(media_id)
+    if not rec or (user.get("role") != "admin" and rec["owner"] not in (user["username"], user["owner_key"])):
         raise HTTPException(404, "Medium nicht gefunden.")
-    if rec.thumb_name:
-        tp = THUMBS_DIR / rec.thumb_name
+    if rec["thumb_name"]:
+        tp = THUMBS_DIR / rec["thumb_name"]
         if tp.is_file():
-            return FileResponse(str(tp), media_type="image/jpeg")
-    p = PICTURES_DIR / rec.rel_path
+            return FileResponse(str(tp), media_type="image/jpeg", headers={"Cache-Control": "private, max-age=604800, immutable"})
+    p = PICTURES_DIR / rec["rel_path"]
     if not p.is_file():
         raise HTTPException(404, "Datei fehlt.")
-    return FileResponse(str(p), media_type=rec.mime_type)
+    return FileResponse(str(p), media_type=rec["mime_type"], headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.post("/api/media/{media_id}/favorite")
@@ -1291,9 +1364,8 @@ async def api_test_homeserver(request: Request, db: Session = Depends(get_db)):
 
 
 @app.get("/api/immich/assets/{asset_id}/thumb")
-async def api_immich_thumb(asset_id: str, request: Request, db: Session = Depends(get_db)):
-    user = _require_user(request, db)
-    cfg = _load_integrations(db, user["owner_key"])
+async def api_immich_thumb(asset_id: str, request: Request):
+    user, cfg = _resolve_user_and_integrations_cached(request)
     base = str(cfg.get("immich_url") or "").strip().rstrip("/")
     key = str(cfg.get("immich_api_key") or "").strip()
     if not base or not key:
@@ -1311,9 +1383,19 @@ async def api_immich_thumb(asset_id: str, request: Request, db: Session = Depend
         )
 
     client = _get_immich_async_client()
-    r = await client.get(f"{base}/api/assets/{urllib.parse.quote(asset_id)}/thumbnail?size=thumbnail", headers={"x-api-key": key})
-    if r.status_code != 200:
-        raise HTTPException(r.status_code, "Immich Thumbnail nicht verfügbar.")
+    url = f"{base}/api/assets/{urllib.parse.quote(asset_id)}/thumbnail?size=thumbnail"
+    async with _get_immich_sem():
+        r = None
+        for attempt in range(2):
+            try:
+                r = await client.get(url, headers={"x-api-key": key})
+                break
+            except Exception as exc:
+                if attempt == 1:
+                    raise HTTPException(502, f"Immich Thumbnail nicht erreichbar: {exc}")
+                await asyncio.sleep(0.25)
+    if not r or r.status_code != 200:
+        raise HTTPException(r.status_code if r else 502, "Immich Thumbnail nicht verfügbar.")
     ct = r.headers.get("content-type", "image/webp")
     try:
         cache_bin.write_bytes(r.content)
@@ -1324,9 +1406,8 @@ async def api_immich_thumb(asset_id: str, request: Request, db: Session = Depend
 
 
 @app.get("/api/immich/assets/{asset_id}/file")
-async def api_immich_file(asset_id: str, request: Request, download: int = 0, kind: str = "", db: Session = Depends(get_db)):
-    user = _require_user(request, db)
-    cfg = _load_integrations(db, user["owner_key"])
+async def api_immich_file(asset_id: str, request: Request, download: int = 0, kind: str = ""):
+    user, cfg = _resolve_user_and_integrations_cached(request)
     base = str(cfg.get("immich_url") or "").strip().rstrip("/")
     key = str(cfg.get("immich_api_key") or "").strip()
     if not base or not key:
@@ -1392,40 +1473,41 @@ async def api_immich_file(asset_id: str, request: Request, download: int = 0, ki
 
 
 @app.get("/api/homeserver/assets/{token}/thumb")
-async def api_homeserver_thumb(token: str, request: Request, db: Session = Depends(get_db)):
-    user = _require_user(request, db)
-    cfg = _load_integrations(db, user["owner_key"])
+async def api_homeserver_thumb(token: str, request: Request):
+    user, cfg = _resolve_user_and_integrations_cached(request)
     base = str(cfg.get("homeserver_url") or "").strip().rstrip("/")
     key = str(cfg.get("homeserver_api_key") or "").strip()
     if not base or not key:
         raise HTTPException(404, "Home-Server nicht konfiguriert.")
-    async with httpx.AsyncClient(timeout=20.0) as client:
+    client = _get_immich_async_client()
+    try:
         r = await client.get(f"{base}/api/node/media/{urllib.parse.quote(token)}/thumb", headers={"X-SAL-Node-Key": key})
-        if r.status_code != 200:
-            raise HTTPException(r.status_code, "Home-Server Thumbnail nicht verfügbar.")
-        return Response(content=r.content, media_type=r.headers.get("content-type", "image/jpeg"), headers={"Cache-Control": "private, max-age=3600"})
+    except Exception as exc:
+        raise HTTPException(502, f"Home-Server Thumbnail nicht erreichbar: {exc}")
+    if r.status_code != 200:
+        raise HTTPException(r.status_code, "Home-Server Thumbnail nicht verfügbar.")
+    return Response(content=r.content, media_type=r.headers.get("content-type", "image/jpeg"), headers={"Cache-Control": "private, max-age=3600"})
 
 
 @app.get("/api/homeserver/assets/{token}/file")
-async def api_homeserver_file(token: str, request: Request, download: int = 0, db: Session = Depends(get_db)):
-    user = _require_user(request, db)
-    cfg = _load_integrations(db, user["owner_key"])
+async def api_homeserver_file(token: str, request: Request, download: int = 0):
+    user, cfg = _resolve_user_and_integrations_cached(request)
     base = str(cfg.get("homeserver_url") or "").strip().rstrip("/")
     key = str(cfg.get("homeserver_api_key") or "").strip()
     if not base or not key:
         raise HTTPException(404, "Home-Server nicht konfiguriert.")
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        r = await client.get(
-            f"{base}/api/node/media/{urllib.parse.quote(token)}/file",
-            params={"download": download},
-            headers={"X-SAL-Node-Key": key},
-        )
-        if r.status_code != 200:
-            raise HTTPException(r.status_code, "Home-Server Datei nicht verfügbar.")
-        headers = {"Cache-Control": "private, max-age=300"}
-        if r.headers.get("content-disposition"):
-            headers["Content-Disposition"] = r.headers["content-disposition"]
-        return Response(content=r.content, media_type=r.headers.get("content-type", "application/octet-stream"), headers=headers)
+    client = _get_immich_async_client()
+    r = await client.get(
+        f"{base}/api/node/media/{urllib.parse.quote(token)}/file",
+        params={"download": download},
+        headers={"X-SAL-Node-Key": key},
+    )
+    if r.status_code != 200:
+        raise HTTPException(r.status_code, "Home-Server Datei nicht verfügbar.")
+    headers = {"Cache-Control": "private, max-age=300"}
+    if r.headers.get("content-disposition"):
+        headers["Content-Disposition"] = r.headers["content-disposition"]
+    return Response(content=r.content, media_type=r.headers.get("content-type", "application/octet-stream"), headers=headers)
 
 
 @app.delete("/api/homeserver/assets/{token}")

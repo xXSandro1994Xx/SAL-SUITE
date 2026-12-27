@@ -119,6 +119,7 @@ DEFAULT_SEO_CONFIG: Dict[str, Any] = {
     "hub_avatar_url": "",
     "hub_links": DEFAULT_HUB_LINKS,
     "internal_linking_enabled": False,
+    "universe_footer_enabled": False,
     "related_links_title": "Mehr aus dem SAL Universum",
     "google_site_verification": "",
     "bing_site_verification": "",
@@ -270,6 +271,7 @@ def merge_seo_config(
     cfg["hub_links"] = clean_links
 
     cfg["internal_linking_enabled"] = _clean_bool(cfg.get("internal_linking_enabled"), False)
+    cfg["universe_footer_enabled"] = _clean_bool(cfg.get("universe_footer_enabled"), False)
     cfg["related_links_title"] = _clean_str(cfg.get("related_links_title"), 120) or "Mehr aus dem SAL Universum"
 
     cfg["google_site_verification"] = _clean_str(cfg.get("google_site_verification"), 200)
@@ -803,7 +805,7 @@ def build_seo_head_html(
 
 
 def render_related_links_html(config: Dict[str, Any], current_base_url: str = "") -> str:
-    if not config.get("enabled", True) or not config.get("internal_linking_enabled", False):
+    if not config.get("enabled", True) or not config.get("universe_footer_enabled", False):
         return ""
     links = config.get("hub_links") or []
     if not links:
@@ -1583,7 +1585,7 @@ font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#cbd5e1;overflo
     <h3>5. Interne Verlinkung &amp; Zentrale Hub-Seite (/hub für TikTok &amp; YouTube Bio)</h3>
     <div style="display:flex;gap:18px;flex-wrap:wrap">
       <label class="sal-seo-check"><input type="checkbox" name="hub_enabled"> Zentrale Hub-Seite unter /hub aktivieren</label>
-      <label class="sal-seo-check"><input type="checkbox" name="internal_linking_enabled"> Plattform-übergreifende Verlinkungs-Leiste anzeigen</label>
+      <label class="sal-seo-check"><input type="checkbox" name="universe_footer_enabled"> Plattform-übergreifende Verlinkungs-Leiste anzeigen</label>
     </div>
     <div class="sal-seo-grid" style="margin-top:10px">
       <div class="sal-seo-field"><label>Hub-Titel</label><input type="text" name="hub_title"></div>

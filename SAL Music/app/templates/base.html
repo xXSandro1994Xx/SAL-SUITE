@@ -100,15 +100,12 @@
   <main>
     {% block content %}{% endblock %}
   </main>
-  <footer>
-    <span>{{ site_footer }} · <strong>v{{ suite_version|default('2.0.0') }}</strong></span>
+  <footer style="display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 16px 4px;margin-top:24px;font-size:13px;">
+    <a href="/roadmap" data-site-info="roadmap">Roadmap</a>
+    <a href="/changelog" data-site-info="changelog">Changelog</a>
     <a href="/agb" data-site-info="agb">AGB</a>
     <a href="/datenschutz" data-site-info="datenschutz">Datenschutzerklärung</a>
     <a href="/impressum" data-site-info="impressum">Impressum</a>
-    <a href="/changelog" data-site-info="changelog">Changelog</a>
-    <a href="/roadmap" data-site-info="roadmap">Roadmap</a>
-    {% if footer_settings and footer_settings.github_url %}<a href="{{ footer_settings.github_url }}" target="_blank" rel="noopener noreferrer">GitHub</a>{% endif %}
-    {% if footer_settings and footer_settings.donation_url %}<a href="{{ footer_settings.donation_url }}" target="_blank" rel="noopener noreferrer">Spende mir einen Kaffee</a>{% endif %}
   </footer>
   <dialog id="site-info-dialog" class="about-dialog">
     <div class="dialog-heading"><h2 id="site-info-title"></h2><button type="button" class="secondary" data-close-site-info aria-label="Schließen">✕</button></div>

@@ -74,13 +74,12 @@
         <button type="button" class="nav-btn" data-route="contacts">👥 Adressbuch</button>
         <button type="button" class="nav-btn" data-route="notes">📝 Notizen</button>
         <button type="button" class="nav-btn" data-route="tasks">✅ Aufgaben</button>
-        <button type="button" class="nav-btn" data-route="sign">✍️ Signieren</button>
         <button type="button" class="nav-btn" data-route="forms">📋 Formulare</button>
         <button type="button" class="nav-btn" data-route="passwords">🔐 Passwörter</button>
         <hr style="border:0;border-top:1px solid var(--border);margin:6px 0">
         <a class="nav-btn" id="picturesLink" href="/SALPictures/" target="_blank" rel="noopener">🖼️ SAL Pictures ↗</a>
         <button type="button" class="nav-btn" id="leftAdminNav" data-route="admin" hidden>🛡️ Admin-Menü</button>
-        <a class="nav-btn" id="backendLink" href="https://example.local/?tab=cloud" target="_blank" rel="noopener">🏢 SAL Backend ↗</a>
+        <a class="nav-btn" id="backendLink" href="https://sal-sys.de/?tab=cloud" target="_blank" rel="noopener">🏢 SAL Backend ↗</a>
         <div class="storage-box">
           <div style="display:flex;justify-content:space-between"><strong>Speicher</strong><span id="storageCount">0 Dateien</span></div>
           <div class="storage-bar"><div id="storageBarFill"></div></div>
@@ -340,19 +339,19 @@
           </div>
         </section>
 
-        <!-- FORMS VIEW (DocuSeal-Style) -->
+        <!-- FORMS VIEW (SAL Forms + optionale digitale Signatur & PDF-Zertifikat) -->
         <section id="viewForms" hidden>
           <div class="toolbar">
-            <h2 style="margin:0">📋 Ausführliche Formulare &amp; Verträge</h2>
+            <h2 style="margin:0">📋 Formulare (Forms)</h2>
             <button type="button" class="btn sm" id="refreshFormsBtn">🔄 Aktualisieren</button>
           </div>
           <div class="split-2">
             <div class="card">
-              <h3>➕ Neues Formular / Vertragsvorlage</h3>
+              <h3>➕ Neues Formular erstellen</h3>
               <form id="formCreateForm" style="display:grid;gap:8px">
-                <label class="field">Formular-Titel <input id="fcTitle" maxlength="200" placeholder="z. B. Künstler-Aufnahmevertrag" required></label>
-                <label class="field">Kurzbeschreibung <input id="fcDesc" maxlength="400" placeholder="Bitte vollständig ausfüllen &amp; unterschreiben"></label>
-                <label class="field">Vertrags- / Hinweistext <textarea id="fcBody" rows="4" placeholder="Ausführlicher Vertragstext oder AGB …"></textarea></label>
+                <label class="field">Formular-Titel <input id="fcTitle" maxlength="200" placeholder="z. B. Anmeldung, Umfrage oder Vertrag" required></label>
+                <label class="field">Kurzbeschreibung <input id="fcDesc" maxlength="400" placeholder="Bitte vollständig ausfüllen"></label>
+                <label class="field">Hinweistext / Beschreibung (optional) <textarea id="fcBody" rows="4" placeholder="Zusätzliche Informationen, Bedingungen oder Hinweise …"></textarea></label>
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
                     <strong style="font-size:13px">Formularfelder</strong>
@@ -361,7 +360,7 @@
                   <div id="fcFieldsBuilder" style="display:grid;gap:6px"></div>
                 </div>
                 <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0">
-                  <input type="checkbox" id="fcRequireSig" checked style="width:auto"> Digitale Unterschrift erforderlich
+                  <input type="checkbox" id="fcRequireSig" style="width:auto"> ✍️ Zusatzoption: Digitale Signatur aktivieren (PDF-Export mit digitalem Zertifikat)
                 </label>
                 <button type="submit" class="btn primary">📋 Formular erstellen</button>
               </form>
@@ -422,7 +421,7 @@
               <div class="card">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
                   <h3 style="margin:0">🔗 Verknüpfte Kanäle im SAL-Netzwerk</h3>
-                  <a id="peSsoManageLink" class="btn sm" href="https://example.local/" target="_blank" rel="noopener">SSO öffnen ↗</a>
+                  <a id="peSsoManageLink" class="btn sm" href="https://sso.sal-sys.de/" target="_blank" rel="noopener">SSO öffnen ↗</a>
                 </div>
                 <p style="margin:0 0 12px;font-size:12.5px;color:var(--muted)">Verbundene Kanäle, Künstlerprofile &amp; Fanpages werden hier angezeigt. Nicht verbundene Plattformen kannst du direkt verknüpfen.</p>
                 <div id="peSalNetworkList" style="display:grid;gap:10px"></div>
@@ -432,7 +431,7 @@
               <h3>📝 Profildaten &amp; Social-Media-Links</h3>
               <form id="profileEditForm">
                 <label class="field">Anzeigename <input id="peDisplayName" maxlength="80" placeholder="Dein Anzeigename"></label>
-                <label class="field">E-Mail <input id="peEmail" type="email" maxlength="320" placeholder="admin@example.local"></label>
+                <label class="field">E-Mail <input id="peEmail" type="email" maxlength="320" placeholder="name@sal-sys.de"></label>
                 <label class="field">Kurz-Bio <textarea id="peBio" rows="2" maxlength="280" placeholder="Kurze Vorstellung (max. 280 Zeichen)"></textarea></label>
                 <label class="field">Über mich <textarea id="peAboutMe" rows="4" maxlength="4000" placeholder="Ausführliche Beschreibung über dich …"></textarea></label>
                 <label class="field">Meine Geschichte <textarea id="peMyStory" rows="4" maxlength="8000" placeholder="Deine Geschichte, Werdegang oder Projekte …"></textarea></label>
@@ -582,7 +581,7 @@
           <div id="admPaneMail" class="card" hidden>
             <h3>📧 SMTP / Mail-Einstellungen</h3>
             <form id="admMailForm" style="max-width:560px">
-              <label class="field">SMTP-Server (Host) <input id="admSmtpHost" placeholder="example.local"></label>
+              <label class="field">SMTP-Server (Host) <input id="admSmtpHost" placeholder="mail.sal-sys.de"></label>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
                 <label class="field">Port <input id="admSmtpPort" type="number" value="587"></label>
                 <label class="field">Verschlüsselung
@@ -593,7 +592,7 @@
                   </select>
                 </label>
               </div>
-              <label class="field">Absender-Adresse (From) <input id="admSmtpFrom" placeholder="admin@example.local"></label>
+              <label class="field">Absender-Adresse (From) <input id="admSmtpFrom" placeholder="cloud@sal-sys.de"></label>
               <label class="field">Benutzername <input id="admSmtpUser"></label>
               <label class="field">Passwort <input id="admSmtpPass" type="password" placeholder="Leer lassen, um bestehendes zu behalten"></label>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
@@ -678,7 +677,7 @@
           <div class="chat-head">
             <span>💬 SAL Chat</span>
             <div style="display:flex;gap:5px">
-              <a id="chatPopoutLink" class="btn sm" href="https://example.local" target="_blank" rel="noopener" title="In neuem Tab öffnen">↗</a>
+              <a id="chatPopoutLink" class="btn sm" href="https://chat.sal-sys.de" target="_blank" rel="noopener" title="In neuem Tab öffnen">↗</a>
               <button type="button" class="btn sm" id="chatCloseBtn">✕</button>
             </div>
           </div>

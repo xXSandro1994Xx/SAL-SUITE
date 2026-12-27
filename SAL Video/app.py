@@ -830,20 +830,16 @@ def page(title, body, user=None, social=None):
     brand = f'<img src="{PREFIX}/site-logo" alt="" style="max-width:160px;max-height:42px;object-fit:contain;vertical-align:middle">' if (DATA / 'site-logo.png').is_file() else '<span>▶</span> ' + escape(site_title)
     disabled_mods = {x.strip() for x in str(settings.get('disabled_modules') or '').split(',') if x.strip()}
     mini_player_script = f'<script src="{PREFIX}/mini-player.js?v=20261208" defer></script>' if 'mini_player' not in disabled_mods else ''
-    footer_links = ''.join(f'<a href="{escape(settings[key], quote=True)}" target="_blank" rel="noopener noreferrer">{label}</a>' for key, label in [('github_url', 'GitHub'), ('donation_url', 'Spende mir einen Kaffee')] if settings.get(key))
     legal_footer_links = (
+        f'<a href="{PREFIX}/roadmap" data-sal-rm-footer-link>Roadmap</a>'
+        f'<a href="{PREFIX}/changelog" data-site-info="changelog">Changelog</a>'
         f'<a href="{PREFIX}/impressum" data-site-info="impressum">Kontakt</a>'
         f'<a href="{PREFIX}/agb" data-site-info="agb">AGB</a>'
         f'<a href="{PREFIX}/datenschutz" data-site-info="datenschutz">Datenschutzerklärung</a>'
         f'<a href="{PREFIX}/impressum" data-site-info="impressum">Impressum</a>'
     )
-    site_footer = f'''<footer class="sal-site-footer">
-      <nav class="sal-footer-updates" aria-label="Projekt-Updates"><span>{escape(site_title)} · <strong>v{escape(_sal_read_suite_version())}</strong></span>
-        <a href="{PREFIX}/roadmap" data-sal-rm-footer-link>Roadmap</a>
-        <a href="{PREFIX}/changelog" data-site-info="changelog">Changelog</a>
-      </nav>
-      <nav class="sal-footer-project" aria-label="Projektlinks">{footer_links}</nav>
-      <nav class="sal-footer-legal" aria-label="Kontakt und Rechtliches">{legal_footer_links}</nav>
+    site_footer = f'''<footer class="sal-site-footer" style="display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 16px 4px;margin:20px 0 0;border-top:1px solid #e2e8f0;font-size:13px;">
+      <nav class="sal-footer-legal" aria-label="Projekt &amp; Rechtliches" style="display:flex;justify-content:center;gap:16px;flex-wrap:wrap;">{legal_footer_links}</nav>
     </footer>'''
     seo_title = settings.get('seo_title') or site_title
     seo_description = settings.get('seo_description') or settings.get('site_description', '')
@@ -5375,7 +5371,7 @@ def home(request: Request, page_num: int = 1):
 def shorts_feed(request: Request, start: str = ''):
     user = current(request)
     with database() as db:
-        shorts = db.execute("""SELECT videos.id,videos.title,channels.name AS channel_name,channels.title AS channel_title,
+        shorts = db.execute("""SELECT videos.id,videos.title,channels.id AS channel_id,channels.name AS channel_name,channels.title AS channel_title,channels.avatar AS channel_avatar,
                                related.id AS related_id,related.title AS related_title,
                                (SELECT count(*) FROM video_reactions r WHERE r.video_id=videos.id AND r.value=1)+videos.like_boost AS likes,
                                (SELECT count(*) FROM video_reactions r WHERE r.video_id=videos.id AND r.value=-1) AS dislikes,
@@ -5384,30 +5380,65 @@ def shorts_feed(request: Request, start: str = ''):
                                FROM videos JOIN channels ON channels.id=videos.channel_id
                                LEFT JOIN videos related ON related.id=videos.related_video_id AND related.is_short=0 AND related.visibility='public' AND related.channel_id=videos.channel_id
                                WHERE channels.channel_visibility='public' AND videos.visibility='public' AND videos.is_short=1
-                               ORDER BY videos.created_at DESC,videos.id DESC""", (user['id'] if user else None,)).fetchall()
+                               ORDER BY (CASE WHEN videos.id=? THEN 0 ELSE 1 END), videos.created_at DESC, videos.id DESC
+                               LIMIT 30""", (user['id'] if user else None, start or '')).fetchall()
     items = list(shorts)
-    if start:
-        index = next((i for i, item in enumerate(items) if item['id'] == start), None)
-        if index is not None:
-            items = items[index:] + items[:index]
+    total = len(items)
     def short_card(v, idx=0):
         if user:
-            actions = (f'<button type="button" data-short-vote="1" aria-label="Gef&#228;llt mir" aria-pressed="{str(v["my_vote"] == 1).lower()}">&#128077; <span>{v["likes"]}</span></button>'
-                       f'<button type="button" data-short-vote="-1" aria-label="Gef&#228;llt mir nicht" aria-pressed="{str(v["my_vote"] == -1).lower()}">&#128078; <span>{v["dislikes"]}</span></button>')
+            actions = (
+                f'<button type="button" data-short-vote="1" aria-label="Gef&#228;llt mir" aria-pressed="{str(v["my_vote"] == 1).lower()}"><span class="sa-ico">&#128077;</span><span class="sa-lbl">{v["likes"]}</span></button>'
+                f'<button type="button" data-short-vote="-1" aria-label="Gef&#228;llt mir nicht" aria-pressed="{str(v["my_vote"] == -1).lower()}"><span class="sa-ico">&#128078;</span><span class="sa-lbl">{v["dislikes"]}</span></button>'
+            )
         else:
-            actions = f'<a class="button" href="{PREFIX}/login">&#128077; {v["likes"]}</a>'
+            actions = f'<a class="sa-link" href="{PREFIX}/login"><span class="sa-ico">&#128077;</span><span class="sa-lbl">{v["likes"]}</span></a>'
         comment_form = ('<form data-short-comment-form><input type="hidden" name="parent_id" value="0"><div class="sc-reply-bar" data-reply-bar hidden><span data-reply-target></span><button type="button" data-reply-cancel>✕</button></div><div class="sc-input-row"><textarea name="body" maxlength="3000" required rows="2" placeholder="Kommentar schreiben …"></textarea><button type="submit">Senden</button></div></form>' if user else f'<p class="sc-login-hint"><a href="{PREFIX}/login">Zum Kommentieren anmelden</a></p>')
         related_link = f'<a class="short-related" href="{PREFIX}/watch/{v["related_id"]}">▶ {escape(v["related_title"])}</a>' if v['related_id'] else ''
-        preload = 'auto' if idx == 0 else 'metadata'
+        ch_label = v['channel_title'] or v['channel_name']
+        if v['channel_avatar']:
+            avatar_html = f'<img class="short-ch-avatar" src="{PREFIX}/channels/{v["channel_id"]}/avatar" alt="" loading="lazy">'
+        else:
+            avatar_html = f'<span class="short-ch-avatar short-ch-avatar-ph">{escape((ch_label or "?")[:1].upper())}</span>'
+        # WICHTIG: Kein src="" im HTML -> Lazy-Loading über data-src verhindert 30+ parallele Streams & Container-Abstürze!
         return (
-            f'<article class="short-feed-item" data-short-id="{v["id"]}">'
+            f'<article class="short-feed-item" data-short-id="{v["id"]}" data-short-idx="{idx}">'
             f'<div class="short-stage">'
             f'<div class="short-frame">'
-            f'<video controls playsinline webkit-playsinline muted loop preload="{preload}" src="{PREFIX}/media/{v["id"]}" poster="{PREFIX}/api/videos/{v["id"]}/thumbnail"></video>'
-            f'<button type="button" class="short-sound" aria-label="Ton einschalten">🔇 Ton einschalten</button>'
-            f'<div class="short-caption"><a href="{PREFIX}/@{escape(v["channel_name"], quote=True)}">@{escape(v["channel_name"])}</a><strong>{escape(v["title"])}</strong>{related_link}</div>'
+            f'<video playsinline webkit-playsinline muted loop preload="none" data-src="{PREFIX}/media/{v["id"]}" poster="{PREFIX}/api/videos/{v["id"]}/thumbnail"></video>'
+            f'<div class="short-loader" data-short-loader hidden><span class="short-spinner"></span></div>'
+            f'<div class="short-tap-zone" role="button" tabindex="0" data-short-toggle aria-label="Abspielen oder pausieren"><span class="short-play-flash" data-play-flash>▶</span></div>'
+            f'<div class="short-top-bar">'
+            f'<span class="short-counter">{idx + 1} / {total}</span>'
+            f'<button type="button" class="short-sound" aria-label="Ton einschalten">🔇 Ton an</button>'
             f'</div>'
-            f'<div class="short-actions">{actions}<button type="button" data-short-comments aria-label="Kommentare öffnen">&#128172; <span>{v["comments"]}</span></button><button type="button" data-short-share aria-label="Short teilen">&#10150; <span>Teilen</span></button><p data-short-status role="status"></p></div>'
+            f'<div class="short-overlay-bottom">'
+            f'<div class="short-caption">'
+            f'<a class="short-ch-link" href="{PREFIX}/@{escape(v["channel_name"], quote=True)}">{avatar_html}<span>@{escape(v["channel_name"])}</span></a>'
+            f'<strong>{escape(v["title"])}</strong>'
+            f'{related_link}'
+            f'</div>'
+            f'<div class="short-player-controls">'
+            f'<input type="range" class="short-seek" data-short-seek min="0" max="1000" value="0" aria-label="Wiedergabeposition">'
+            f'<div class="short-player-row">'
+            f'<button type="button" data-short-playbtn aria-label="Abspielen/Pause">⏸</button>'
+            f'<button type="button" data-short-mutebtn aria-label="Ton ein/aus">🔇</button>'
+            f'<span class="short-time" data-short-time>0:00 / 0:00</span>'
+            f'<span class="short-spacer"></span>'
+            f'<button type="button" data-short-fs aria-label="Vollbild">⛶</button>'
+            f'</div>'
+            f'</div>'
+            f'</div>'
+            f'</div>'
+            f'<div class="short-actions">'
+            f'{actions}'
+            f'<button type="button" data-short-comments aria-label="Kommentare öffnen"><span class="sa-ico">&#128172;</span><span class="sa-lbl">{v["comments"]}</span></button>'
+            f'<button type="button" data-short-share aria-label="Short teilen"><span class="sa-ico">&#10150;</span><span class="sa-lbl">Teilen</span></button>'
+            f'<div class="short-nav-btns">'
+            f'<button type="button" data-short-prev aria-label="Vorheriges Short" {"disabled" if idx == 0 else ""}>▲</button>'
+            f'<button type="button" data-short-next aria-label="Nächstes Short" {"disabled" if idx >= total - 1 else ""}>▼</button>'
+            f'</div>'
+            f'<p data-short-status role="status"></p>'
+            f'</div>'
             f'</div>'
             f'<section class="short-comment-panel" aria-label="Kommentare" hidden>'
             f'<header><h2>💬 Kommentare <span data-comment-count>{v["comments"]}</span></h2><button type="button" data-short-comments-close aria-label="Kommentare schließen">&#10005;</button></header>'
@@ -5419,45 +5450,75 @@ def shorts_feed(request: Request, start: str = ''):
         )
     cards = ''.join(short_card(v, i) for i, v in enumerate(items))
     body = '''<style>
-    main:has(.short-feed){max-width:none!important;padding:6px 16px!important;overflow:hidden}
+    main:has(.short-feed){max-width:none!important;padding:10px 16px!important;overflow:hidden;position:relative;z-index:1}
     main:has(.short-feed)>h1,main:has(.short-feed)>footer{display:none!important}
-    .short-feed{height:calc(100dvh - 108px);max-height:calc(100dvh - 108px);min-height:300px;overflow-y:auto;scroll-snap-type:y mandatory;scroll-behavior:smooth;box-sizing:border-box}
-    .short-feed-item{scroll-snap-align:start;height:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:16px;padding:6px 0;position:relative}
-    .short-stage{height:100%;display:flex;align-items:flex-end;justify-content:center;gap:12px;max-width:100%}
-    .short-frame{position:relative;height:100%;max-height:calc(100dvh - 124px);aspect-ratio:9/16;max-width:calc(100vw - 92px);background:#000;border-radius:16px;overflow:hidden;box-shadow:0 14px 36px rgba(15,23,42,.18);flex-shrink:0}
-    .short-frame video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
-    .short-sound{position:absolute;top:12px;right:12px;z-index:3;background:rgba(15,23,42,.82)!important;color:#fff!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:999px!important;padding:7px 13px!important;font-size:12.5px!important;font-weight:700!important;backdrop-filter:blur(6px);cursor:pointer}
-    .short-caption{position:absolute;left:0;right:0;bottom:48px;z-index:2;padding:28px 14px 12px;background:linear-gradient(to top,rgba(0,0,0,.78) 0%,rgba(0,0,0,.35) 65%,transparent 100%);display:grid;gap:4px;color:#fff;pointer-events:none}
-    .short-caption a,.short-caption strong{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.85);overflow-wrap:anywhere;pointer-events:auto}
-    .short-caption a{font-weight:800;font-size:13.5px;text-decoration:none}
-    .short-caption strong{font-size:13px;font-weight:500;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-    .short-related{display:inline-block;margin-top:4px;padding:4px 10px;border-radius:999px;background:rgba(225,29,72,.9);color:#fff!important;font-size:12px;font-weight:700;width:fit-content}
+    .short-feed{position:relative;z-index:1;height:calc(100dvh - 118px);max-height:calc(100dvh - 118px);min-height:340px;overflow-y:auto;scroll-snap-type:y mandatory;scroll-behavior:smooth;box-sizing:border-box;scrollbar-width:none}
+    .short-feed::-webkit-scrollbar{display:none}
+    .short-feed-item{scroll-snap-align:start;height:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:18px;padding:8px 0;position:relative}
+    .short-stage{height:100%;display:flex;align-items:flex-end;justify-content:center;gap:14px;max-width:100%}
+    /* Eigenes SAL-Videos Player-Design (#050b12, #071221e8, #58caff) */
+    .short-frame{position:relative;height:100%;max-height:calc(100dvh - 136px);aspect-ratio:9/16;max-width:calc(100vw - 96px);background:#050b12;border-radius:18px;overflow:hidden;border:1px solid rgba(88,202,255,.2);box-shadow:0 18px 44px rgba(5,11,18,.42);flex-shrink:0}
+    .short-frame:fullscreen{max-height:100vh;max-width:100vw;border-radius:0;border:0}
+    .short-frame video{display:block;width:100%;height:100%;object-fit:contain;background:#050b12}
+    .short-tap-zone,.short-tap-zone:hover,.short-tap-zone:focus,.short-tap-zone:active{position:absolute;inset:0;z-index:2;background:transparent!important;border:0!important;outline:none!important;box-shadow:none!important;padding:0!important;margin:0;cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
+    .short-play-flash{width:64px;height:64px;border-radius:50%;background:rgba(7,18,33,.72);border:2px solid rgba(88,202,255,.85);color:#fff;font-size:26px;display:grid;place-items:center;opacity:0;transform:scale(.85);transition:opacity .18s,transform .18s;pointer-events:none}
+    .short-frame.is-paused .short-play-flash{opacity:1;transform:scale(1)}
+    .short-loader{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:rgba(5,11,18,.35);pointer-events:none}
+    .short-loader[hidden]{display:none!important}
+    .short-spinner{width:40px;height:40px;border-radius:50%;border:3px solid rgba(88,202,255,.25);border-top-color:#58caff;animation:shortSpin .75s linear infinite}
+    @keyframes shortSpin{to{transform:rotate(360deg)}}
+    .short-top-bar{position:absolute;top:0;left:0;right:0;z-index:4;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(to bottom,rgba(5,11,18,.72),transparent);pointer-events:none}
+    .short-counter{font-size:12px;font-weight:700;color:#cbd5e1;background:rgba(7,18,33,.72);border:1px solid rgba(255,255,255,.14);padding:4px 10px;border-radius:999px;backdrop-filter:blur(6px)}
+    .short-sound{pointer-events:auto;background:rgba(7,18,33,.85)!important;color:#fff!important;border:1px solid rgba(88,202,255,.45)!important;border-radius:999px!important;padding:6px 13px!important;font-size:12.5px!important;font-weight:700!important;backdrop-filter:blur(6px);cursor:pointer}
+    .short-sound:hover{background:#10293a!important}
+    .short-overlay-bottom{position:absolute;left:0;right:0;bottom:0;z-index:4;background:linear-gradient(to top,#071221f2 0%,#071221b8 55%,transparent 100%);padding:36px 14px 10px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+    .short-caption{display:grid;gap:5px;color:#fff}
+    .short-ch-link{display:inline-flex;align-items:center;gap:8px;width:fit-content;color:#fff!important;font-weight:800;font-size:14px;text-decoration:none;pointer-events:auto;text-shadow:0 1px 4px rgba(0,0,0,.85)}
+    .short-ch-link:hover{color:#58caff!important}
+    .short-ch-avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(88,202,255,.7);flex:none}
+    .short-ch-avatar-ph{display:inline-grid;place-items:center;background:#10293a;color:#58caff;font-size:13px;font-weight:800}
+    .short-caption strong{font-size:13.5px;font-weight:500;line-height:1.35;color:#f1f5f9;text-shadow:0 1px 4px rgba(0,0,0,.85);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .short-related{display:inline-block;margin-top:2px;padding:4px 11px;border-radius:999px;background:rgba(88,202,255,.18);border:1px solid rgba(88,202,255,.55);color:#fff!important;font-size:12px;font-weight:700;width:fit-content;pointer-events:auto;text-decoration:none}
+    .short-related:hover{background:rgba(88,202,255,.32)}
+    /* Custom SAL-Videos Player Controls */
+    .short-player-controls{pointer-events:auto;display:flex;flex-direction:column;gap:4px;padding-top:2px}
+    html .short-seek{width:100%;height:4px;padding:0!important;margin:0;border:0!important;accent-color:#58caff;background:rgba(255,255,255,.22)!important;border-radius:999px;cursor:pointer}
+    .short-player-row{display:flex;align-items:center;gap:6px;color:#fff;font-size:12px}
+    html .short-player-row button{padding:5px 7px!important;border:0!important;border-radius:7px!important;background:transparent!important;color:#fff!important;font-size:14px!important;cursor:pointer;line-height:1}
+    html .short-player-row button:hover{background:rgba(88,202,255,.22)!important}
+    .short-time{font-size:11.5px;color:#cbd5e1;font-variant-numeric:tabular-nums;margin-left:2px}
+    .short-spacer{flex:1}
+    /* Rechte Aktionsleiste */
     .short-actions{display:flex;flex-direction:column;gap:10px;padding-bottom:14px;align-items:center;flex-shrink:0}
-    .short-actions button,.short-actions a{width:52px;height:52px;padding:4px;border-radius:14px;border:1px solid #e2e8f0;background:#fff;color:#0f172a;display:grid;place-items:center;font-size:19px;box-shadow:0 4px 14px rgba(15,23,42,.08);cursor:pointer;transition:transform .12s,background .12s}
-    .short-actions button:hover{transform:translateY(-1px);background:#f8fafc}
-    .short-actions button[aria-pressed="true"]{background:#e11d48!important;color:#fff!important;border-color:#e11d48!important}
-    .short-actions button span{font-size:11px;font-weight:700;line-height:1}
+    .short-actions>button,.short-actions>a.sa-link{width:54px;height:54px;padding:4px;border-radius:16px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 6px 18px rgba(15,23,42,.08);cursor:pointer;text-decoration:none;transition:transform .12s,background .12s,border-color .12s}
+    .short-actions>button:hover,.short-actions>a.sa-link:hover{transform:translateY(-2px);background:#f0f9ff;border-color:#58caff}
+    .short-actions>button[aria-pressed="true"]{background:#0f172a!important;color:#58caff!important;border-color:#58caff!important}
+    .short-actions .sa-ico{font-size:19px;line-height:1}
+    .short-actions .sa-lbl{font-size:11px;font-weight:700;line-height:1}
+    .short-nav-btns{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+    .short-nav-btns button{width:42px;height:36px;border-radius:11px;border:1px solid #cbd5e1;background:#0f172a!important;color:#58caff!important;font-size:13px;cursor:pointer;display:grid;place-items:center}
+    .short-nav-btns button:disabled{opacity:.3;cursor:not-allowed}
     .short-actions [data-short-status]{margin:0;font-size:11px;color:#be123c;max-width:64px;text-align:center}
-    /* Kommentar-Panel direkt am Video im SAL-Videos-Design */
-    .short-comment-panel:not([hidden]){width:min(370px,36vw);height:100%;max-height:calc(100dvh - 124px);display:flex;flex-direction:column;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 14px 36px rgba(15,23,42,.12);overflow:hidden;flex-shrink:0}
-    .short-comment-panel header{position:static;height:auto;background:#fff;color:#0f172a;padding:13px 16px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center}
-    .short-comment-panel header h2{margin:0;font-size:15.5px;font-weight:800;display:flex;align-items:center;gap:6px}
-    .short-comment-panel header h2 span{font-size:12px;font-weight:700;background:#f1f5f9;color:#475569;padding:2px 8px;border-radius:999px}
-    .short-comment-panel [data-short-comments-close]{background:#f1f5f9!important;color:#0f172a!important;border:0!important;border-radius:8px;width:32px;height:32px;padding:0;cursor:pointer;font-weight:800}
+    /* Kommentar-Panel direkt am Video */
+    .short-comment-panel:not([hidden]){width:min(380px,36vw);height:100%;max-height:calc(100dvh - 120px);display:flex;flex-direction:column;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:18px;box-shadow:0 16px 40px rgba(15,23,42,.14);overflow:hidden;flex-shrink:0}
+    .short-comment-panel header{position:static;height:auto;background:#0f172a;color:#fff;padding:13px 16px;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center}
+    .short-comment-panel header h2{margin:0;font-size:15.5px;font-weight:800;display:flex;align-items:center;gap:8px;color:#fff}
+    .short-comment-panel header h2 span{font-size:12px;font-weight:700;background:#1e293b;color:#58caff;padding:2px 9px;border-radius:999px}
+    .short-comment-panel [data-short-comments-close]{background:rgba(255,255,255,.12)!important;color:#fff!important;border:0!important;border-radius:8px;width:30px;height:30px;padding:0;cursor:pointer;font-weight:800}
     .short-comment-panel [data-comment-status]{margin:0;padding:10px 16px;font-size:13px;color:#64748b}
     .short-comment-panel [data-comment-status]:empty{display:none}
     .short-comment-panel [data-comment-list]{flex:1;overflow-y:auto;padding:6px 16px 12px}
     .short-comment-panel article{border-bottom:1px solid #f1f5f9;padding:10px 0}
     .short-comment-panel article p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 4px;font-size:13.5px;color:#1e293b}
     .short-comment-panel article button[data-short-reply]{background:transparent!important;color:#64748b!important;border:0!important;padding:2px 0!important;font-size:12px!important;font-weight:700;cursor:pointer}
-    .short-comment-panel article button[data-short-reply]:hover{color:#e11d48!important}
-    .short-comment-panel .short-replies{margin-left:16px;border-left:2px solid #f1f5f9;padding-left:10px}
+    .short-comment-panel article button[data-short-reply]:hover{color:#0284c7!important}
+    .short-comment-panel .short-replies{margin-left:16px;border-left:2px solid #e2e8f0;padding-left:10px}
     .short-comment-panel form{padding:10px 14px;border-top:1px solid #e2e8f0;background:#f8fafc;display:grid;gap:6px}
-    .short-comment-panel .sc-reply-bar{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#e11d48;font-weight:700;background:#fff1f2;padding:4px 8px;border-radius:8px}
-    .short-comment-panel .sc-reply-bar button{background:none!important;color:#e11d48!important;border:0!important;padding:0 4px!important;cursor:pointer}
+    .short-comment-panel .sc-reply-bar{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#0369a1;font-weight:700;background:#e0f2fe;padding:4px 8px;border-radius:8px}
+    .short-comment-panel .sc-reply-bar button{background:none!important;color:#0369a1!important;border:0!important;padding:0 4px!important;cursor:pointer}
     .short-comment-panel .sc-input-row{display:flex;gap:8px;align-items:flex-end}
     .short-comment-panel textarea{flex:1;min-height:42px;max-height:110px;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;font:inherit;font-size:13.5px;background:#fff;resize:vertical}
-    .short-comment-panel .sc-input-row button{background:#e11d48!important;color:#fff!important;border:0!important;border-radius:10px!important;padding:9px 14px!important;font-weight:700!important;cursor:pointer;white-space:nowrap}
+    .short-comment-panel .sc-input-row button{background:#0f172a!important;color:#58caff!important;border:1px solid #334155!important;border-radius:10px!important;padding:9px 14px!important;font-weight:700!important;cursor:pointer;white-space:nowrap}
     .short-comment-panel .sc-login-hint{padding:12px 16px;margin:0;border-top:1px solid #e2e8f0;font-size:13px;text-align:center}
     #short-share-dialog{border:1px solid #e2e8f0;border-radius:16px;background:#fff;color:#0f172a;width:min(440px,92vw);padding:20px;box-shadow:0 24px 60px rgba(15,23,42,.25)}
     #short-share-dialog::backdrop{background:rgba(15,23,42,.55)}
@@ -5472,12 +5533,13 @@ def shorts_feed(request: Request, start: str = ''):
       .short-stage{width:100%;gap:8px;align-items:flex-end}
       .short-frame{height:100%;max-height:calc(100dvh - 96px - env(safe-area-inset-bottom,0px));max-width:calc(100vw - 68px);border-radius:14px}
       .short-actions{gap:8px;padding-bottom:10px}
-      .short-actions button,.short-actions a{width:46px;height:46px;font-size:17px;border-radius:12px}
+      .short-actions>button,.short-actions>a.sa-link{width:46px;height:46px;border-radius:13px}
+      .short-nav-btns{display:none}
       .short-comment-panel:not([hidden]){position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;height:min(70dvh,540px);max-height:70dvh;border-radius:18px 18px 0 0;z-index:80;box-shadow:0 -12px 40px rgba(15,23,42,.28)}
     }
     </style><div class="short-feed">''' + (cards or '<p style="padding:24px;text-align:center;color:#64748b">Noch keine &ouml;ffentlichen Shorts vorhanden.</p>') + '''</div>
     <dialog id="short-share-dialog" aria-labelledby="short-share-title"><header><h2 id="short-share-title" style="margin:0;font-size:18px">Teilen</h2><button type="button" data-share-close aria-label="Schließen" style="background:#f1f5f9;color:#0f172a;border:0;border-radius:8px;width:32px;height:32px;cursor:pointer">✕</button></header><nav><a data-share-whatsapp target="_blank" rel="noopener noreferrer">WhatsApp</a><a data-share-facebook target="_blank" rel="noopener noreferrer">Facebook</a><a data-share-x target="_blank" rel="noopener noreferrer">X</a><a data-share-email>E-Mail</a></nav><input data-share-url readonly aria-label="Link zum Short"><button type="button" data-share-copy>📋 Link kopieren</button><p data-share-status role="status"></p></dialog>'''
-    body += f'<script src="{PREFIX}/short-interactions.js?v=20261223spa" defer></script>'
+    body += f'<script src="{PREFIX}/short-interactions.js?v=20261227v2" defer></script>'
     return page('Shorts', body, user['username'] if user else None)
 
 

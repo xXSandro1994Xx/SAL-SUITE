@@ -5465,12 +5465,49 @@ def _get_cached_artist_domains(db: Session) -> set[str]:
     return hosts
 
 
+_DISPATCH_LICENSE_CACHE = {"ts": 0.0, "state": {}}
+_DISPATCH_ARTIST_DOMAINS_CACHE = {"ts": 0.0, "hosts": set()}
+
+
+def _get_dispatch_license_state() -> dict:
+    now = time.time()
+    if now - _DISPATCH_LICENSE_CACHE["ts"] < 10.0 and _DISPATCH_LICENSE_CACHE["ts"] > 0:
+        return _DISPATCH_LICENSE_CACHE["state"]
+    db = SessionLocal()
+    try:
+        from modules.sal_license_client import load_license_state
+        st = load_license_state(db, Setting) or {}
+        _DISPATCH_LICENSE_CACHE["state"] = st
+        _DISPATCH_LICENSE_CACHE["ts"] = now
+        return st
+    except Exception:
+        return _DISPATCH_LICENSE_CACHE["state"]
+    finally:
+        db.close()
+
+
+def _get_dispatch_artist_domains() -> set:
+    now = time.time()
+    if now - _DISPATCH_ARTIST_DOMAINS_CACHE["ts"] < 60.0 and _DISPATCH_ARTIST_DOMAINS_CACHE["ts"] > 0:
+        return _DISPATCH_ARTIST_DOMAINS_CACHE["hosts"]
+    db = SessionLocal()
+    try:
+        hosts = _get_cached_artist_domains(db)
+        _DISPATCH_ARTIST_DOMAINS_CACHE["hosts"] = hosts
+        _DISPATCH_ARTIST_DOMAINS_CACHE["ts"] = now
+        return hosts
+    except Exception:
+        return _DISPATCH_ARTIST_DOMAINS_CACHE["hosts"]
+    finally:
+        db.close()
+
+
 @app.get('/internal/platform-domain-route')
-async def platform_domain_route(request: Request, dispatch: bool = False, db: Session = Depends(get_db)):
+async def platform_domain_route(request: Request, dispatch: bool = False):
     host = request.headers.get('x-original-host', '').split(':', 1)[0].lower().rstrip('.')
-    if AGENCY_MODE and host == 'cloud.sal-sys.de':
+    if AGENCY_MODE and (host == 'cloud.sal-sys.de' or host.startswith('cloud.')):
         service = 'cloud'
-    elif AGENCY_MODE and host in ('photos.sal-sys.de', 'pictures.sal-sys.de', 'fotos.sal-sys.de'):
+    elif AGENCY_MODE and (host in ('photos.sal-sys.de', 'pictures.sal-sys.de', 'fotos.sal-sys.de') or host.startswith(('photos.', 'pictures.', 'fotos.'))):
         service = 'pictures'
     elif AGENCY_MODE and (host == 'backend.sal-sys.de' or host.startswith('backend.')):
         service = 'backend'
@@ -5478,18 +5515,17 @@ async def platform_domain_route(request: Request, dispatch: bool = False, db: Se
         service = 'artist'
     elif AGENCY_MODE and (host == 'git.sal-sys.de' or host.startswith('git.')):
         service = 'git'
-    elif AGENCY_MODE and host and host in _get_cached_artist_domains(db):
+    elif AGENCY_MODE and host and host in _get_dispatch_artist_domains():
         service = 'artist'
     else:
         aliases = _get_cached_platform_aliases() if AGENCY_MODE else {}
         env_map = _env_platform_subdomain_map() if AGENCY_MODE else {}
         service = aliases.get(host) or env_map.get(host) or 'suite'
 
-    # Lizenz-Sperre & Wartungsmodus auch für ALLE Subdomains (artist.*, backend.*, social.*, cloud.*, photos.*, ...) erzwingen
+    # Lizenz-Sperre & Wartungsmodus auch für ALLE Subdomains erzwingen (gecached, 0 DB-Verbindungen pro Request!)
     if AGENCY_MODE:
         try:
-            from modules.sal_license_client import load_license_state
-            lstate = load_license_state(db, Setting)
+            lstate = _get_dispatch_license_state()
             is_blocked = bool(lstate.get('blocked'))
             allow_be = bool(lstate.get('allow_admin_backend', True))
             sec_maint = bool(lstate.get('security_maintenance'))

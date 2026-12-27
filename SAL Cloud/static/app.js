@@ -705,6 +705,7 @@
               <button type="button" class="icon-mini" title="Teilen &amp; Freigaben" data-share="${it.id}">🔗</button>
               ${it.can_manage ? `<button type="button" class="icon-mini" title="Umbenennen" data-ren="${it.id}">✎</button>` : ''}
               <button type="button" class="icon-mini" style="${favStyle}" title="Favorit" data-fav="${it.id}">★</button>
+              ${!it.is_folder && it.kind === 'pdf' ? `<button type="button" class="icon-mini" title="PDF digital signieren" data-signpdf="${it.id}">✍️</button>` : ''}
               ${!it.is_folder ? `<a class="icon-mini" href="${esc(it.download_url)}" title="Herunterladen">⬇</a>` : ''}
               ${it.can_manage ? `<button type="button" class="icon-mini danger" title="Löschen" data-del="${it.id}">✕</button>` : ''}
             </div>
@@ -745,6 +746,14 @@
       $('fileList').querySelectorAll('[data-office]').forEach(b => b.onclick = () => { const it = currentItems.find(x => x.id === Number(b.dataset.office)); if (it) openEuroOffice(it); });
       $('fileList').querySelectorAll('[data-play]').forEach(b => b.onclick = () => { const it = currentItems.find(x => x.id === Number(b.dataset.play)); if (it) playAudioItem(it); });
       $('fileList').querySelectorAll('[data-prev]').forEach(b => b.onclick = () => { const it = currentItems.find(x => x.id === Number(b.dataset.prev)); if (it) openPreviewModal(it); });
+      $('fileList').querySelectorAll('[data-signpdf]').forEach(b => b.onclick = async () => {
+        const pid = String(b.dataset.signpdf);
+        setRoute('sign');
+        setTimeout(() => {
+          const sel = $('signPdfSelect') || document.querySelector('#viewSign select');
+          if (sel) sel.value = pid;
+        }, 250);
+      });
       $('fileList').querySelectorAll('[data-info]').forEach(b => b.onclick = () => inspectItem(Number(b.dataset.info), 'info'));
       $('fileList').querySelectorAll('[data-share]').forEach(b => b.onclick = () => inspectItem(Number(b.dataset.share), 'share'));
       $('fileList').querySelectorAll('[data-fav]').forEach(b => b.onclick = async () => {
@@ -1927,7 +1936,10 @@
                 <strong>${esc(s.signer_name)}</strong> <span style="font-size:12px;color:var(--muted)">(${esc(s.signer_email || '—')})</span>
                 <div style="font-size:12px;color:var(--muted);margin-top:2px">${esc(s.created_at.replace('T', ' '))} · ${s.has_signature ? '✅ Digital unterschrieben' : 'Ohne Signatur'}</div>
               </div>
-              <a class="btn primary sm" href="${esc(s.print_url)}" target="_blank" rel="noopener">🖨️ Ansehen / PDF</a>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <a class="btn primary sm" href="${esc(s.pdf_url || s.print_url)}" target="_blank" rel="noopener">🔐 PDF mit Zertifikat</a>
+                <a class="btn sm" href="${esc(s.print_url)}" target="_blank" rel="noopener">🖨️ Ansicht</a>
+              </div>
             </div>
           `).join('') : '<p style="color:var(--muted);font-size:13px">Noch keine ausgefüllten Formulare eingegangen.</p>';
         } catch (e) { toast(e.message); }
@@ -2913,7 +2925,7 @@
       } catch (e) { toast(e.message); }
     };
     $('admTestMailBtn').onclick = async () => {
-      const to = await salPrompt('📨 Test-E-Mail senden', me.email || '', 'admin@example.local', 'Senden');
+      const to = await salPrompt('📨 Test-E-Mail senden', me.email || '', 'empfaenger@sal-sys.de', 'Senden');
       if (!to || !to.trim()) return;
       try { await api('/api/admin/mail/test', { method: 'POST', body: { to: to.trim() } }); toast('📨 Test-E-Mail erfolgreich gesendet!'); } catch (e) { toast(e.message); }
     };

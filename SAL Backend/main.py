@@ -63,12 +63,12 @@ ADMIN_USERNAME = (os.getenv("SAL_ADMIN_USERNAME", "admin") or "admin").strip()
 ADMIN_PASSWORD = (os.getenv("SAL_INITIAL_ADMIN_PASSWORD", "") or "").strip()
 SESSION_SECRET = (
     os.getenv("SAL_SESSION_SECRET")
-    or os.getenv("SAL_SUITE_SSO_SECRET")
+    or os.getenv("SAL_SSO_SHARED_SECRET")
     or os.getenv("SECRET_SALT")
     or secrets.token_hex(32)
 ).strip()
 SSO_SHARED_SECRET = (
-    os.getenv("SAL_SUITE_SSO_SECRET")
+    os.getenv("SAL_SSO_SHARED_SECRET")
     or os.getenv("SAL_SESSION_SECRET")
     or os.getenv("SECRET_SALT")
     or SESSION_SECRET
@@ -129,17 +129,14 @@ DEFAULT_DONATE_URL = "https://www.paypal.com/donate/?hosted_button_id=GWA378XM5Z
 
 PLATFORMS: list[dict[str, Any]] = [
     {"key": "agency", "service": "suite", "name": "SAL Agency & SSO", "icon": "🏢", "description": "Zentrale Suite, SSO-Portal & Nginx-Gateway", "public_url": f"{PUBLIC_BASE_URL}/", "core": True},
-    {"key": "videos", "service": "sal-videos", "name": "SAL Videos", "icon": "🎬", "description": "Video-Hosting, Channels & Livestreams", "public_url": f"{VIDEO_PUBLIC_URL}/", "core": False},
+    {"key": "videos", "service": "sal-videos", "name": "SAL Videos", "icon": "🎬", "description": "Video-Hosting, Channels & Livestreams (inkl. MediaMTX & Restreamer)", "public_url": f"{VIDEO_PUBLIC_URL}/", "core": False},
     {"key": "music", "service": "sal-music", "name": "SAL Music", "icon": "🎵", "description": "Musik-Streaming, Alben, Releases & Künstlerprofile", "public_url": f"{MUSIC_PUBLIC_URL}/", "core": False},
     {"key": "social", "service": "sal-social", "name": "SAL Social", "icon": "🌐", "description": "Soziales Netzwerk mit Profilen, Gruppen & Fanpages", "public_url": f"{SOCIAL_PUBLIC_URL}/", "core": False},
     {"key": "chat", "service": "sal-chat", "name": "SAL Chat", "icon": "💬", "description": "Echtzeit-Chat, Gruppen & Direktnachrichten", "public_url": f"{CHAT_PUBLIC_URL}/", "core": False},
-    {"key": "cloud", "service": "sal-cloud", "name": "SAL Cloud", "icon": "☁️", "description": "Cloud-Dateien, Freigaben & CalDAV/CardDAV", "public_url": f"{CLOUD_PUBLIC_URL}/", "core": False},
+    {"key": "cloud", "service": "sal-cloud", "name": "SAL Cloud", "icon": "☁️", "description": "Cloud-Dateien, Freigaben & integrierter CalDAV/CardDAV-Kalender", "public_url": f"{CLOUD_PUBLIC_URL}/", "core": False},
     {"key": "pictures", "service": "sal-pictures", "name": "SAL Photos", "icon": "🖼️", "description": "Foto- & Galerie-Plattform", "public_url": f"{PHOTOS_PUBLIC_URL}/", "core": False},
     {"key": "artist", "service": "sal-artist", "name": "SAL Artist", "icon": "🎤", "description": "Künstler- & Label-Portal (Websites, Musik & Videos via API)", "public_url": f"{ARTIST_PUBLIC_URL}/", "core": False},
     {"key": "git", "service": "sal-git", "name": "SAL GitHub", "icon": "🐙", "description": "Eigener Git-Server mit PostgreSQL, SAL SSO & GitHub-Spiegelung", "public_url": f"{GIT_PUBLIC_URL}/", "core": False},
-    {"key": "calendar", "service": "sal-calendar", "name": "SAL Kalender", "icon": "📅", "description": "CalDAV/CardDAV-Dienst (Radicale)", "public_url": f"{PUBLIC_BASE_URL}/SALCalendar/", "core": False},
-    {"key": "mediamtx", "service": "mediamtx", "name": "MediaMTX", "icon": "📡", "description": "RTMP / WebRTC / HLS Streaming-Engine", "public_url": "", "core": False},
-    {"key": "restreamer", "service": "restreamer", "name": "Restreamer", "icon": "🔁", "description": "Multi-Plattform-Restreaming", "public_url": "", "core": False},
 ]
 PLATFORM_BY_KEY = {p["key"]: p for p in PLATFORMS}
 ALLOWED_SERVICES = {p["service"] for p in PLATFORMS}
@@ -723,10 +720,12 @@ def render_page(request: Request, active: str, title: str, subtitle: str, body: 
         ("announcements", f"{b}/announcements", "📢", "Nachrichten / Banner"),
         ("federation", f"{b}/federation", "🌍", "Föderation & Chat"),
         ("maintenance", f"{b}/maintenance", "🛠️", "Wartungsmodus"),
+        ("sys-update", f"{b}/system-update", "🔄", "System Updaten"),
         ("license-status", f"{b}/license-status", "📜", "Lizenz & Updates"),
     ]
     if LICENSE_SERVER_ENABLED:
         nav_items.append(("licenses", f"{b}/licenses", "🛰️", "Instanzen-Server"))
+        nav_items.append(("patches", f"{b}/patch-manager", "🚀", "Patches & App-Updates"))
 
     # Aktive Broadcast-Nachricht rendern (lokal oder global vom Lizenz-Server)
     local_ann = load_state().get("announcement") or {}
@@ -2301,6 +2300,40 @@ def license_status_checkin(request: Request):
 # ==============================================================================
 # 8. Privater Instanzen- & Lizenz-Server (komplett direkt im Backend!)
 # ==============================================================================
+_INSTANCE_LIVE_CACHE: dict[str, tuple[float, bool, str]] = {}
+
+
+def _probe_instance_push_api(inst: dict[str, Any]) -> tuple[bool, str]:
+    """Prüft live die echte Push-/Wartungs-API (/api/license/v1/push) der Instanz (20s Cache)."""
+    pub = str(inst.get("public_url") or inst.get("domain") or "").strip().rstrip("/")
+    if not pub:
+        return False, "Keine URL"
+    if not pub.startswith(("http://", "https://")):
+        pub = f"https://{pub}"
+    now = time.time()
+    cached = _INSTANCE_LIVE_CACHE.get(pub)
+    if cached and (now - cached[0]) < 20.0:
+        return cached[1], cached[2]
+    ok, detail = False, "Nicht erreichbar"
+    try:
+        with httpx.Client(timeout=2.5, verify=False, follow_redirects=False) as client:
+            r = client.post(
+                f"{pub}/api/license/v1/push",
+                json={"ping": True},
+                headers={"X-SAL-Push-Secret": str(inst.get("push_secret") or "")},
+            )
+            # 200 (pong), 401/403 (Push-Endpunkt aktiv, Token geschützt), 405/422 -> API lebt!
+            # 502/503/504/404 -> Container/Instanz offline!
+            if r.status_code in (200, 401, 403, 405, 422):
+                ok, detail = True, f"API aktiv (HTTP {r.status_code})"
+            else:
+                ok, detail = False, f"Offline (HTTP {r.status_code})"
+    except Exception:
+        ok, detail = False, "Offline (keine Antwort)"
+    _INSTANCE_LIVE_CACHE[pub] = (now, ok, detail)
+    return ok, detail
+
+
 @app.get("/licenses", response_class=HTMLResponse)
 def licenses_page(request: Request, flash: str = "", error: str = ""):
     auth = _require_admin(request)
@@ -2317,11 +2350,26 @@ def licenses_page(request: Request, flash: str = "", error: str = ""):
     blocked_ips = summary.get("blocked_ips", [])
     ver_badges = " ".join(f'<span class="badge badge-info">v{html.escape(str(k))}: {v}</span>' for k, v in (st.get("versions") or {}).items())
 
+    # Paralleler Live-API-Check für alle Instanzen (max. 2.5s Gesamtdauer)
+    live_map: dict[str, tuple[bool, str]] = {}
+    if instances:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(8, len(instances))) as pool:
+            futs = {str(inst.get("instance_id") or ""): pool.submit(_probe_instance_push_api, inst) for inst in instances}
+            for k_iid, fut in futs.items():
+                try:
+                    live_map[k_iid] = fut.result(timeout=3.0)
+                except Exception:
+                    live_map[k_iid] = (False, "Offline (Timeout)")
+    live_online_count = sum(1 for ok, _ in live_map.values() if ok)
+
     inst_rows = []
     for inst in instances:
         iid = str(inst.get("instance_id") or "")
-        act = str(inst.get("activity") or "")
-        act_cls = "badge-ok" if "Online" in act else ("badge-info" if "Aktiv" in act else "badge-muted")
+        is_live, live_detail = live_map.get(iid, (False, "Offline"))
+        act = "🟢 Online (API)" if is_live else "🔴 Offline"
+        act_cls = "badge-ok" if is_live else "badge-err"
+        act_title = f' title="{html.escape(live_detail)}"'
         blk = '<span class="badge badge-err">Gesperrt</span>' if inst.get("is_blocked") else '<span class="badge badge-ok">OK</span>'
         blk_btn = (
             f'<form method="post" action="{b}/licenses/instance/{quote(iid)}" style="display:inline;"><input type="hidden" name="action" value="unblock"><button class="btn btn-sm btn-success" type="submit">Entsperren</button></form>'
@@ -2356,15 +2404,21 @@ def licenses_page(request: Request, flash: str = "", error: str = ""):
             if be_allow else
             f'<form method="post" action="{b}/licenses/instance/{quote(iid)}" style="display:inline;"><input type="hidden" name="action" value="allow_backend"><button class="btn btn-sm btn-danger" type="submit">🔒 Backend gesperrt</button></form>'
         )
-        inst_rows.append(f"""<tr>
+        del_btn = (
+            f'<form method="post" action="{b}/licenses/instance/{quote(iid)}" style="display:inline;">'
+            f'<input type="hidden" name="action" value="delete">'
+            f'<button class="btn btn-sm btn-danger" type="submit" onclick="return confirm(\'Instanz dauerhaft aus der Übersicht löschen?\');">🗑️ Löschen</button></form>'
+        )
+        search_blob = f"{inst.get('domain') or ''} {inst.get('netbios_name') or ''} {iid} {inst.get('last_ip') or ''} {inst.get('app_version') or ''} {inst.get('contact_email') or ''} {inst.get('license_key') or 'Gratis'}".lower()
+        inst_rows.append(f"""<tr class="lic-inst-row" data-search="{html.escape(search_blob)}" data-online="{'1' if is_live else '0'}" data-blocked="{'1' if inst.get('is_blocked') else '0'}">
           <td><strong>{html.escape(str(inst.get('domain') or inst.get('netbios_name') or iid))}</strong><br><small style="color:#64748b;">ID: <code>{html.escape(iid)}</code></small>{sup_info}</td>
-          <td><span class="badge {act_cls}">{html.escape(act)}</span> {blk}</td>
+          <td><span class="badge {act_cls}"{act_title}>{html.escape(act)}</span> {blk}<br><small style="color:#64748b;">{html.escape(live_detail)}</small></td>
           <td><code>{html.escape(str(inst.get('last_ip') or '-'))}</code></td>
           <td>v{html.escape(str(inst.get('app_version') or '-'))}</td>
           <td>{html.escape(str(inst.get('contact_email') or '-'))}</td>
           <td>{html.escape(str(inst.get('license_key') or 'Gratis'))}</td>
           <td><small>Erst: {html.escape(str(inst.get('first_seen_at') or '')[:16])}<br>Letzt: {html.escape(str(inst.get('last_seen_at') or '')[:16])} ({inst.get('checkins_count', 0)}×)</small></td>
-          <td><div class="actions-inline">{sup_btn}{blk_btn}{be_btn}{ftr_btn}{mnt_btn}</div></td>
+          <td><div class="actions-inline">{sup_btn}{blk_btn}{be_btn}{ftr_btn}{mnt_btn}{del_btn}</div></td>
         </tr>""")
 
     key_rows = []
@@ -2406,7 +2460,7 @@ def licenses_page(request: Request, flash: str = "", error: str = ""):
     body = f"""
     <div class="grid-kpi">
       <div class="card"><div class="kpi-val">{st.get('total_ever', 0)}</div><div class="kpi-lbl">Jemals installiert</div></div>
-      <div class="card"><div class="kpi-val">{st.get('active_24h', 0)}</div><div class="kpi-lbl">Online (&lt;24h)</div></div>
+      <div class="card"><div class="kpi-val">{live_online_count}</div><div class="kpi-lbl">Online (Live-API)</div></div>
       <div class="card"><div class="kpi-val">{st.get('active_7d', 0)}</div><div class="kpi-lbl">Aktiv (&lt;7 Tage)</div></div>
       <div class="card"><div class="kpi-val">{st.get('historical', 0)}</div><div class="kpi-lbl">Historisch / Deinstalliert</div></div>
       <div class="card"><div class="kpi-val">{st.get('registered_email', 0)}</div><div class="kpi-lbl">Gratis-E-Mail</div></div>
@@ -2423,12 +2477,37 @@ def licenses_page(request: Request, flash: str = "", error: str = ""):
     </div>
 
     <div class="card">
-      <h2 style="margin-top:0;">Alle registrierten &amp; historischen SAL-Suite-Instanzen</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+        <h2 style="margin:0;">Alle registrierten &amp; historischen SAL-Suite-Instanzen</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="text" id="licInstSearch" placeholder="🔍 Live filtern (Domain, IP, Version, E-Mail, ID)..." style="width:290px;" oninput="filterLicInstances()">
+          <select id="licInstStatus" style="width:165px;" onchange="filterLicInstances()">
+            <option value="all">Alle Status</option>
+            <option value="online">🟢 Nur Online</option>
+            <option value="offline">🔴 Nur Offline</option>
+            <option value="blocked">🚫 Nur Gesperrt</option>
+          </select>
+        </div>
+      </div>
       <div class="table-wrap"><table>
         <thead><tr><th>Instanz / URL</th><th>Status</th><th>IP</th><th>Version</th><th>E-Mail</th><th>Lizenz</th><th>Aktivität</th><th>Aktionen</th></tr></thead>
-        <tbody>{''.join(inst_rows) or '<tr><td colspan="8" style="color:#64748b;">Noch keine Instanzen gemeldet.</td></tr>'}</tbody>
+        <tbody id="licInstTbody">{''.join(inst_rows) or '<tr><td colspan="8" style="color:#64748b;">Noch keine Instanzen gemeldet.</td></tr>'}</tbody>
       </table></div>
     </div>
+    <script>
+      function filterLicInstances() {{
+        var q = (document.getElementById('licInstSearch')?.value || '').toLowerCase();
+        var st = document.getElementById('licInstStatus')?.value || 'all';
+        document.querySelectorAll('#licInstTbody tr.lic-inst-row').forEach(function(tr) {{
+          var okQ = (tr.getAttribute('data-search') || '').indexOf(q) !== -1;
+          var okS = st === 'all'
+            || (st === 'online' && tr.getAttribute('data-online') === '1')
+            || (st === 'offline' && tr.getAttribute('data-online') === '0')
+            || (st === 'blocked' && tr.getAttribute('data-blocked') === '1');
+          tr.style.display = (okQ && okS) ? '' : 'none';
+        }});
+      }}
+    </script>
 
     <div class="card">
       <h2 style="margin-top:0;">🔑 Lizenzschlüssel erzeugen &amp; verwalten</h2>
@@ -3171,6 +3250,889 @@ def docs_manager_save(request: Request, doc: str = Form("roadmap"), target: str 
         return RedirectResponse(_url(request, f"/docs-manager?doc={doc_type}&target={quote(target)}&flash=" + quote(f"{target_label} ({doc_path.name}) gespeichert.")), status_code=303)
     except Exception as exc:
         return RedirectResponse(_url(request, f"/docs-manager?doc={doc_type}&target={quote(target)}&error=" + quote(f"Speichern fehlgeschlagen: {exc}")), status_code=303)
+
+
+# ==============================================================================
+# 9. Patch- & App-Downloads-Verwaltung (nur auf eigener Instanz aktiv!)
+# ==============================================================================
+APP_DOWNLOADS_DIR = COMPOSE_DIR / "app-downloads"
+APP_DOWNLOADS_ARCHIVE = APP_DOWNLOADS_DIR / "archive"
+APP_MANIFEST_PATH = APP_DOWNLOADS_DIR / "manifest.json"
+
+
+def _fmt_bytes(num: int) -> str:
+    n = float(num or 0)
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024.0:
+            return f"{n:.1f} {unit}" if unit != "B" else f"{int(n)} B"
+        n /= 1024.0
+    return f"{n:.1f} TB"
+
+
+def _load_app_manifest() -> dict[str, Any]:
+    APP_DOWNLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    APP_DOWNLOADS_ARCHIVE.mkdir(parents=True, exist_ok=True)
+    data: dict[str, Any] = {"apps": {}}
+    if APP_MANIFEST_PATH.is_file():
+        try:
+            loaded = json.loads(APP_MANIFEST_PATH.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and isinstance(loaded.get("apps"), dict):
+                data = loaded
+        except Exception:
+            pass
+
+    # Bestehende Dateien in /workspace/app-downloads/ automatisch erkennen & eintragen
+    known_files = {str((entry.get("current") or {}).get("filename") or "") for entry in data["apps"].values()}
+    changed = False
+    for fp in sorted(APP_DOWNLOADS_DIR.iterdir()):
+        if not fp.is_file() or fp.name in ("manifest.json", ".gitkeep") or fp.name.startswith("."):
+            continue
+        if fp.name in known_files:
+            # Größe aktualisieren
+            for entry in data["apps"].values():
+                if (entry.get("current") or {}).get("filename") == fp.name:
+                    entry["current"]["size"] = fp.stat().st_size
+            continue
+        aid = re.sub(r"[^a-z0-9]+", "-", fp.stem.lower()).strip("-") or "app"
+        ext = fp.suffix.lower()
+        plat = "Android" if ext == ".apk" else ("Windows" if ext in (".exe", ".msi") else ("macOS" if ext == ".dmg" else "Desktop / Paket"))
+        mtime = datetime.fromtimestamp(fp.stat().st_mtime, tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        data["apps"][aid] = {
+            "id": aid,
+            "name": fp.stem.replace("-", " ").replace("_", " "),
+            "platform": plat,
+            "current": {
+                "version": APP_VERSION,
+                "filename": fp.name,
+                "size": fp.stat().st_size,
+                "uploaded_at": mtime,
+                "changelog": "",
+            },
+            "previous": None,
+        }
+        changed = True
+    if changed or not APP_MANIFEST_PATH.is_file():
+        _save_app_manifest(data)
+    return data
+
+
+def _save_app_manifest(data: dict[str, Any]) -> None:
+    APP_DOWNLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    data["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    APP_MANIFEST_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _fetch_git_repos() -> tuple[list[dict[str, Any]], str]:
+    st = load_state()
+    gcfg = st.get("patch_git_config") or {}
+    custom_url = str(gcfg.get("sal_git_url") or "").strip().rstrip("/")
+    candidates = [u for u in [custom_url, GIT_INTERNAL_URL, "http://sal-git:8000", GIT_PUBLIC_URL] if u]
+    secrets_to_try = list(dict.fromkeys([s for s in (str(gcfg.get("sal_git_secret") or "").strip(), SSO_SHARED_SECRET, SESSION_SECRET) if s]))
+    last_err = "SAL GitHub nicht erreichbar"
+    for base in candidates:
+        for sec in secrets_to_try:
+            try:
+                r = httpx.get(
+                    f"{base}/internal/agency/repos",
+                    headers={"X-SAL-SSO-Secret": sec, "Authorization": f"Bearer {sec}"},
+                    timeout=5.0,
+                    verify=False,
+                )
+                if r.status_code == 200:
+                    return (r.json().get("repos") or []), f"✅ Verbunden mit {base}"
+                last_err = f"{base} antwortete mit HTTP {r.status_code}"
+            except Exception as exc:
+                last_err = f"{base}: {str(exc)[:80]}"
+    return [], f"⚠️ {last_err}"
+
+
+@app.post("/patch-manager/git-config")
+def patch_manager_git_config(
+    request: Request,
+    sal_git_url: str = Form(""),
+    sal_git_secret: str = Form(""),
+    github_repo_url: str = Form(""),
+    github_token: str = Form(""),
+    github_branch: str = Form("main"),
+):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    if not LICENSE_SERVER_ENABLED:
+        return RedirectResponse(_url(request, "/"), status_code=303)
+    st = load_state()
+    gcfg = st.setdefault("patch_git_config", {})
+    gcfg["sal_git_url"] = sal_git_url.strip().rstrip("/")
+    if sal_git_secret.strip():
+        gcfg["sal_git_secret"] = sal_git_secret.strip()
+    gcfg["github_repo_url"] = github_repo_url.strip()
+    if github_token.strip():
+        gcfg["github_token"] = github_token.strip()
+    gcfg["github_branch"] = (github_branch.strip() or "main")
+    save_state(st)
+    return RedirectResponse(_url(request, "/patch-manager?flash=" + quote("Git- & GitHub.com-Anbindung gespeichert!")), status_code=303)
+
+
+@app.get("/patch-manager", response_class=HTMLResponse)
+def patch_manager_page(request: Request, flash: str = "", error: str = ""):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    if not LICENSE_SERVER_ENABLED:
+        return RedirectResponse(_url(request, "/"), status_code=303)
+
+    b = _base(request)
+    repos, git_conn_status = _fetch_git_repos()
+    gcfg = (load_state().get("patch_git_config") or {})
+    gh_url = str(gcfg.get("github_repo_url") or "")
+    gh_has_tok = bool(gcfg.get("github_token"))
+    gh_branch = str(gcfg.get("github_branch") or "main")
+    manifest = _load_app_manifest()
+    apps = list((manifest.get("apps") or {}).values())
+
+    repo_opts = "".join(
+        f'<option value="{r["id"]}">🐙 SAL Git: {html.escape(r["owner"])} / {html.escape(r["name"])} ({html.escape(r.get("default_branch") or "main")})</option>'
+        for r in repos
+    )
+    if gh_url:
+        repo_opts += f'<option value="github_direct">🌐 GitHub.com direkt: {html.escape(gh_url)} ({html.escape(gh_branch)})</option>'
+    repo_rows = []
+    for r in repos:
+        r_url = f"{GIT_PUBLIC_URL}/{r['owner']}/{r['slug']}"
+        vis = '<span class="badge badge-warn">🔒 Privat</span>' if r.get("is_private") else '<span class="badge badge-ok">🌐 Öffentlich</span>'
+        mir_btn = (
+            f'<form method="post" action="{b}/patch-manager/git-mirror/{r["id"]}" style="display:inline;">'
+            f'<button class="btn btn-sm btn-primary" type="submit">⬆️ Zu GitHub spiegeln</button></form>'
+            if r.get("mirror_url")
+            else '<span class="badge badge-muted">Kein Spiegel</span>'
+        )
+        repo_rows.append(f"""<tr>
+          <td><strong>🐙 {html.escape(r['owner'])} / {html.escape(r['name'])}</strong><br><small style="color:#64748b;">{html.escape(r.get('description') or 'Keine Beschreibung')}</small></td>
+          <td><code>{html.escape(r.get('default_branch') or 'main')}</code> {vis}</td>
+          <td><small>{html.escape(r.get('mirror_last_sync') or '—')}<br>{html.escape(r.get('mirror_last_status') or '')}</small></td>
+          <td><div class="actions-inline">{mir_btn}<a class="btn btn-sm" href="{html.escape(r_url)}" target="_blank">Öffnen ↗</a></div></td>
+        </tr>""")
+
+    app_opts = '<option value="__new__">➕ Neue Anwendung anlegen</option>' + "".join(
+        f'<option value="{html.escape(str(a["id"]))}">{html.escape(str(a["name"]))} ({html.escape(str(a.get("platform") or ""))}) – aktuell v{html.escape(str((a.get("current") or {}).get("version") or "?"))}</option>'
+        for a in apps
+    )
+    app_rows = []
+    for a in apps:
+        aid = str(a["id"])
+        cur = a.get("current") or {}
+        prev = a.get("previous")
+        cur_fname = str(cur.get("filename") or "")
+        cur_url = f"{PUBLIC_BASE_URL}/app-downloads/{quote(cur_fname)}" if cur_fname else ""
+        cur_html = (
+            f'<span class="badge badge-ok">v{html.escape(str(cur.get("version") or "-"))}</span> '
+            f'<a href="{html.escape(cur_url)}" target="_blank"><strong>{html.escape(cur_fname)}</strong></a>'
+            f'<br><small style="color:#64748b;">{_fmt_bytes(int(cur.get("size") or 0))} · {html.escape(str(cur.get("uploaded_at") or ""))}</small>'
+            + (f'<br><small>{html.escape(str(cur.get("changelog") or ""))}</small>' if cur.get("changelog") else "")
+            if cur_fname else '<span class="badge badge-muted">—</span>'
+        )
+        if prev and prev.get("archive_filename"):
+            prev_url = f"{PUBLIC_BASE_URL}/app-downloads/archive/{quote(str(prev['archive_filename']))}"
+            prev_html = (
+                f'<span class="badge badge-info">v{html.escape(str(prev.get("version") or "-"))}</span> '
+                f'<a href="{html.escape(prev_url)}" target="_blank">{html.escape(str(prev.get("archive_filename")))}</a>'
+                f'<br><small style="color:#64748b;">{_fmt_bytes(int(prev.get("size") or 0))} · {html.escape(str(prev.get("uploaded_at") or ""))}</small>'
+            )
+            rb_btn = (
+                f'<form method="post" action="{b}/patch-manager/app-rollback/{quote(aid)}" style="display:inline;">'
+                f'<button class="btn btn-sm" type="submit" onclick="return confirm(\'Auf vorherige Version zurücksetzen?\');">↩️ Rollback</button></form>'
+            )
+        else:
+            prev_html = '<span style="color:#94a3b8;font-size:12px;">Noch keine Vorgänger-Version</span>'
+            rb_btn = ""
+        del_btn = (
+            f'<form method="post" action="{b}/patch-manager/app-delete/{quote(aid)}" style="display:inline;">'
+            f'<button class="btn btn-sm btn-danger" type="submit" onclick="return confirm(\'App aus Downloads entfernen?\');">🗑️</button></form>'
+        )
+        app_rows.append(f"""<tr>
+          <td><strong>📱 {html.escape(str(a.get('name') or aid))}</strong><br><span class="badge badge-muted">{html.escape(str(a.get('platform') or 'App'))}</span></td>
+          <td>{cur_html}</td>
+          <td>{prev_html}</td>
+          <td><div class="actions-inline">{rb_btn}{del_btn}</div></td>
+        </tr>""")
+
+    body = f"""
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+        <div>
+          <h2 style="margin:0;">🐙 Eigene SAL GitHub Repositories ({len(repos)})</h2>
+          <p class="muted" style="margin:4px 0 0;">Status: <strong>{html.escape(git_conn_status)}</strong> · Übersicht deiner eigenen Git-Repositories inkl. 1-Klick GitHub.com-Spiegelung.</p>
+        </div>
+        <a class="btn btn-primary" href="{html.escape(GIT_PUBLIC_URL)}/" target="_blank">🐙 SAL GitHub öffnen ↗</a>
+      </div>
+      <table>
+        <thead><tr><th>Repository</th><th>Branch &amp; Sichtbarkeit</th><th>Letzte GitHub-Spiegelung</th><th>Aktionen</th></tr></thead>
+        <tbody>{"".join(repo_rows) or '<tr><td colspan="4" class="muted">Keine Repositories in SAL GitHub gefunden (Stelle sicher, dass <code>sal-git</code> neu gebaut wurde).</td></tr>'}</tbody>
+      </table>
+      <details style="margin-top:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;">
+        <summary style="cursor:pointer;font-weight:700;">🔗 Git- &amp; GitHub.com-Anbindung konfigurieren {('✅ GitHub.com verbunden' if gh_url else '')}</summary>
+        <form method="post" action="{b}/patch-manager/git-config" style="margin-top:12px;">
+          <div class="grid-2" style="margin-bottom:10px;">
+            <div><label>SAL GitHub Interne URL (optional, Standard: http://sal-git:8000)</label><input type="text" name="sal_git_url" value="{html.escape(str(gcfg.get('sal_git_url') or ''))}" placeholder="http://sal-git:8000"></div>
+            <div><label>SAL GitHub API-Secret (optional, Standard: SSO-Secret)</label><input type="password" name="sal_git_secret" placeholder="leer lassen = automatisch"></div>
+          </div>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <div><label>Externes GitHub.com Repository (HTTPS-URL)</label><input type="url" name="github_repo_url" value="{html.escape(gh_url)}" placeholder="https://github.com/xXSandro1994Xx/SAL-SUITE.git"></div>
+            <div><label>GitHub.com Personal Access Token (PAT)</label><input type="password" name="github_token" placeholder="{'•••••••• (gespeichert)' if gh_has_tok else 'ghp_...'}"></div>
+          </div>
+          <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
+            <div style="width:160px;"><label>GitHub Branch</label><input type="text" name="github_branch" value="{html.escape(gh_branch)}"></div>
+            <button type="submit" class="btn btn-primary">💾 Anbindung speichern</button>
+          </div>
+        </form>
+      </details>
+    </div>
+
+    <div class="card" style="border:1px solid #93c5fd;background:#f8fbff;">
+      <h2 style="margin:0 0 6px;">📦 Patch / Update in eigenes Git einspielen (Dateien &amp; komplette Ordner)</h2>
+      <p class="muted" style="margin:0 0 14px;">Ziehe mehrere Dateien oder komplette Ordner inkl. Unterordner per Drag &amp; Drop hinein — sie werden direkt als Commit in dein SAL-Git-Repository geladen.</p>
+      <div class="grid-2" style="margin-bottom:12px;">
+        <div>
+          <label>Ziel-Repository</label>
+          <select id="pmRepoId">{repo_opts or '<option value="">Kein Repo vorhanden</option>'}</select>
+        </div>
+        <div>
+          <label>Ziel-Unterordner im Repo (optional)</label>
+          <input type="text" id="pmTargetDir" placeholder="leer = Hauptverzeichnis (z. B. SAL Video)">
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom:12px;">
+        <div>
+          <label>Patch- / Commit-Nachricht</label>
+          <input type="text" id="pmCommitMsg" value="Patch-Update über SAL Backend" placeholder="z. B. Fix Shorts Player &amp; Pictures Cache">
+        </div>
+        <div>
+          <label>Neue zentrale VERSION (optional, z. B. 2.0.1)</label>
+          <input type="text" id="pmNewVersion" placeholder="leer lassen = VERSION unverändert">
+        </div>
+      </div>
+      <div id="pmDropZone" style="border:2px dashed #60a5fa;border-radius:12px;padding:24px;text-align:center;background:#fff;cursor:pointer;margin-bottom:12px;">
+        <div style="font-size:28px;margin-bottom:4px;">📂⬆️</div>
+        <strong>Dateien oder ganze Ordner inkl. Unterordner hier ablegen</strong>
+        <div class="muted" style="margin:4px 0 12px;">Ordnerstruktur bleibt vollständig erhalten (.git &amp; __pycache__ werden automatisch ignoriert)</div>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:8px;">
+          <button type="button" class="btn btn-primary" onclick="document.getElementById('pmFolderInput').click()">📁 Ordner zur Liste hinzufügen</button>
+          <button type="button" class="btn" onclick="document.getElementById('pmFilesInput').click()">📄 Dateien zur Liste hinzufügen</button>
+        </div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px;">💡 Tipp: Du kannst beide Buttons nacheinander nutzen (alles landet in einer gemeinsamen Liste) — oder im Explorer <strong>Dateien &amp; Ordner gleichzeitig markieren und zusammen hier reinziehen</strong>!</div>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;cursor:pointer;">
+          <input type="checkbox" id="pmKeepRootFolder" checked style="width:auto;"> Obersten ausgewählten Ordnernamen beibehalten (Haken raus = Inhalt direkt ins Zielverzeichnis)
+        </label>
+        <input id="pmFilesInput" type="file" multiple style="display:none;">
+        <input id="pmFolderInput" type="file" webkitdirectory directory multiple style="display:none;">
+      </div>
+      <div id="pmQueueBox" style="display:none;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong id="pmQueueCount">0 Dateien</strong>
+          <button type="button" class="btn btn-sm" onclick="pmClearQueue()">🗑️ Liste leeren</button>
+        </div>
+        <div id="pmQueueList" style="max-height:190px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;background:#fff;padding:6px 10px;font-size:12.5px;"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+          <input type="checkbox" id="pmMirrorNow" checked> Nach dem Upload direkt zu GitHub.com spiegeln
+        </label>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span id="pmUploadStatus" class="muted"></span>
+          <button type="button" id="pmSubmitBtn" class="btn btn-primary" onclick="pmSubmitPatch('{b}/patch-manager/git-upload')">🚀 Patch jetzt einspielen</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+        <div>
+          <h2 style="margin:0;">📱 App-Downloads (Aktuelle &amp; Vorherige Version)</h2>
+          <p class="muted" style="margin:4px 0 0;">Verwaltet <code>/app-downloads/</code>. Die jeweils neueste Version wird automatisch allen Nutzern auf den Plattformen &amp; im SSO-Portal zum Download angeboten.</p>
+        </div>
+      </div>
+
+      <form method="post" action="{b}/patch-manager/app-upload" enctype="multipart/form-data" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:18px;">
+        <h3 style="margin:0 0 10px;">⬆️ Neue App-Version hochladen</h3>
+        <div class="grid-2" style="margin-bottom:10px;">
+          <div>
+            <label>Bestehende App aktualisieren oder neu anlegen</label>
+            <select name="app_id" id="pmAppSelect" onchange="var nw=this.value==='__new__';document.getElementById('pmNewAppFields').style.display=nw?'grid':'none';">{app_opts}</select>
+          </div>
+          <div>
+            <label>Neue Versionsnummer</label>
+            <input type="text" name="version" placeholder="z. B. 2.0.1" required>
+          </div>
+        </div>
+        <div id="pmNewAppFields" class="grid-2" style="margin-bottom:10px;">
+          <div><label>Name der neuen App</label><input type="text" name="app_name" placeholder="z. B. SAL Video Android"></div>
+          <div>
+            <label>Plattform</label>
+            <select name="platform">
+              <option value="Android">📱 Android (.apk)</option>
+              <option value="Windows">🪟 Windows (.exe / .msi / .zip)</option>
+              <option value="macOS">🍎 macOS (.dmg / .zip)</option>
+              <option value="Linux">🐧 Linux (.AppImage / .deb)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div><label>App-Datei auswählen</label><input type="file" name="file" required></div>
+          <div><label>Änderungen / Changelog (optional)</label><input type="text" name="changelog" placeholder="z. B. Neuer Shorts-Player &amp; Bugfixes"></div>
+        </div>
+        <button type="submit" class="btn btn-primary">⬆️ Version veröffentlichen (alte Version automatisch archivieren)</button>
+      </form>
+
+      <table>
+        <thead><tr><th>Anwendung</th><th>Aktuelle Version (Live für Nutzer)</th><th>Vorherige Version (Archiv)</th><th>Aktionen</th></tr></thead>
+        <tbody>{"".join(app_rows) or '<tr><td colspan="4" class="muted">Noch keine App-Downloads vorhanden.</td></tr>'}</tbody>
+      </table>
+    </div>
+
+    <script>
+      (function() {{
+        var q = [];
+        function render() {{
+          var box = document.getElementById('pmQueueBox');
+          var cnt = document.getElementById('pmQueueCount');
+          var lst = document.getElementById('pmQueueList');
+          if (!q.length) {{ box.style.display = 'none'; lst.innerHTML = ''; return; }}
+          box.style.display = 'block';
+          cnt.textContent = q.length + ' Datei(en) bereit zum Einspielen';
+          lst.innerHTML = q.slice(0, 120).map(function(x, i) {{
+            return '<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #f1f5f9;"><span>📄 ' + x.relPath.replace(/</g,'&lt;') + '</span><button type="button" style="border:none;background:none;color:#dc2626;cursor:pointer;" onclick="pmRemove(' + i + ')">✕</button></div>';
+          }}).join('') + (q.length > 120 ? '<div class="muted" style="padding:4px 0;">... und ' + (q.length - 120) + ' weitere Datei(en)</div>' : '');
+        }}
+        window.pmClearQueue = function() {{ q = []; render(); }};
+        window.pmRemove = function(i) {{ q.splice(i, 1); render(); }};
+        function addF(f, rp) {{
+          var clean = (rp || f.webkitRelativePath || f.name || '').replace(/\\\\/g, '/').replace(/^\\/+/, '');
+          if (!clean || clean.indexOf('.git/') === 0 || clean.indexOf('/.git/') !== -1 || clean.indexOf('__pycache__') !== -1) return;
+          if (!q.some(function(x) {{ return x.relPath === clean; }})) q.push({{ file: f, relPath: clean }});
+        }}
+        function walk(entry, prefix) {{
+          return new Promise(function(resolve) {{
+            if (!entry) return resolve();
+            if (entry.isFile) {{
+              entry.file(function(f) {{ addF(f, (prefix ? prefix + '/' : '') + f.name); resolve(); }}, resolve);
+            }} else if (entry.isDirectory) {{
+              if (entry.name === '.git' || entry.name === '__pycache__') return resolve();
+              var r = entry.createReader(), all = [];
+              function next() {{
+                r.readEntries(function(b) {{
+                  if (!b.length) Promise.all(all.map(function(e) {{ return walk(e, (prefix ? prefix + '/' : '') + entry.name); }})).then(resolve);
+                  else {{ all = all.concat(Array.prototype.slice.call(b)); next(); }}
+                }}, resolve);
+              }}
+              next();
+            }} else resolve();
+          }});
+        }}
+        var fi = document.getElementById('pmFilesInput'), di = document.getElementById('pmFolderInput'), dz = document.getElementById('pmDropZone');
+        if (fi) fi.addEventListener('change', function(e) {{ Array.prototype.forEach.call(e.target.files || [], function(f) {{ addF(f, f.name); }}); render(); e.target.value = ''; }});
+        if (di) di.addEventListener('change', function(e) {{
+          var keepRoot = !!(document.getElementById('pmKeepRootFolder') && document.getElementById('pmKeepRootFolder').checked);
+          Array.prototype.forEach.call(e.target.files || [], function(f) {{
+            var rp = f.webkitRelativePath || f.name;
+            if (!keepRoot && rp.indexOf('/') !== -1) rp = rp.slice(rp.indexOf('/') + 1);
+            addF(f, rp);
+          }});
+          render();
+          e.target.value = '';
+        }});
+        if (dz) {{
+          ['dragenter','dragover'].forEach(function(ev) {{ dz.addEventListener(ev, function(e) {{ e.preventDefault(); dz.style.background = '#eff6ff'; }}); }});
+          ['dragleave','drop'].forEach(function(ev) {{ dz.addEventListener(ev, function(e) {{ e.preventDefault(); dz.style.background = '#fff'; }}); }});
+          dz.addEventListener('drop', function(e) {{
+            var items = e.dataTransfer && e.dataTransfer.items;
+            if (items && items.length && items[0].webkitGetAsEntry) {{
+              var jobs = [];
+              for (var i = 0; i < items.length; i++) {{ var en = items[i].webkitGetAsEntry(); if (en) jobs.push(walk(en, '')); }}
+              Promise.all(jobs).then(render);
+            }} else {{
+              Array.prototype.forEach.call((e.dataTransfer && e.dataTransfer.files) || [], function(f) {{ addF(f, f.name); }});
+              render();
+            }}
+          }});
+        }}
+        window.pmSubmitPatch = async function(url) {{
+          var rid = document.getElementById('pmRepoId').value;
+          var st = document.getElementById('pmUploadStatus');
+          var btn = document.getElementById('pmSubmitBtn');
+          if (!rid) {{ st.innerHTML = '<span style="color:#dc2626;">Bitte Ziel-Repository auswählen.</span>'; return; }}
+          if (!q.length) {{ st.innerHTML = '<span style="color:#dc2626;">Bitte zuerst Dateien oder Ordner auswählen.</span>'; return; }}
+          btn.disabled = true;
+          btn.textContent = '⏳ Spiele Patch ein...';
+          st.textContent = 'Übertrage ' + q.length + ' Datei(en)...';
+          try {{
+            var fd = new FormData();
+            fd.append('repo_id', rid);
+            fd.append('target_dir', document.getElementById('pmTargetDir').value || '');
+            fd.append('commit_message', document.getElementById('pmCommitMsg').value || 'Patch-Update');
+            fd.append('new_version', document.getElementById('pmNewVersion').value || '');
+            fd.append('mirror_now', document.getElementById('pmMirrorNow').checked ? '1' : '0');
+            q.forEach(function(x) {{ fd.append('files', x.file, x.file.name); fd.append('relative_paths', x.relPath); }});
+            var resp = await fetch(url, {{ method: 'POST', body: fd }});
+            var data = await resp.json();
+            if (!resp.ok || !data.ok) throw new Error((data && (data.error || data.detail)) || ('HTTP ' + resp.status));
+            window.location.href = '{b}/patch-manager?flash=' + encodeURIComponent(data.message || 'Patch erfolgreich eingespielt!');
+          }} catch (err) {{
+            st.innerHTML = '<span style="color:#dc2626;font-weight:700;">❌ ' + (err.message || err) + '</span>';
+            btn.disabled = false;
+            btn.textContent = '🚀 Patch jetzt einspielen';
+          }}
+        }};
+      }})();
+    </script>
+    """
+    return render_page(request, "patches", "Patches & App-Updates", "Eigene Git-Repositories patchen & App-Downloads versioniert veröffentlichen.", body, flash=flash, error=error)
+
+
+@app.post("/patch-manager/git-mirror/{repo_id}")
+def patch_manager_git_mirror(request: Request, repo_id: int):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    if not LICENSE_SERVER_ENABLED:
+        return RedirectResponse(_url(request, "/"), status_code=303)
+    try:
+        r = httpx.post(
+            f"{GIT_INTERNAL_URL}/internal/agency/repos/{repo_id}/mirror",
+            headers={"X-SAL-SSO-Secret": SSO_SHARED_SECRET},
+            timeout=120.0,
+        )
+        data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+        if data.get("ok"):
+            return RedirectResponse(_url(request, "/patch-manager?flash=" + quote(str(data.get("message") or "Zu GitHub gespiegelt!"))), status_code=303)
+        return RedirectResponse(_url(request, "/patch-manager?error=" + quote(str(data.get("message") or f"Fehler HTTP {r.status_code}"))), status_code=303)
+    except Exception as exc:
+        return RedirectResponse(_url(request, "/patch-manager?error=" + quote(f"SAL GitHub nicht erreichbar: {exc}")), status_code=303)
+
+
+@app.post("/patch-manager/git-upload")
+async def patch_manager_git_upload(
+    request: Request,
+    repo_id: str = Form(...),
+    target_dir: str = Form(""),
+    commit_message: str = Form("Patch-Update über SAL Backend"),
+    new_version: str = Form(""),
+    mirror_now: str = Form("0"),
+    files: list[UploadFile] = File(...),
+    relative_paths: list[str] = Form(default=[]),
+):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return JSONResponse({"ok": False, "error": "Nicht angemeldet."}, status_code=401)
+    if not LICENSE_SERVER_ENABLED:
+        return JSONResponse({"ok": False, "error": "Nicht aktiviert."}, status_code=403)
+    if repo_id == "github_direct":
+        gcfg = (load_state().get("patch_git_config") or {})
+        gh_url = str(gcfg.get("github_repo_url") or "").strip()
+        gh_tok = str(gcfg.get("github_token") or "").strip()
+        gh_branch = str(gcfg.get("github_branch") or "main").strip() or "main"
+        if not gh_url:
+            return JSONResponse({"ok": False, "error": "Keine GitHub.com-URL konfiguriert."}, status_code=400)
+        import urllib.parse as _up
+        parsed = _up.urlparse(gh_url)
+        auth_url = _up.urlunparse((parsed.scheme, f"x-access-token:{_up.quote(gh_tok, safe='')}@{parsed.hostname}" + (f":{parsed.port}" if parsed.port else ""), parsed.path, "", "", "")) if gh_tok else gh_url
+        tmp_dir = DATA_DIR / f"tmp_gh_{secrets.token_hex(5)}"
+        try:
+            tmp_dir.mkdir(parents=True, exist_ok=True)
+            env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+            subprocess.run(["git", "clone", "--depth", "1", "--branch", gh_branch, auth_url, str(tmp_dir)], check=True, capture_output=True, text=True, env=env)
+            subprocess.run(["git", "config", "user.name", "SAL Backend"], cwd=str(tmp_dir), check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "admin@sal-sys.de"], cwd=str(tmp_dir), check=True, capture_output=True)
+            prefix_parts = [p for p in target_dir.replace("\\", "/").split("/") if p and p not in (".", "..", ".git")]
+            written = 0
+            root_res = tmp_dir.resolve()
+            for idx, up in enumerate(files):
+                rp = relative_paths[idx] if idx < len(relative_paths) and relative_paths[idx] else (up.filename or "")
+                parts = [p for p in rp.replace("\\", "/").split("/") if p and p not in (".", "..")]
+                if not parts or ".git" in parts or "__pycache__" in parts:
+                    continue
+                dst = (tmp_dir.joinpath(*(prefix_parts + parts))).resolve()
+                if root_res not in dst.parents:
+                    continue
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_bytes(await up.read())
+                written += 1
+            if new_version.strip():
+                (tmp_dir / "VERSION").write_text(new_version.strip() + "\n", encoding="utf-8")
+            subprocess.run(["git", "add", "-A"], cwd=str(tmp_dir), check=True, capture_output=True)
+            st_out = subprocess.run(["git", "status", "--porcelain"], cwd=str(tmp_dir), check=True, capture_output=True, text=True).stdout.strip()
+            if st_out:
+                subprocess.run(["git", "commit", "-m", commit_message.strip()[:300]], cwd=str(tmp_dir), check=True, capture_output=True)
+                subprocess.run(["git", "push", "origin", gh_branch], cwd=str(tmp_dir), check=True, capture_output=True, text=True, env=env)
+            return JSONResponse({"ok": True, "message": f"✅ {written} Datei(en) direkt zu GitHub.com ({gh_branch}) gepusht!"})
+        except subprocess.CalledProcessError as exc:
+            err = (exc.stderr or exc.stdout or str(exc)).replace(gh_tok, "***") if gh_tok else (exc.stderr or str(exc))
+            return JSONResponse({"ok": False, "error": f"GitHub-Push-Fehler: {err[:300]}"}, status_code=500)
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+    try:
+        st = load_state()
+        gcfg = st.get("patch_git_config") or {}
+        base_git = str(gcfg.get("sal_git_url") or "").strip().rstrip("/") or GIT_INTERNAL_URL
+        sec = str(gcfg.get("sal_git_secret") or "").strip() or SSO_SHARED_SECRET
+        mp_files = []
+        for up in files:
+            content = await up.read()
+            mp_files.append(("files", (up.filename or "file.bin", content, up.content_type or "application/octet-stream")))
+        form_data: dict[str, Any] = {
+            "target_dir": target_dir,
+            "commit_message": commit_message,
+            "new_version": new_version,
+            "mirror_now": mirror_now,
+            "relative_paths": list(relative_paths),
+        }
+        with httpx.Client(timeout=300.0, verify=False) as client:
+            r = client.post(
+                f"{base_git}/internal/agency/repos/{int(repo_id)}/upload",
+                headers={"X-SAL-SSO-Secret": sec, "Authorization": f"Bearer {sec}"},
+                data=form_data,
+                files=mp_files,
+            )
+            return JSONResponse(r.json(), status_code=r.status_code)
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": f"Upload fehlgeschlagen: {exc}"}, status_code=500)
+
+
+@app.post("/patch-manager/app-upload")
+async def patch_manager_app_upload(
+    request: Request,
+    app_id: str = Form("__new__"),
+    app_name: str = Form(""),
+    platform: str = Form("Android"),
+    version: str = Form(...),
+    changelog: str = Form(""),
+    file: UploadFile = File(...),
+):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    if not LICENSE_SERVER_ENABLED:
+        return RedirectResponse(_url(request, "/"), status_code=303)
+
+    manifest = _load_app_manifest()
+    apps = manifest.setdefault("apps", {})
+    orig_name = Path(file.filename or "app.bin").name
+    ext = Path(orig_name).suffix.lower() or ".bin"
+    ver_clean = re.sub(r"[^A-Za-z0-9._-]+", "", version.strip()) or "1.0.0"
+
+    if app_id == "__new__" or app_id not in apps:
+        clean_name = (app_name or Path(orig_name).stem).strip()
+        aid = re.sub(r"[^a-z0-9]+", "-", clean_name.lower()).strip("-") or f"app-{secrets.token_hex(3)}"
+        target_filename = re.sub(r"[^A-Za-z0-9._-]+", "-", orig_name)
+        entry = {
+            "id": aid,
+            "name": clean_name,
+            "platform": platform.strip() or "App",
+            "current": None,
+            "previous": None,
+        }
+    else:
+        aid = app_id
+        entry = apps[aid]
+        cur = entry.get("current") or {}
+        target_filename = str(cur.get("filename") or re.sub(r"[^A-Za-z0-9._-]+", "-", orig_name))
+        # Bisherige aktuelle Version automatisch nach archive/ verschieben
+        cur_path = APP_DOWNLOADS_DIR / target_filename
+        if cur and cur_path.is_file():
+            old_ver = re.sub(r"[^A-Za-z0-9._-]+", "", str(cur.get("version") or "prev"))
+            arch_name = f"{Path(target_filename).stem}_v{old_ver}{Path(target_filename).suffix}"
+            shutil.copy2(cur_path, APP_DOWNLOADS_ARCHIVE / arch_name)
+            entry["previous"] = {
+                "version": cur.get("version") or old_ver,
+                "filename": target_filename,
+                "archive_filename": arch_name,
+                "size": cur_path.stat().st_size,
+                "uploaded_at": cur.get("uploaded_at") or "",
+                "changelog": cur.get("changelog") or "",
+            }
+
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        return RedirectResponse(_url(request, "/patch-manager?error=" + quote("Hochgeladene Datei war leer.")), status_code=303)
+
+    dest = APP_DOWNLOADS_DIR / target_filename
+    dest.write_bytes(raw_bytes)
+    entry["current"] = {
+        "version": ver_clean,
+        "filename": target_filename,
+        "size": len(raw_bytes),
+        "uploaded_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "changelog": changelog.strip()[:300],
+    }
+    apps[aid] = entry
+    _save_app_manifest(manifest)
+    return RedirectResponse(_url(request, "/patch-manager?flash=" + quote(f"{entry['name']} v{ver_clean} erfolgreich veröffentlicht!")), status_code=303)
+
+
+@app.post("/patch-manager/app-rollback/{app_id}")
+def patch_manager_app_rollback(request: Request, app_id: str):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    if not LICENSE_SERVER_ENABLED:
+        return RedirectResponse(_url(request, "/"), status_code=303)
+    manifest = _load_app_manifest()
+    entry = (manifest.get("apps") or {}).get(app_id)
+    if not entry or not entry.get("previous"):
+        return RedirectResponse(_url(request, "/patch-manager?error=" + quote("Keine vorherige Version vorhanden.")), status_code=303)
+    prev = entry["previous"]
+    arch_p = APP_DOWNLOADS_ARCHIVE / str(prev["archive_filename"])
+    cur = entry.get("current") or {}
+    target_fn = str(cur.get("filename") or prev.get("filename") or prev["archive_filename"])
+    if not arch_p.is_file():
+        return RedirectResponse(_url(request, "/patch-manager?error=" + quote("Archiv-Datei nicht gefunden.")), status_code=303)
+    shutil.copy2(arch_p, APP_DOWNLOADS_DIR / target_fn)
+    entry["current"] = {
+        "version": prev.get("version") or "prev",
+        "filename": target_fn,
+        "size": arch_p.stat().st_size,
+        "uploaded_at": prev.get("uploaded_at") or "",
+        "changelog": prev.get("changelog") or "",
+    }
+    _save_app_manifest(manifest)
+    return RedirectResponse(_url(request, "/patch-manager?flash=" + quote(f"Rollback auf v{prev.get('version')} durchgeführt!")), status_code=303)
+
+
+@app.post("/patch-manager/app-delete/{app_id}")
+def patch_manager_app_delete(request: Request, app_id: str):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    if not LICENSE_SERVER_ENABLED:
+        return RedirectResponse(_url(request, "/"), status_code=303)
+    manifest = _load_app_manifest()
+    entry = (manifest.get("apps") or {}).pop(app_id, None)
+    if entry:
+        cur_fn = str((entry.get("current") or {}).get("filename") or "")
+        if cur_fn and (APP_DOWNLOADS_DIR / cur_fn).is_file():
+            try:
+                (APP_DOWNLOADS_DIR / cur_fn).unlink()
+            except OSError:
+                pass
+        _save_app_manifest(manifest)
+    return RedirectResponse(_url(request, "/patch-manager?flash=" + quote("App entfernt.")), status_code=303)
+
+
+# ==============================================================================
+# 10. System Updaten (für ALLE Instanzen – zieht Updates direkt von git.sal-sys.de mit Live-Fortschritt!)
+# ==============================================================================
+DEFAULT_UPDATE_GIT_URL = os.getenv("SAL_UPDATE_GIT_URL", "https://git.sal-sys.de/sandro/SAL-SUITE.git").strip()
+DEFAULT_UPDATE_GIT_BRANCH = os.getenv("SAL_UPDATE_GIT_BRANCH", "main").strip() or "main"
+
+_SYS_UPDATE_JOB: dict[str, Any] = {
+    "running": False,
+    "percent": 0,
+    "step": "Bereit",
+    "done": False,
+    "ok": True,
+    "logs": [],
+}
+
+
+def _sys_update_log(pct: int, step: str, line: str = "") -> None:
+    _SYS_UPDATE_JOB["percent"] = pct
+    _SYS_UPDATE_JOB["step"] = step
+    if line:
+        ts = datetime.now(timezone.utc).strftime("%H:%M:%S")
+        _SYS_UPDATE_JOB["logs"].append(f"[{ts}] {line}")
+        if len(_SYS_UPDATE_JOB["logs"]) > 250:
+            _SYS_UPDATE_JOB["logs"] = _SYS_UPDATE_JOB["logs"][-250:]
+
+
+def _run_system_update_worker(repo_url: str, branch: str, rebuild_services: bool) -> None:
+    try:
+        _SYS_UPDATE_JOB.update({"running": True, "percent": 5, "step": "Initialisiere Update...", "done": False, "ok": True, "logs": []})
+        _sys_update_log(8, "Prüfe Update-Quelle", f"Quelle: {repo_url} (Branch: {branch})")
+        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+        ws = str(COMPOSE_DIR)
+
+        if not (COMPOSE_DIR / ".git").exists():
+            _sys_update_log(12, "Initialisiere Git im Workspace", "Kein .git erkannt – richte Remote ein...")
+            subprocess.run(["git", "init"], cwd=ws, check=True, capture_output=True, text=True, env=env)
+            subprocess.run(["git", "remote", "add", "origin", repo_url], cwd=ws, check=False, capture_output=True, text=True, env=env)
+        else:
+            subprocess.run(["git", "remote", "set-url", "origin", repo_url], cwd=ws, check=False, capture_output=True, text=True, env=env)
+
+        _sys_update_log(20, "Lade neueste Version von SAL Git...", f"git fetch origin {branch}")
+        p_fetch = subprocess.run(["git", "fetch", "--depth", "1", "origin", branch], cwd=ws, capture_output=True, text=True, timeout=180, env=env)
+        if p_fetch.returncode != 0:
+            raise RuntimeError(f"git fetch fehlgeschlagen: {(p_fetch.stderr or p_fetch.stdout)[:300]}")
+        _sys_update_log(32, "Wende Update-Dateien an...", "Aktualisiere Programmcode (.env & SAL DATA bleiben unberührt)")
+        p_co = subprocess.run(["git", "checkout", "-B", branch, f"origin/{branch}"], cwd=ws, capture_output=True, text=True, timeout=120, env=env)
+        if p_co.returncode != 0:
+            # Fallback: reset --hard nur auf getrackte Dateien (ignoriert .env & SAL DATA)
+            p_res = subprocess.run(["git", "reset", "--hard", f"origin/{branch}"], cwd=ws, capture_output=True, text=True, timeout=120, env=env)
+            if p_res.returncode != 0:
+                raise RuntimeError(f"git update fehlgeschlagen: {(p_res.stderr or p_res.stdout)[:300]}")
+
+        new_ver = _read_central_version(APP_VERSION)
+        _sys_update_log(42, f"Dateien aktualisiert (v{new_ver})", f"Neue Version auf Datenträger: v{new_ver}")
+
+        if rebuild_services:
+            svcs = [p["service"] for p in PLATFORMS if p["service"] != "sal-backend"]
+            total_s = max(1, len(svcs))
+            for idx, svc in enumerate(svcs):
+                pct = 45 + int((idx / total_s) * 48)
+                _sys_update_log(pct, f"Baue & starte {svc} ({idx+1}/{total_s})...", f"docker compose build {svc}")
+                b_cmd = ["docker", "compose", "-f", COMPOSE_FILE, "build", svc]
+                pr = subprocess.run(b_cmd, cwd=ws, capture_output=True, text=True, timeout=600)
+                if pr.returncode != 0:
+                    _sys_update_log(pct, f"Retry {svc} (BuildKit=0)...", "Ressourcenschonender Fallback...")
+                    pr = subprocess.run(b_cmd, cwd=ws, capture_output=True, text=True, timeout=600, env={**os.environ, "DOCKER_BUILDKIT": "0"})
+                if pr.returncode == 0:
+                    subprocess.run(["docker", "compose", "-f", COMPOSE_FILE, "up", "-d", "--no-deps", svc], cwd=ws, capture_output=True, text=True, timeout=120)
+                    _sys_update_log(pct + 2, f"{svc} aktualisiert", f"✅ {svc} läuft mit neuem Build.")
+                else:
+                    _sys_update_log(pct, f"Hinweis bei {svc}", f"⚠️ Build übersprungen: {(pr.stderr or '')[-160:]}")
+
+        _sys_update_log(100, f"✅ System-Update auf v{new_ver} abgeschlossen!", "Alle Schritte erfolgreich beendet.")
+        _SYS_UPDATE_JOB["done"] = True
+        _SYS_UPDATE_JOB["ok"] = True
+    except Exception as exc:
+        _sys_update_log(_SYS_UPDATE_JOB.get("percent", 0), "❌ Update fehlgeschlagen", str(exc))
+        _SYS_UPDATE_JOB["done"] = True
+        _SYS_UPDATE_JOB["ok"] = False
+    finally:
+        _SYS_UPDATE_JOB["running"] = False
+
+
+def _check_remote_git_version(repo_url: str, branch: str) -> str:
+    raw_url = repo_url.rstrip("/")
+    if raw_url.endswith(".git"):
+        raw_url = raw_url[:-4]
+    for cand in (f"{raw_url}/raw/{branch}/VERSION", f"{raw_url.replace('github.com', 'raw.githubusercontent.com')}/{branch}/VERSION"):
+        try:
+            r = httpx.get(cand, timeout=3.5, verify=False, follow_redirects=True)
+            if r.status_code == 200 and len(r.text.strip()) <= 24:
+                return r.text.strip()
+        except Exception:
+            pass
+    return ""
+
+
+@app.get("/system-update", response_class=HTMLResponse)
+def system_update_page(request: Request, flash: str = "", error: str = ""):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    b = _base(request)
+    st = load_state()
+    ucfg = st.get("system_update") or {}
+    repo_url = str(ucfg.get("repo_url") or DEFAULT_UPDATE_GIT_URL)
+    branch = str(ucfg.get("branch") or DEFAULT_UPDATE_GIT_BRANCH)
+    remote_ver = _check_remote_git_version(repo_url, branch)
+    ver_status = (
+        f'<span class="badge badge-warn">🆕 Update verfügbar: v{html.escape(remote_ver)}</span>'
+        if remote_ver and remote_ver != APP_VERSION
+        else (f'<span class="badge badge-ok">✅ Aktuell (v{html.escape(APP_VERSION)})</span>' if remote_ver else '<span class="badge badge-muted">Remote-Version nicht abrufbar</span>')
+    )
+
+    body = f"""
+    <div class="grid-kpi">
+      <div class="card"><div class="kpi-val">v{html.escape(APP_VERSION)}</div><div class="kpi-lbl">Installierte Version</div></div>
+      <div class="card"><div class="kpi-val">{('v' + html.escape(remote_ver)) if remote_ver else '—'}</div><div class="kpi-lbl">Neueste Version (Git)</div></div>
+      <div class="card"><div class="kpi-val" style="font-size:15px;">{ver_status}</div><div class="kpi-lbl">Update-Status</div></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 8px;">🔄 SAL Suite System-Update direkt vom SAL-Git-Server</h2>
+      <p class="muted" style="margin:0 0 16px;">Zieht die neueste SAL-Suite-Version direkt von <code>{html.escape(repo_url)}</code> und aktualisiert deine Services nacheinander (<code>.env</code> und <code>SAL DATA/</code> bleiben vollständig erhalten).</p>
+      <div class="grid-2" style="margin-bottom:14px;">
+        <div><label>Update-Git-Repository</label><input type="url" id="suRepoUrl" value="{html.escape(repo_url)}"></div>
+        <div><label>Branch</label><input type="text" id="suBranch" value="{html.escape(branch)}"></div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+          <input type="checkbox" id="suRebuild" checked> Container nach dem Git-Update automatisch nacheinander neu bauen &amp; starten
+        </label>
+        <button type="button" id="suStartBtn" class="btn btn-primary" onclick="startSysUpdate()">🚀 System jetzt updaten</button>
+      </div>
+    </div>
+
+    <div id="suProgressCard" class="card" style="display:{'block' if (_SYS_UPDATE_JOB['running'] or _SYS_UPDATE_JOB['logs']) else 'none'};">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong id="suStepLabel">{html.escape(str(_SYS_UPDATE_JOB['step']))}</strong>
+        <strong id="suPctLabel" style="color:#2563eb;">{int(_SYS_UPDATE_JOB['percent'])}%</strong>
+      </div>
+      <div style="height:14px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-bottom:14px;">
+        <div id="suBarFill" style="height:100%;width:{int(_SYS_UPDATE_JOB['percent'])}%;background:linear-gradient(90deg,#2563eb,#06b6d4);transition:width .35s ease;"></div>
+      </div>
+      <pre id="suLogBox" style="background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;max-height:320px;overflow:auto;font-size:12.5px;line-height:1.5;margin:0;">{html.escape(chr(10).join(_SYS_UPDATE_JOB['logs']))}</pre>
+    </div>
+
+    <script>
+      (function() {{
+        var pollTimer = null;
+        async function pollStatus() {{
+          try {{
+            var r = await fetch('{b}/system-update/status');
+            var d = await r.json();
+            document.getElementById('suProgressCard').style.display = 'block';
+            document.getElementById('suStepLabel').textContent = d.step || '';
+            document.getElementById('suPctLabel').textContent = (d.percent || 0) + '%';
+            document.getElementById('suBarFill').style.width = (d.percent || 0) + '%';
+            var lb = document.getElementById('suLogBox');
+            lb.textContent = (d.logs || []).join('\\n');
+            lb.scrollTop = lb.scrollHeight;
+            var btn = document.getElementById('suStartBtn');
+            if (d.running) {{
+              btn.disabled = true;
+              btn.textContent = '⏳ Update läuft...';
+            }} else {{
+              btn.disabled = false;
+              btn.textContent = '🚀 System jetzt updaten';
+              if (pollTimer) {{ clearInterval(pollTimer); pollTimer = null; }}
+            }}
+          }} catch (_) {{}}
+        }}
+        window.startSysUpdate = async function() {{
+          if (!confirm('System-Update jetzt starten?')) return;
+          var btn = document.getElementById('suStartBtn');
+          btn.disabled = true;
+          btn.textContent = '⏳ Starte Update...';
+          document.getElementById('suProgressCard').style.display = 'block';
+          var fd = new FormData();
+          fd.append('repo_url', document.getElementById('suRepoUrl').value || '');
+          fd.append('branch', document.getElementById('suBranch').value || 'main');
+          fd.append('rebuild', document.getElementById('suRebuild').checked ? '1' : '0');
+          await fetch('{b}/system-update/start', {{ method: 'POST', body: fd }});
+          pollStatus();
+          if (!pollTimer) pollTimer = setInterval(pollStatus, 1500);
+        }};
+        if ({'true' if _SYS_UPDATE_JOB['running'] else 'false'}) {{
+          pollTimer = setInterval(pollStatus, 1500);
+        }}
+      }})();
+    </script>
+    """
+    return render_page(request, "sys-update", "System Updaten", "Aktualisiere deine SAL Suite direkt über den SAL-Git-Server mit Live-Fortschritt.", body, flash=flash, error=error)
+
+
+@app.post("/system-update/start")
+def system_update_start(request: Request, repo_url: str = Form(DEFAULT_UPDATE_GIT_URL), branch: str = Form(DEFAULT_UPDATE_GIT_BRANCH), rebuild: str = Form("1")):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return JSONResponse({"ok": False, "error": "Nicht angemeldet"}, status_code=401)
+    if _SYS_UPDATE_JOB["running"]:
+        return JSONResponse({"ok": True, "already_running": True})
+    st = load_state()
+    st["system_update"] = {"repo_url": repo_url.strip() or DEFAULT_UPDATE_GIT_URL, "branch": branch.strip() or "main"}
+    save_state(st)
+    import threading
+    threading.Thread(target=_run_system_update_worker, args=(st["system_update"]["repo_url"], st["system_update"]["branch"], rebuild == "1"), daemon=True).start()
+    return JSONResponse({"ok": True})
+
+
+@app.get("/system-update/status")
+def system_update_status(request: Request):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return JSONResponse({"ok": False}, status_code=401)
+    return JSONResponse(_SYS_UPDATE_JOB)
 
 
 @app.get("/health")

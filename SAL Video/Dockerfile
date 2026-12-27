@@ -3,6 +3,8 @@ WORKDIR /build
 RUN npm install --ignore-scripts jssip@3.10.1 esbuild@0.25.12 && ./node_modules/.bin/esbuild node_modules/jssip/lib-es5/JsSIP.js --bundle --platform=browser --global-name=JsSIP --outfile=phone.js
 FROM python:3.12-slim
 COPY --from=denoland/deno:bin-2.9.9 /deno /usr/local/bin/deno
+COPY --from=bluenviron/mediamtx:1.21.4 /mediamtx /usr/local/bin/mediamtx
+COPY --from=datarhei/restreamer:2.12.0 /core /core
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
@@ -24,5 +26,7 @@ COPY --from=client /build/phone.js ./studio-sip.js
 COPY modules ./modules
 COPY scripts ./scripts
 COPY --chown=salvideo:salvideo plugins ./plugins
+COPY start.sh ./start.sh
 USER salvideo
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+EXPOSE 8000 1935 8080 8888 8889 9997
+CMD ["sh", "/app/start.sh"]
