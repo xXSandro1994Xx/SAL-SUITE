@@ -3976,23 +3976,43 @@ def _run_system_update_worker(repo_url: str, branch: str, rebuild_services: bool
         _sys_update_log(8, "Prüfe Update-Quelle", f"Quelle: {repo_url} (Branch: {branch})")
         env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
         ws = str(COMPOSE_DIR)
+        git_cfg = [
+            "-c", "safe.directory=*",
+            "-c", "http.version=HTTP/1.1",
+            "-c", "http.postBuffer=524288000",
+            "-c", "http.lowSpeedLimit=0",
+            "-c", "http.lowSpeedTime=999999",
+        ]
 
-        if not (COMPOSE_DIR / ".git").exists():
+        had_git = (COMPOSE_DIR / ".git").exists()
+        if not had_git:
             _sys_update_log(12, "Initialisiere Git im Workspace", "Kein .git erkannt – richte Remote ein...")
-            subprocess.run(["git", "init"], cwd=ws, check=True, capture_output=True, text=True, env=env)
-            subprocess.run(["git", "remote", "add", "origin", repo_url], cwd=ws, check=False, capture_output=True, text=True, env=env)
+            subprocess.run(["git", *git_cfg, "init"], cwd=ws, check=True, capture_output=True, text=True, env=env)
+            subprocess.run(["git", *git_cfg, "remote", "add", "origin", repo_url], cwd=ws, check=False, capture_output=True, text=True, env=env)
         else:
-            subprocess.run(["git", "remote", "set-url", "origin", repo_url], cwd=ws, check=False, capture_output=True, text=True, env=env)
+            subprocess.run(["git", *git_cfg, "remote", "set-url", "origin", repo_url], cwd=ws, check=False, capture_output=True, text=True, env=env)
 
         _sys_update_log(20, "Lade neueste Version von SAL Git...", f"git fetch origin {branch}")
-        p_fetch = subprocess.run(["git", "fetch", "--depth", "1", "origin", branch], cwd=ws, capture_output=True, text=True, timeout=180, env=env)
-        if p_fetch.returncode != 0:
-            raise RuntimeError(f"git fetch fehlgeschlagen: {(p_fetch.stderr or p_fetch.stdout)[:300]}")
+        fetch_attempts = (
+            [["git", *git_cfg, "fetch", "--no-tags", "origin", branch], ["git", *git_cfg, "fetch", "--depth", "1", "--no-tags", "origin", branch]]
+            if had_git
+            else [["git", *git_cfg, "fetch", "--depth", "1", "--no-tags", "origin", branch], ["git", *git_cfg, "fetch", "--no-tags", "origin", branch]]
+        )
+        p_fetch = None
+        for idx_f, f_cmd in enumerate(fetch_attempts):
+            if idx_f > 0:
+                _sys_update_log(24, "Wiederhole Git-Download (Fallback)...", "Retry mit alternativem Fetch-Modus...")
+            p_fetch = subprocess.run(f_cmd, cwd=ws, capture_output=True, text=True, timeout=300, env=env)
+            if p_fetch.returncode == 0:
+                break
+        if p_fetch is None or p_fetch.returncode != 0:
+            err_txt = ((p_fetch.stderr or p_fetch.stdout) if p_fetch else "")[:300]
+            raise RuntimeError(f"git fetch fehlgeschlagen: {err_txt}")
         _sys_update_log(32, "Wende Update-Dateien an...", "Aktualisiere Programmcode (.env & SAL DATA bleiben unberührt)")
-        p_co = subprocess.run(["git", "checkout", "-B", branch, f"origin/{branch}"], cwd=ws, capture_output=True, text=True, timeout=120, env=env)
+        p_co = subprocess.run(["git", *git_cfg, "checkout", "-B", branch, f"origin/{branch}"], cwd=ws, capture_output=True, text=True, timeout=120, env=env)
         if p_co.returncode != 0:
             # Fallback: reset --hard nur auf getrackte Dateien (ignoriert .env & SAL DATA)
-            p_res = subprocess.run(["git", "reset", "--hard", f"origin/{branch}"], cwd=ws, capture_output=True, text=True, timeout=120, env=env)
+            p_res = subprocess.run(["git", *git_cfg, "reset", "--hard", f"origin/{branch}"], cwd=ws, capture_output=True, text=True, timeout=120, env=env)
             if p_res.returncode != 0:
                 raise RuntimeError(f"git update fehlgeschlagen: {(p_res.stderr or p_res.stdout)[:300]}")
 
