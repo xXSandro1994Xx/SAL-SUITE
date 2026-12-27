@@ -1,4 +1,4 @@
-<p align="center">
+
 
 <p align="center">
   <img src="assets/sal-suite-logo.jpeg" width="300" height="300" alt="sal suite logo.jpeg" />
