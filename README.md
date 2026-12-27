@@ -96,7 +96,7 @@ Alle Endnutzer-Plattformen wurden als unabhängige, datenschutzfreundliche Eigen
 ```bash
 mkdir -p SAL-SUITE
 cd SAL-SUITE
-git clone https://github.com/xXSandro1994Xx/SAL-SUITE.git .
+git clone https://git.sal-sys.de/sandro/SAL-SUITE .
 chmod +x setup.sh sal-suite.sh start.sh stop.sh status.sh update.sh uninstall.sh
 ./setup.sh
 ```
@@ -105,7 +105,7 @@ chmod +x setup.sh sal-suite.sh start.sh stop.sh status.sh update.sh uninstall.sh
 ```powershell
 mkdir SAL-SUITE
 cd SAL-SUITE
-git clone https://github.com/xXSandro1994Xx/SAL-SUITE.git .
+git clone https://git.sal-sys.de/sandro/SAL-SUITE .
 .\sal-suite.ps1 setup
 ```
 
