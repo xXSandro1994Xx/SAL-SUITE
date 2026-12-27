@@ -199,7 +199,7 @@ services:
       DATABASE_URL: postgresql+psycopg2://agency:${SAL_DB_PASSWORD:?Set SAL_DB_PASSWORD}@database/sal_videos
       SAL_MEDIA_AUTH_KEY: ${SAL_MEDIA_AUTH_KEY:?Set SAL_MEDIA_AUTH_KEY}
       SAL_SUITE_URL: ${SAL_PUBLIC_URL:?Set SAL_PUBLIC_URL}
-      SAL_VIDEO_WEBRTC_URL: ${SAL_PUBLIC_URL}/media-webrtc
+      SAL_VIDEO_WEBRTC_URL: ${SAL_VIDEO_WEBRTC_URL:-${SAL_VIDEO_PUBLIC_URL:-https://videos.sal-sys.de}/media-webrtc/}
       SAL_VIDEO_RTMP_URL: rtmp://${SAL_STREAM_HOST:-127.0.0.1}:${SAL_RTMP_PORT:-1936}
       SAL_RESTREAMER_API_URL: http://127.0.0.1:8080
       SAL_RESTREAMER_USERNAME: sal-agency

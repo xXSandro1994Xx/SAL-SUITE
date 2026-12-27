@@ -161,6 +161,8 @@ if ($Action -eq "setup") {
         $socUrl = "$pubUrl/SALSocial"
     }
 
+    $videoWebRtcUrl = if ($useSub -eq "true") { "$vidUrl/media-webrtc/" } else { "$pubUrl/MediaWebRTC/" }
+
     $adminUser = Read-Host "Test-Admin Benutzername [admin]"
     if ([string]::IsNullOrWhiteSpace($adminUser)) { $adminUser = "admin" }
     $defAdminPass = "AdminTest-" + (New-RandomSecret).Substring(0, 8) + "!"
@@ -211,6 +213,7 @@ SAL_SSO_COOKIE_DOMAIN=$cookieDomain
 SAL_PUBLIC_URL=$pubUrl
 SAL_SSO_URL=$ssoUrl
 SAL_VIDEO_PUBLIC_URL=$vidUrl
+SAL_VIDEO_WEBRTC_URL=$videoWebRtcUrl
 SAL_MUSIC_PUBLIC_URL=$musUrl
 CHAT_PUBLIC_URL=$chtUrl
 SAL_CLOUD_PUBLIC_URL=$cldUrl

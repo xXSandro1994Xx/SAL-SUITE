@@ -373,6 +373,12 @@ else
 fi
 
 # 6. .env schreiben
+if [ "${SAL_USE_SUBDOMAINS}" = "true" ]; then
+  SAL_VIDEO_WEBRTC_URL="${SAL_VIDEO_PUBLIC_URL}/media-webrtc/"
+else
+  SAL_VIDEO_WEBRTC_URL="${SAL_PUBLIC_URL}/MediaWebRTC/"
+fi
+
 cat > .env <<EOF
 # ==============================================================================
 # SAL Suite - Automatisch generierte Umgebungskonfiguration (.env)
@@ -400,6 +406,7 @@ SAL_SSO_COOKIE_DOMAIN=${SAL_SSO_COOKIE_DOMAIN}
 SAL_PUBLIC_URL=${SAL_PUBLIC_URL}
 SAL_SSO_URL=${SAL_SSO_URL}
 SAL_VIDEO_PUBLIC_URL=${SAL_VIDEO_PUBLIC_URL}
+SAL_VIDEO_WEBRTC_URL=${SAL_VIDEO_WEBRTC_URL}
 SAL_MUSIC_PUBLIC_URL=${SAL_MUSIC_PUBLIC_URL}
 CHAT_PUBLIC_URL=${CHAT_PUBLIC_URL}
 SAL_CLOUD_PUBLIC_URL=${SAL_CLOUD_PUBLIC_URL}
