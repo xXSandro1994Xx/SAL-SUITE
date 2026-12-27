@@ -2574,7 +2574,25 @@
     if (BOOT && BOOT.site) applySiteConfig(BOOT.site);
     initMusicPlayer();
     initMarkdownEditor();
-    if (BOOT.public_url) $('backendLink').href = BOOT.public_url + '/?tab=cloud';
+    if (BOOT.public_url) {
+      try {
+        const pu = new URL(BOOT.public_url);
+        const host = pu.hostname.replace(/^www\./i, '');
+        const isRealDom = host.includes('.') && !/^[0-9.]+$/.test(host);
+        const portPart = pu.port ? (':' + pu.port) : '';
+        const picUrl = isRealDom
+          ? `${pu.protocol}//photos.${host}${portPart}/sso/start`
+          : `${BOOT.public_url.replace(/\/+$/, '')}/SALPhotos/sso/start`;
+        const beUrl = isRealDom
+          ? `${pu.protocol}//backend.${host}${portPart}/sso/start`
+          : `${BOOT.public_url.replace(/\/+$/, '')}/SALBackend/sso/start`;
+        if ($('picturesLink')) $('picturesLink').href = picUrl;
+        if ($('backendLink')) $('backendLink').href = beUrl;
+      } catch (_) {
+        if ($('backendLink')) $('backendLink').href = BOOT.public_url + '/SALBackend/sso/start';
+        if ($('picturesLink')) $('picturesLink').href = BOOT.public_url + '/SALPhotos/sso/start';
+      }
+    }
     if (BOOT.chat_url) $('chatPopoutLink').href = BOOT.chat_url;
 
     try {

@@ -235,6 +235,10 @@ def load_state() -> dict[str, Any]:
                     state["entity_links"] = list(saved["entity_links"])
                 if isinstance(saved.get("entity_link_overrides"), dict):
                     state["entity_link_overrides"] = dict(saved["entity_link_overrides"])
+                if isinstance(saved.get("patch_git_config"), dict):
+                    state["patch_git_config"] = dict(saved["patch_git_config"])
+                if isinstance(saved.get("system_update"), dict):
+                    state["system_update"] = dict(saved["system_update"])
         except Exception:
             pass
     return state
@@ -3411,6 +3415,15 @@ def patch_manager_page(request: Request, flash: str = "", error: str = ""):
           <td><code>{html.escape(r.get('default_branch') or 'main')}</code> {vis}</td>
           <td><small>{html.escape(r.get('mirror_last_sync') or '—')}<br>{html.escape(r.get('mirror_last_status') or '')}</small></td>
           <td><div class="actions-inline">{mir_btn}<a class="btn btn-sm" href="{html.escape(r_url)}" target="_blank">Öffnen ↗</a></div></td>
+        </tr>""")
+
+    if gh_url:
+        gh_web = gh_url[:-4] if gh_url.endswith(".git") else gh_url
+        repo_rows.append(f"""<tr>
+          <td><strong>🌐 GitHub.com: {html.escape(gh_web)}</strong><br><small style="color:#64748b;">Extern angebundenes GitHub-Repository (direkter Patch-Push möglich)</small></td>
+          <td><code>{html.escape(gh_branch)}</code> <span class="badge badge-info">🌐 GitHub.com</span></td>
+          <td><small>{'🔑 Token gespeichert' if gh_has_tok else '⚠️ Kein Token hinterlegt'}</small></td>
+          <td><div class="actions-inline"><a class="btn btn-sm" href="{html.escape(gh_web)}" target="_blank">Öffnen ↗</a></div></td>
         </tr>""")
 
     app_opts = '<option value="__new__">➕ Neue Anwendung anlegen</option>' + "".join(

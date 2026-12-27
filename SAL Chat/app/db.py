@@ -174,16 +174,36 @@ def get_db():
     dbname = os.environ.get("CHAT_DB_NAME", "salchat")
     user = os.environ.get("CHAT_DB_USER", "salchat")
     password = os.environ.get("CHAT_DB_PASSWORD", "")
-    conn = psycopg2.connect(
-        host=host,
-        port=port,
-        dbname=dbname,
-        user=user,
-        password=password,
-        cursor_factory=psycopg2.extras.RealDictCursor,
-        connect_timeout=5,
-        options="-c lock_timeout=5000 -c statement_timeout=30000 -c idle_in_transaction_session_timeout=60000",
-    )
+    try:
+        conn = psycopg2.connect(
+            host=host,
+            port=port,
+            dbname=dbname,
+            user=user,
+            password=password,
+            cursor_factory=psycopg2.extras.RealDictCursor,
+            connect_timeout=5,
+            options="-c lock_timeout=5000 -c statement_timeout=30000 -c idle_in_transaction_session_timeout=60000",
+        )
+    except psycopg2.OperationalError as exc:
+        if "does not exist" in str(exc) and dbname.replace("_", "").isalnum():
+            admin_conn = psycopg2.connect(host=host, port=port, dbname="postgres", user=user, password=password, connect_timeout=5)
+            admin_conn.autocommit = True
+            with admin_conn.cursor() as acur:
+                acur.execute(f'CREATE DATABASE "{dbname}"')
+            admin_conn.close()
+            conn = psycopg2.connect(
+                host=host,
+                port=port,
+                dbname=dbname,
+                user=user,
+                password=password,
+                cursor_factory=psycopg2.extras.RealDictCursor,
+                connect_timeout=5,
+                options="-c lock_timeout=5000 -c statement_timeout=30000 -c idle_in_transaction_session_timeout=60000",
+            )
+        else:
+            raise
     adapter = DBAdapter(conn, sqlite_mode=False)
     try:
         yield adapter

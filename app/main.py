@@ -5515,6 +5515,14 @@ async def platform_domain_route(request: Request, dispatch: bool = False):
         service = 'artist'
     elif AGENCY_MODE and (host == 'git.sal-sys.de' or host.startswith('git.')):
         service = 'git'
+    elif AGENCY_MODE and host.startswith('chat.'):
+        service = 'chat'
+    elif AGENCY_MODE and host.startswith('videos.'):
+        service = 'video'
+    elif AGENCY_MODE and host.startswith('music.'):
+        service = 'music'
+    elif AGENCY_MODE and host.startswith('social.'):
+        service = 'social'
     elif AGENCY_MODE and host and host in _get_dispatch_artist_domains():
         service = 'artist'
     else:
@@ -5547,6 +5555,7 @@ async def platform_domain_route(request: Request, dispatch: bool = False):
         'backend': 'sal-backend:8000',
         'artist': 'sal-artist:8000',
         'git': 'sal-git:8000',
+        'chat': 'sal-chat:8000',
     }[service]
     status = {'music': 401, 'video': 403}.get(service, 204) if dispatch else 204
     return Response(status_code=status, headers={'X-Platform-Service': service, 'X-Platform-Upstream': upstream,
