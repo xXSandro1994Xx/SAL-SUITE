@@ -125,7 +125,7 @@ git clone https://github.com/xXSandro1994Xx/SAL-SUITE.git .
 <table>
   <tr>
     <td width="110" valign="top">
-      <img src="https://github.com/xXSandro1994Xx/SAL-SUITE/blob/main/assets/SAL.jpeg?raw=true" width="96" alt="Sandro Salvatore" />
+      <img src="https://git.sal-sys.de/sandro/SAL-SUITE/raw/main/assets/SAL.jpeg" width="96" alt="Sandro Salvatore" />
     </td>
     <td>
       <h3>Sandro Salvatore</h3>
