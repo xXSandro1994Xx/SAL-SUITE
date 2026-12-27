@@ -33,6 +33,7 @@ RUN pip install --no-cache-dir -r /app/requirements.txt
 COPY main.py /app/main.py
 COPY global_admin.py /app/global_admin.py
 COPY backup_sync_storage.py /app/backup_sync_storage.py
+COPY news_center.py /app/news_center.py
 
 EXPOSE 8000
 

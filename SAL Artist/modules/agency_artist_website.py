@@ -1022,12 +1022,12 @@ def install_artist_website(app, base, get_db, portal_page, Artist, ArtistProfile
         return lines, sum((Decimal(product.price or 0) * quantity for product, quantity in lines), Decimal("0.00"))
 
     def public_origin(request: Request) -> str:
-        env_url = https_link(os.getenv("SAL_PUBLIC_URL", "")).rstrip("/")
-        if env_url:
-            return env_url
         proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "https").split(",")[0].strip()
-        host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
-        return f"{proto}://{host}".rstrip("/")
+        host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc or "").split(",")[0].strip()
+        if host:
+            return f"{proto}://{host}".rstrip("/")
+        env_url = https_link(os.getenv("SAL_ARTIST_PUBLIC_URL") or os.getenv("SAL_PUBLIC_URL", "")).rstrip("/")
+        return env_url
 
     def shop_shipping_cost(settings, subtotal: Decimal) -> Decimal:
         if not settings:
@@ -1167,11 +1167,14 @@ def install_artist_website(app, base, get_db, portal_page, Artist, ArtistProfile
         async def __call__(self, scope, receive, send):
             if scope.get("type") == "http":
                 raw_host = ""
+                xfh = ""
                 for hk, hv in scope.get("headers") or ():
-                    if hk == b"host":
+                    kl = hk.lower()
+                    if kl == b"x-forwarded-host":
+                        xfh = hv.decode("latin-1", errors="ignore").split(",", 1)[0].strip()
+                    elif kl == b"host":
                         raw_host = hv.decode("latin-1", errors="ignore")
-                        break
-                host = raw_host.split(":", 1)[0].strip().lower().rstrip(".")
+                host = (xfh or raw_host).split(":", 1)[0].strip().lower().rstrip(".")
                 path = scope.get("path", "/")
                 if host and not path.startswith(_SYSTEM_PREFIXES):
                     info = _get_artist_domain_map().get(host)
@@ -4349,7 +4352,24 @@ def install_artist_website(app, base, get_db, portal_page, Artist, ArtistProfile
         action = f"/agency/artists/{artist_id}/website/seiten/{page}"
         return RedirectResponse(action + "?" + urlencode({"notice": "Seite gespeichert."}), status_code=303)
 
+    @app.get("/@{artist_slug}/@{list_slug}", response_class=HTMLResponse)
+    @app.get("/ARTIST/@{artist_slug}/@{list_slug}", response_class=HTMLResponse)
+    def public_artist_nested_link_list(artist_slug: str, list_slug: str, request: Request, db=Depends(get_db)):
+        aid = None
+        try:
+            site, artist = published_site(db, artist_slug)
+            aid = artist.id
+        except HTTPException:
+            pass
+        resp = artist_link_lists.render_public_by_slug(db, list_slug, request, artist_id=aid)
+        if resp is None and aid is not None:
+            resp = artist_link_lists.render_public_by_slug(db, list_slug, request)
+        if resp is None:
+            raise HTTPException(404, "Linkliste nicht gefunden.")
+        return resp
+
     @app.get("/@{slug}", response_class=HTMLResponse)
+    @app.get("/ARTIST/@{slug}", response_class=HTMLResponse)
     def public_artist_website(slug: str, request: Request, db=Depends(get_db)):
         cd = request.scope.get("sal_custom_domain")
         # Wenn auf eigener Künstler-Domain /@LINK_NAME aufgerufen wird (nicht der eigene Website-Slug):
@@ -5207,6 +5227,7 @@ def install_artist_website(app, base, get_db, portal_page, Artist, ArtistProfile
         logging.getLogger(__name__).exception("register_account_menu_routes failed")
 
     @app.get("/@{slug}/{page}", response_class=HTMLResponse)
+    @app.get("/@{slug}/{page}/", response_class=HTMLResponse)
     def public_artist_subpage(slug: str, page: str, request: Request, q: str = "", category: str = "",
                               album: str = "", kategorie: str = "", db=Depends(get_db)):
         front_pages = base.metadata.tables.get("agency_front_pages")

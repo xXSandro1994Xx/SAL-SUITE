@@ -3037,6 +3037,32 @@ def artist_stats_page(request: Request, flash: str = "", error: str = ""):
     return render_page(request, "stats", f"Streaming-Statistiken · {aname}", "recordJet-Style Analytics für SAL Music, SAL Videos (inkl. verknüpfter Musikvideos) und SAL Social – filterbar nach Artist, Song/Album/EP & Zeitraum (Tag, Monat, Jahr, Von–Bis).", body, managed, active_artist, flash=flash, error=error)
 
 
+@app.get("/uploads/{filepath:path}")
+def serve_artist_uploads(filepath: str):
+    """Liefert Uploads (Galerie, Beitragsbilder, Logos) lokal aus SAL DATA oder per Fallback von suite."""
+    from fastapi.responses import FileResponse
+    import mimetypes
+    rel = Path(filepath.lstrip("/"))
+    if ".." in rel.parts:
+        return Response(status_code=404)
+    for root_dir in (
+        Path(os.getenv("SAL_UPLOADS_DIR", "/app/uploads")).resolve(),
+        Path(os.getenv("SAL_CLOUD_DIR", "/app/cloud_files")).resolve(),
+    ):
+        cand = (root_dir / rel).resolve()
+        if root_dir in cand.parents and cand.is_file():
+            ctype, _ = mimetypes.guess_type(str(cand))
+            return FileResponse(str(cand), media_type=ctype or "application/octet-stream", headers={"Cache-Control": "public, max-age=86400"})
+    try:
+        with httpx.Client(timeout=4.0, trust_env=False) as client:
+            r = client.get(f"{AGENCY_INTERNAL_URL}/uploads/{filepath.lstrip('/')}")
+            if r.status_code == 200:
+                return Response(content=r.content, media_type=r.headers.get("content-type", "application/octet-stream"), headers={"Cache-Control": "public, max-age=86400"})
+    except Exception:
+        pass
+    return Response(status_code=404)
+
+
 @app.get("/health")
 def health():
     return {

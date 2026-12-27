@@ -5484,7 +5484,7 @@ def _get_cached_artist_domains(db: Session) -> set[str]:
         rows = db.execute(text("SELECT COALESCE(primary_domain, ''), COALESCE(alias_domains, '') FROM agency_artist_websites WHERE published = true")).fetchall()
         for pd, aliases in rows:
             for raw in [pd] + re.split(r'[\s,;]+', aliases or ''):
-                h = (raw or '').strip().lower().rstrip('.')
+                h = re.sub(r'^https?://', '', (raw or '').strip(), flags=re.IGNORECASE).split('/', 1)[0].split(':', 1)[0].strip().lower().rstrip('.')
                 if h:
                     hosts.add(h)
     except Exception:
@@ -5554,6 +5554,8 @@ async def platform_domain_route(request: Request, dispatch: bool = False):
         service = 'social'
     elif AGENCY_MODE and host and host in _get_dispatch_artist_domains():
         service = 'artist'
+    elif AGENCY_MODE and host and host.startswith('wiki.'):
+        service = 'wiki'
     else:
         aliases = _get_cached_platform_aliases() if AGENCY_MODE else {}
         env_map = _env_platform_subdomain_map() if AGENCY_MODE else {}
@@ -5584,6 +5586,7 @@ async def platform_domain_route(request: Request, dispatch: bool = False):
         'backend': 'sal-backend:8000',
         'artist': 'sal-artist:8000',
         'git': 'sal-git:8000',
+        'wiki': 'sal-git:8000',
         'chat': 'sal-chat:8000',
     }[service]
     status = {'music': 401, 'video': 403}.get(service, 204) if dispatch else 204
@@ -6814,6 +6817,9 @@ if AGENCY_MODE:
 
     from modules.agency_demo import is_primary_admin as _demo_is_primary_admin
     from modules.sal_license_client import install_license_client, read_suite_version
+    from modules.sal_news_hub import install_news_hub
+
+    install_news_hub(app=app, Base=Base, engine=engine, get_db=get_db, Setting=Setting)
 
     install_license_client(
         app=app,

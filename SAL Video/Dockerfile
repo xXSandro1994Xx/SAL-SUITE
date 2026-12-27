@@ -27,6 +27,5 @@ COPY modules ./modules
 COPY scripts ./scripts
 COPY --chown=salvideo:salvideo plugins ./plugins
 COPY start.sh ./start.sh
-USER salvideo
 EXPOSE 8000 1935 8080 8888 8889 9997
 CMD ["sh", "/app/start.sh"]

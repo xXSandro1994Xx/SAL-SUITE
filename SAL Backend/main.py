@@ -732,10 +732,8 @@ def render_page(request: Request, active: str, title: str, subtitle: str, body: 
     nav_items = [
         ("stats", f"{b}/", "📊", "Übersicht & Statistiken"),
         ("platforms", f"{b}/platforms", "🧩", "Plattform-Steuerung"),
-        ("users", f"{b}/users", "👥", "Alle Benutzer"),
-        ("links", f"{b}/links", "🔗", "Verknüpfungen"),
+        ("news-center", f"{b}/news-center", "📰", "News-Zentrale"),
         ("docs", f"{b}/docs-manager", "🗺️", "Roadmap & Changelog"),
-        ("sso", f"{b}/sso", "🔐", "SAL Login (SSO)"),
         ("branding", f"{b}/branding-seo", "🎨", "SEO, Titel & Logos"),
         ("announcements", f"{b}/announcements", "📢", "Nachrichten / Banner"),
         ("federation", f"{b}/federation", "🌍", "Föderation & Chat"),
@@ -780,7 +778,9 @@ def render_page(request: Request, active: str, title: str, subtitle: str, body: 
                 f'<span>{html.escape(str(active_ann.get("message") or ""))}{lnk}</span></div>'
             )
 
-    nav_html = "".join(
+    members_open = 'open' if active in {'users', 'sso-rights', 'sso', 'links'} else ''
+    members_nav = f'''<details class="nav-group" {members_open}><summary class="nav-link"><span>👥</span><span>Mitglieder-Verwaltung</span></summary><div class="nav-sub"><a class="nav-link {'active' if active == 'users' else ''}" href="{b}/users">👥 Alle Benutzer</a><a class="nav-link {'active' if active == 'sso-rights' else ''}" href="{b}/members/sso-rights">🛡️ Globale Admins &amp; SSO-Rechte</a><a class="nav-link {'active' if active == 'sso' else ''}" href="{b}/sso">🔐 SAL Login (SSO)</a><a class="nav-link {'active' if active == 'links' else ''}" href="{b}/links">🔗 Verknüpfungen &amp; Channels</a></div></details>'''
+    nav_html = members_nav + "".join(
         f'<a class="nav-link {"active" if active == key else ""}" href="{href}"><span>{icon}</span><span>{label}</span></a>'
         for key, href, icon, label in nav_items
     )
@@ -809,7 +809,10 @@ def render_page(request: Request, active: str, title: str, subtitle: str, body: 
   <main class="main">
     <div class="topbar">
       <div><h1>{html.escape(title)}</h1><p>{html.escape(subtitle)}</p></div>
-      {_profile_switcher_html(request, admin_user)}
+      <div style="display:flex;align-items:center;gap:10px;">
+        <a class="btn btn-sm" href="{b}/news-center" title="News-Zentrale">📰 News</a>
+        {_profile_switcher_html(request, admin_user)}
+      </div>
     </div>
     {flash_html}{error_html}{body}{footer_html}
   </main>
@@ -2234,7 +2237,20 @@ def license_status_page(request: Request, flash: str = "", error: str = ""):
       </form>
     </div>"""
 
+    custom_f = lic.get("custom_footer") if isinstance(lic.get("custom_footer"), dict) else {}
+    hide_req = bool(lic.get("hide_footer_requested"))
+    grace_note = (
+        f'<div class="alert alert-warn" style="background:#fef3c7;color:#92400e;border-color:#fde68a;margin-bottom:12px;">'
+        f'⏳ Deine Lizenz befindet sich in der Kulanzzeit (bis <code>{html.escape(str(lic.get("grace_until") or "")[:10])}</code>). Bitte verlängere rechtzeitig.</div>'
+        if lic.get("in_grace_period") else ""
+    )
+    paypal_btn = (
+        f'<form method="post" action="{b}/license-status/paypal/start" style="display:inline;">'
+        f'<button class="btn btn-primary" type="submit" style="background:#0070ba;border-color:#0070ba;">💳 White-Label-Lizenz über PayPal buchen</button></form>'
+        if lic.get("paypal_checkout_enabled") else ""
+    )
     body = f"""
+    {grace_note}
     <div class="grid-kpi">
       <div class="card"><div class="kpi-lbl">Lizenz-Status</div><div style="margin-top:8px;">{lic_badge}</div></div>
       <div class="card"><div class="kpi-lbl">Lizenz-Server ({html.escape(str(lic.get('server_url') or 'sal-sys.de'))})</div><div style="margin-top:8px;">{srv_badge}</div></div>
@@ -2244,17 +2260,29 @@ def license_status_page(request: Request, flash: str = "", error: str = ""):
     {support_chat_card}
 
     <div class="card">
-      <h2 style="margin-top:0;">🔑 Lizenzschlüssel &amp; Kostenlose E-Mail-Registrierung</h2>
+      <h2 style="margin-top:0;">🔑 Lizenzschlüssel &amp; White-Label-Footer</h2>
       <form method="post" action="{b}/license-status/save" style="display:flex;flex-direction:column;gap:12px;">
         <div class="form-grid">
           <div><label>E-Mail-Adresse (für kostenlose Registrierung &amp; Sicherheits-Hinweise)</label><input type="email" name="contact_email" value="{html.escape(str(lic.get('contact_email') or ''))}" placeholder="admin@deine-domain.de"></div>
-          <div><label>Lizenzschlüssel (optional, zum Ausblenden des Footers)</label><input type="text" name="license_key" value="" placeholder="{html.escape(str(lic.get('license_key_masked') or 'SAL-XXXX-XXXX-XXXX-XXXX'))}"></div>
+          <div><label>Lizenzschlüssel (signierter Key oder Lizenz-ID)</label><input type="text" name="license_key" value="" placeholder="{html.escape(str(lic.get('license_key_masked') or 'SAL1.... oder SAL-XXXX-XXXX-XXXX-XXXX'))}"></div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;cursor:{'pointer' if lic_valid else 'not-allowed'};opacity:{'1' if lic_valid else '0.65'};">
+          <input type="checkbox" name="hide_footer_requested" value="1" {'checked' if hide_req else ''} {'' if lic_valid else 'disabled'} style="width:auto;">
+          <span>Standard-Footer ausblenden &amp; eigenes White-Label-Branding aktivieren {'' if lic_valid else '(gültige Lizenz erforderlich)'}</span>
+        </label>
+        <div class="form-grid">
+          <div><label>Eigener Markenname (White-Label-Footer, optional)</label><input type="text" name="custom_brand_name" value="{html.escape(str(custom_f.get('brand_name') or ''))}" placeholder="z. B. Meine Firma GmbH"></div>
+          <div><label>Eigener Footer-Text (optional)</label><input type="text" name="custom_text" value="{html.escape(str(custom_f.get('text') or ''))}" placeholder="© 2026 Meine Firma"></div>
+          <div><label>Website-URL (optional)</label><input type="url" name="custom_brand_url" value="{html.escape(str(custom_f.get('brand_url') or ''))}" placeholder="https://meine-domain.de"></div>
+          <div><label>Impressum-URL (optional)</label><input type="url" name="custom_imprint_url" value="{html.escape(str(custom_f.get('imprint_url') or ''))}" placeholder="https://meine-domain.de/impressum"></div>
+          <div><label>Datenschutz-URL (optional)</label><input type="url" name="custom_privacy_url" value="{html.escape(str(custom_f.get('privacy_url') or ''))}" placeholder="https://meine-domain.de/datenschutz"></div>
         </div>
         <div class="actions-inline">
           <button class="btn btn-primary" type="submit">💾 Speichern &amp; mit Lizenz-Server abgleichen</button>
         </div>
       </form>
       <div class="actions-inline" style="margin-top:10px;">
+        {paypal_btn}
         <form method="post" action="{b}/license-status/checkin" style="display:inline;"><button class="btn" type="submit">🔄 Jetzt mit Lizenz-Server abgleichen</button></form>
         <form method="post" action="{b}/platforms/update-all" style="display:inline;"><button class="btn" type="submit">⬆️ Nach Updates suchen &amp; aktualisieren</button></form>
       </div>
@@ -2277,11 +2305,31 @@ def license_status_page(request: Request, flash: str = "", error: str = ""):
 
 
 @app.post("/license-status/save")
-def license_status_save(request: Request, contact_email: str = Form(""), license_key: str = Form("")):
+def license_status_save(
+    request: Request,
+    contact_email: str = Form(""),
+    license_key: str = Form(""),
+    hide_footer_requested: str = Form(""),
+    custom_brand_name: str = Form(""),
+    custom_text: str = Form(""),
+    custom_brand_url: str = Form(""),
+    custom_imprint_url: str = Form(""),
+    custom_privacy_url: str = Form(""),
+):
     auth = _require_admin(request)
     if isinstance(auth, RedirectResponse):
         return auth
-    payload: dict[str, Any] = {"contact_email": contact_email.strip()}
+    payload: dict[str, Any] = {
+        "contact_email": contact_email.strip(),
+        "hide_footer_requested": hide_footer_requested in {"1", "true", "on"},
+        "custom_footer": {
+            "brand_name": custom_brand_name.strip(),
+            "text": custom_text.strip(),
+            "brand_url": custom_brand_url.strip(),
+            "imprint_url": custom_imprint_url.strip(),
+            "privacy_url": custom_privacy_url.strip(),
+        },
+    }
     if license_key.strip():
         payload["license_key"] = license_key.strip()
     try:
@@ -2289,13 +2337,59 @@ def license_status_save(request: Request, contact_email: str = Form(""), license
             r = client.post(f"{AGENCY_INTERNAL_URL}/internal/license/save", json=payload)
             if r.status_code < 400:
                 d = r.json()
+                _invalidate_lic_caches()
                 err = d.get("last_error") or ""
                 if err:
                     return RedirectResponse(_url(request, "/license-status?error=" + quote(f"Gespeichert, aber Check-in meldete: {err}")), status_code=303)
-                return RedirectResponse(_url(request, "/license-status?flash=" + quote("Lizenz- & Registrierungsdaten gespeichert und erfolgreich abgeglichen.")), status_code=303)
+                return RedirectResponse(_url(request, "/license-status?flash=" + quote("Lizenz- & Branding-Einstellungen gespeichert und erfolgreich abgeglichen.")), status_code=303)
     except Exception as exc:
         return RedirectResponse(_url(request, "/license-status?error=" + quote(f"Fehler: {exc}")), status_code=303)
     return RedirectResponse(_url(request, "/license-status?error=" + quote("Interner Lizenz-Client nicht erreichbar.")), status_code=303)
+
+
+@app.post("/license-status/paypal/start")
+def license_status_paypal_start(request: Request):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    pub = (os.getenv("SAL_PUBLIC_URL") or str(request.base_url)).strip().rstrip("/")
+    b = _base(request)
+    return_url = f"{pub}{b}/license-status/paypal-return"
+    cancel_url = f"{pub}{b}/license-status"
+    try:
+        with httpx.Client(timeout=12.0) as client:
+            r = client.post(
+                f"{AGENCY_INTERNAL_URL}/internal/license/checkout/start",
+                json={"return_url": return_url, "cancel_url": cancel_url},
+            )
+            if r.status_code < 400:
+                approve_url = str(r.json().get("approve_url") or "")
+                if approve_url.startswith("https://"):
+                    return RedirectResponse(approve_url, status_code=303)
+    except Exception as exc:
+        return RedirectResponse(_url(request, "/license-status?error=" + quote(f"PayPal-Start fehlgeschlagen: {exc}")), status_code=303)
+    return RedirectResponse(_url(request, "/license-status?error=" + quote("PayPal-Checkout ist derzeit nicht verfügbar.")), status_code=303)
+
+
+@app.get("/license-status/paypal-return")
+def license_status_paypal_return(request: Request, token: str = ""):
+    auth = _require_admin(request)
+    if isinstance(auth, RedirectResponse):
+        return auth
+    if not token.strip():
+        return RedirectResponse(_url(request, "/license-status?error=" + quote("PayPal-Buchung wurde abgebrochen.")), status_code=303)
+    try:
+        with httpx.Client(timeout=14.0) as client:
+            r = client.post(
+                f"{AGENCY_INTERNAL_URL}/internal/license/checkout/complete",
+                json={"order_id": token.strip()},
+            )
+            if r.status_code < 400 and r.json().get("ok"):
+                _invalidate_lic_caches()
+                return RedirectResponse(_url(request, "/license-status?flash=" + quote("Zahlung bestätigt! Lizenzschlüssel wurde automatisch aktiviert und der Standard-Footer ausgeblendet.")), status_code=303)
+    except Exception as exc:
+        return RedirectResponse(_url(request, "/license-status?error=" + quote(f"Fehler bei PayPal-Bestätigung: {exc}")), status_code=303)
+    return RedirectResponse(_url(request, "/license-status?error=" + quote("Zahlung konnte noch nicht bestätigt werden.")), status_code=303)
 
 
 @app.post("/license-status/support/grant")
@@ -2439,11 +2533,6 @@ def licenses_page(request: Request, flash: str = "", error: str = ""):
             if inst.get("is_blocked") else
             f'<form method="post" action="{b}/licenses/instance/{quote(iid)}" style="display:inline;"><input type="hidden" name="action" value="block"><button class="btn btn-sm btn-danger" type="submit">Sperren</button></form>'
         )
-        ftr_btn = (
-            f'<form method="post" action="{b}/licenses/instance/{quote(iid)}" style="display:inline;"><input type="hidden" name="action" value="unforce_footer"><button class="btn btn-sm" type="submit">Footer normal</button></form>'
-            if inst.get("force_footer") else
-            f'<form method="post" action="{b}/licenses/instance/{quote(iid)}" style="display:inline;"><input type="hidden" name="action" value="force_footer"><button class="btn btn-sm" type="submit">Footer erzwingen</button></form>'
-        )
         mnt_btn = (
             f'<form method="post" action="{b}/licenses/instance/{quote(iid)}" style="display:inline;"><input type="hidden" name="action" value="unforce_maint"><button class="btn btn-sm" type="submit">Wartung aus</button></form>'
             if inst.get("force_maintenance") else
@@ -2481,7 +2570,7 @@ def licenses_page(request: Request, flash: str = "", error: str = ""):
           <td>{html.escape(str(inst.get('contact_email') or '-'))}</td>
           <td>{html.escape(str(inst.get('license_key') or 'Gratis'))}</td>
           <td><small>Erst: {html.escape(str(inst.get('first_seen_at') or '')[:16])}<br>Letzt: {html.escape(str(inst.get('last_seen_at') or '')[:16])} ({inst.get('checkins_count', 0)}×)</small></td>
-          <td><div class="actions-inline">{sup_btn}{blk_btn}{be_btn}{ftr_btn}{mnt_btn}{del_btn}</div></td>
+          <td><div class="actions-inline">{sup_btn}{blk_btn}{be_btn}{mnt_btn}{del_btn}</div></td>
         </tr>""")
 
     key_rows = []
@@ -2491,11 +2580,10 @@ def licenses_page(request: Request, flash: str = "", error: str = ""):
         key_rows.append(f"""<tr>
           <td><code>{html.escape(kv)}</code></td>
           <td>{html.escape(str(k.get('holder_name') or '-'))}</td>
-          <td>{st_b} {'<span class="badge badge-warn">Footer erzwungen</span>' if k.get('force_footer') else ''}</td>
+          <td>{st_b}</td>
           <td>{html.escape(str(k.get('expires_at') or 'Unbegrenzt')[:10])}</td>
           <td><div class="actions-inline">
             <form method="post" action="{b}/licenses/key/toggle" style="display:inline;"><input type="hidden" name="key" value="{html.escape(kv)}"><input type="hidden" name="field" value="is_active"><button class="btn btn-sm" type="submit">{'Deaktivieren' if k.get('is_active') else 'Aktivieren'}</button></form>
-            <form method="post" action="{b}/licenses/key/toggle" style="display:inline;"><input type="hidden" name="key" value="{html.escape(kv)}"><input type="hidden" name="field" value="force_footer"><button class="btn btn-sm" type="submit">Footer-Zwang umschalten</button></form>
           </div></td>
         </tr>""")
 
@@ -4630,4 +4718,15 @@ register_backup_sync_storage_routes(
     read_version=_read_central_version,
     compose_base_cmd=_compose_base_cmd,
     resolve_compose_file=_resolve_compose_file,
+)
+
+from news_center import install_news_center
+
+install_news_center(
+    app,
+    require_admin=_require_admin,
+    render_page=render_page,
+    base_fn=_base,
+    agency_internal_url=AGENCY_INTERNAL_URL,
+    can_send_global=False,
 )

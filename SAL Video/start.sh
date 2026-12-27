@@ -1,6 +1,12 @@
 #!/bin/sh
 set -e
 
+if [ "$(id -u)" = "0" ]; then
+  mkdir -p /data /data/videos /data/thumbnails /data/karaoke-hf /app/plugins
+  chown -R salvideo:salvideo /data /app/plugins 2>/dev/null || true
+  exec su -s /bin/sh salvideo -c "sh /app/start.sh"
+fi
+
 # MediaMTX (RTMP / WebRTC / HLS) integriert in SAL Videos
 if [ -x /usr/local/bin/mediamtx ] && [ -f /mediamtx.yml ]; then
   GOMAXPROCS="${SAL_MEDIA_GOMAXPROCS:-2}" /usr/local/bin/mediamtx /mediamtx.yml &

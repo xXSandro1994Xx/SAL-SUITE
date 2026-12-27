@@ -187,8 +187,10 @@ def public_root_for_request(request: Optional[Request], slug: str, primary_domai
         pdom = (primary_domain or "").strip().lower()
         if pdom and req_host == pdom:
             return ""
+        if req_host.startswith("artist."):
+            return f"/@{slug}"
         raw_uri = (request.headers.get("x-original-uri") or request.headers.get("x-forwarded-uri") or "").strip()
-        if raw_uri and not raw_uri.startswith("/@"):
+        if raw_uri and not raw_uri.startswith(("/@", "/ARTIST/", "/Artist/", "/SALArtist/")):
             return ""
     return f"/@{slug}"
 
@@ -288,7 +290,13 @@ def download_external_image_to_cloud(db, owner_id: int, img_url: str, *, route_p
         return None
 
 
+_EXT_TABLES_READY = False
+
+
 def ensure_all_extension_tables(db) -> None:
+    global _EXT_TABLES_READY
+    if _EXT_TABLES_READY:
+        return
     stmts = (
         """CREATE TABLE IF NOT EXISTS agency_artist_header_banners (
             artist_id INTEGER PRIMARY KEY,
@@ -476,6 +484,7 @@ def ensure_all_extension_tables(db) -> None:
             safe_rollback(db)
     try:
         db.commit()
+        _EXT_TABLES_READY = True
     except Exception:
         safe_rollback(db)
 

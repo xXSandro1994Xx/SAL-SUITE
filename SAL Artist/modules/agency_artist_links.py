@@ -377,6 +377,22 @@ def install_artist_links(app, base, get_db, editor, portal_page, Artist, workspa
         except Exception:
             logging.getLogger(__name__).exception("ensure_links_schema failed")
 
+    def artist_website_slug(db, artist_id: int) -> str:
+        ws_table = base.metadata.tables.get("agency_artist_websites")
+        if ws_table is not None and "slug" in ws_table.c:
+            try:
+                row = db.execute(
+                    ws_table.select().where(ws_table.c.artist_id == artist_id)
+                ).mappings().first()
+                if row and str(row.get("slug") or "").strip():
+                    return str(row["slug"]).strip()
+            except Exception:
+                pass
+        art = db.get(Artist, artist_id)
+        if art and getattr(art, "name", ""):
+            return clean_slug(art.name)
+        return f"artist-{artist_id}"
+
     def artist_primary_origin(db, artist_id: int, fallback_origin: str) -> str:
         ws_table = base.metadata.tables.get("agency_artist_websites")
         if ws_table is not None and "primary_domain" in ws_table.c:
@@ -390,11 +406,36 @@ def install_artist_links(app, base, get_db, editor, portal_page, Artist, workspa
                         return f"https://{pd}"
             except Exception:
                 pass
-        return (os.getenv("SAL_ARTIST_PUBLIC_URL") or os.getenv("SAL_PUBLIC_URL") or "").strip().rstrip("/") or fallback_origin.rstrip("/")
+        base_artist = (os.getenv("SAL_ARTIST_PUBLIC_URL") or "").strip().rstrip("/")
+        if base_artist:
+            return base_artist
+        pub = (os.getenv("SAL_PUBLIC_URL") or "").strip().rstrip("/")
+        if pub:
+            return f"{pub}/ARTIST"
+        return fallback_origin.rstrip("/")
+
+    def _has_custom_domain(db, artist_id: int) -> str:
+        ws_table = base.metadata.tables.get("agency_artist_websites")
+        if ws_table is not None and "primary_domain" in ws_table.c:
+            try:
+                row = db.execute(
+                    ws_table.select().where(ws_table.c.artist_id == artist_id)
+                ).mappings().first()
+                if row:
+                    pd = str(row.get("primary_domain") or "").strip().lower().rstrip(".")
+                    if pd and HOST_RE.fullmatch(pd):
+                        return pd
+            except Exception:
+                pass
+        return ""
 
     def public_link_url(db, artist_id: int, slug: str, fallback_origin: str = "") -> str:
+        pd = _has_custom_domain(db, artist_id)
+        if pd:
+            return f"https://{pd}/@{slug}"
         origin = artist_primary_origin(db, artist_id, fallback_origin)
-        return f"{origin}/@{slug}" if origin else f"/@{slug}"
+        aslug = artist_website_slug(db, artist_id)
+        return f"{origin}/@{aslug}/@{slug}" if origin else f"/@{aslug}/@{slug}"
 
     def artist_social_profiles(db, artist_id: int) -> list[tuple[str, str, str]]:
         out = []

@@ -1,15 +1,15 @@
 # ==============================================================================
-# SAL Suite - Lizenz-Client & Pflicht-Footer Modul (Client-Seite)
+# SAL Suite - Lizenz-Client & Footer-Modul (Client-Seite)
 # ------------------------------------------------------------------------------
 # Zweck dieses Moduls:
-#   - Stellt auf allen Plattformen den vordefinierten GitHub- & Spenden-Footer
-#     sicher (GitHub: xXSandro1994Xx/SAL-SUITE, PayPal-Spendenlink).
+#   - Rendert serverseitig den dezenten SAL-Suite-Standard-Footer (Community)
+#     oder – bei gültiger Lizenz – ein eigenes White-Label-/Custom-Branding.
+#   - Unterstützt kryptografisch signierte Lizenzschlüssel (Ed25519) inkl.
+#     Offline-Verifikation, Domain-/Instanz-Bindung und Grace-Period.
 #   - Prüft periodisch (und manuell) den Lizenzstatus gegen den zentralen
-#     Lizenz-Server (Standard: https://sal-sys.de/api/license/v1/checkin).
-#   - Fail-Open / Offline-Resilienz: Ist der Lizenz-Server nicht erreichbar,
-#     läuft die Instanz uneingeschränkt weiter und nutzt den lokalen Cache.
-#   - Nur mit gültiger, nicht abgelaufener Lizenz (und ohne serverseitiges
-#     force_footer) darf der Footer ausgeblendet werden.
+#     Lizenz-Server (Fail-Open: offline läuft die Instanz weiter).
+#   - Ermöglicht direkte Lizenzbuchung über PayPal inkl. automatischer
+#     Aktivierung des erhaltenen Lizenzschlüssels.
 # ==============================================================================
 
 import bcrypt
@@ -30,6 +30,11 @@ import uuid
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 import httpx
+
+from modules.sal_license_crypto import (
+    is_signed_license_key,
+    verify_license_token,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -59,16 +64,63 @@ def _is_expired(expires_at: str) -> bool:
         return False
 
 
+def _safe_url(raw: str) -> str:
+    u = str(raw or "").strip()[:400]
+    if not u:
+        return ""
+    if u.startswith(("https://", "http://", "/")):
+        return u
+    return ""
+
+
+def _env_bool(name: str, default: bool = False) -> bool:
+    val = (os.getenv(name) or "").strip().lower()
+    if val in {"1", "true", "yes", "on"}:
+        return True
+    if val in {"0", "false", "no", "off"}:
+        return False
+    return default
+
+
+def _default_custom_footer_from_env() -> dict:
+    return {
+        "brand_name": (os.getenv("SAL_CUSTOM_FOOTER_BRAND") or "").strip()[:120],
+        "text": (os.getenv("SAL_CUSTOM_FOOTER_TEXT") or "").strip()[:300],
+        "brand_url": _safe_url(os.getenv("SAL_CUSTOM_FOOTER_URL") or ""),
+        "imprint_url": _safe_url(os.getenv("SAL_CUSTOM_FOOTER_IMPRINT_URL") or ""),
+        "privacy_url": _safe_url(os.getenv("SAL_CUSTOM_FOOTER_PRIVACY_URL") or ""),
+    }
+
+
+def get_effective_custom_footer(state: dict) -> dict:
+    env_cfg = _default_custom_footer_from_env()
+    saved = state.get("custom_footer") if isinstance(state.get("custom_footer"), dict) else {}
+    return {
+        "brand_name": str(saved.get("brand_name") or env_cfg["brand_name"]).strip()[:120],
+        "text": str(saved.get("text") or env_cfg["text"]).strip()[:300],
+        "brand_url": _safe_url(saved.get("brand_url") or env_cfg["brand_url"]),
+        "imprint_url": _safe_url(saved.get("imprint_url") or env_cfg["imprint_url"]),
+        "privacy_url": _safe_url(saved.get("privacy_url") or env_cfg["privacy_url"]),
+    }
+
+
 def load_license_state(db, Setting) -> dict:
     row = db.get(Setting, LICENSE_CLIENT_KEY)
     state = {
         "instance_id": "",
         "license_key": "",
+        "license_public_key": "",
         "contact_email": "",
-        "hide_footer_requested": False,
+        "hide_footer_requested": _env_bool("SAL_HIDE_DEFAULT_FOOTER", False),
+        "custom_footer": {},
         "licensed": False,
         "allow_hide_footer": False,
-        "force_footer": False,
+        "ui_profile": "auto",
+        "license_status": "community",
+        "holder_name": "",
+        "in_grace_period": False,
+        "grace_until": "",
+        "paypal_checkout_enabled": False,
         "blocked": False,
         "block_reason": "",
         "security_maintenance": False,
@@ -82,7 +134,12 @@ def load_license_state(db, Setting) -> dict:
         try:
             loaded = json.loads(row.value)
             if isinstance(loaded, dict):
-                state.update(loaded)
+                for k in state:
+                    if k in loaded:
+                        state[k] = loaded[k]
+                for extra_k in ("push_secret", "support_active", "support_active_until", "support_username", "support_code", "support_requested", "support_request_reason", "allow_admin_backend", "support_email", "announcement", "code_fingerprint", "git_commit"):
+                    if extra_k in loaded:
+                        state[extra_k] = loaded[extra_k]
         except Exception:
             pass
     if not state.get("instance_id"):
@@ -101,27 +158,97 @@ def save_license_state(db, Setting, state: dict) -> None:
     db.commit()
 
 
-def is_license_valid(state: dict) -> bool:
+def _effective_public_key(state: dict) -> str:
+    return (os.getenv("SAL_LICENSE_PUBLIC_KEY") or str(state.get("license_public_key") or "")).strip()
+
+
+def evaluate_license_state(state: dict) -> dict:
+    """
+    Evaluates the active license combining offline cryptographic signature checks
+    (for SAL1 signed tokens) and cached server status (for legacy keys & revocations).
+    """
+    status = str(state.get("license_status") or "").strip().lower()
+    if status == "revoked":
+        return {
+            "valid": False,
+            "in_grace_period": False,
+            "grace_until": "",
+            "expires_at": str(state.get("expires_at") or ""),
+            "holder_name": str(state.get("holder_name") or ""),
+            "reason": "revoked",
+        }
+
+    raw_key = str(state.get("license_key") or "").strip()
+    pub_key = _effective_public_key(state)
+    if raw_key and is_signed_license_key(raw_key) and pub_key:
+        res = verify_license_token(
+            raw_key,
+            pub_key,
+            expected_domain=(os.getenv("SAL_PUBLIC_URL") or "").strip(),
+            expected_instance_id=str(state.get("instance_id") or "").strip(),
+        )
+        return {
+            "valid": bool(res.get("valid")),
+            "in_grace_period": bool(res.get("in_grace_period")),
+            "grace_until": str(res.get("grace_until") or ""),
+            "expires_at": str(res.get("expires_at") or state.get("expires_at") or ""),
+            "holder_name": str(res.get("holder") or state.get("holder_name") or ""),
+            "reason": str(res.get("reason") or ""),
+        }
+
     if not state.get("licensed"):
-        return False
+        return {
+            "valid": False,
+            "in_grace_period": False,
+            "grace_until": "",
+            "expires_at": str(state.get("expires_at") or ""),
+            "holder_name": str(state.get("holder_name") or ""),
+            "reason": "unlicensed",
+        }
     if _is_expired(str(state.get("expires_at") or "")):
-        return False
-    return True
+        return {
+            "valid": False,
+            "in_grace_period": False,
+            "grace_until": "",
+            "expires_at": str(state.get("expires_at") or ""),
+            "holder_name": str(state.get("holder_name") or ""),
+            "reason": "expired",
+        }
+    return {
+        "valid": True,
+        "in_grace_period": False,
+        "grace_until": "",
+        "expires_at": str(state.get("expires_at") or ""),
+        "holder_name": str(state.get("holder_name") or ""),
+        "reason": "ok",
+    }
+
+
+def is_license_valid(state: dict) -> bool:
+    return bool(evaluate_license_state(state).get("valid"))
+
+
+def should_show_default_footer(state: dict) -> bool:
+    """Returns True when the default SAL Suite Community footer must be rendered."""
+    if str(state.get("ui_profile") or "auto").strip().lower() == "standard":
+        return True
+    if not is_license_valid(state):
+        return True
+    if state.get("license_key") and is_signed_license_key(str(state.get("license_key"))):
+        pass
+    elif not state.get("allow_hide_footer"):
+        return True
+    hide_req = bool(state.get("hide_footer_requested")) or _env_bool("SAL_HIDE_DEFAULT_FOOTER", False)
+    return not hide_req
 
 
 def should_show_forced_footer(db, Setting) -> bool:
-    """Gibt True zurück, wenn GitHub- & Spenden-Footer erzwungen angezeigt werden müssen."""
+    """Compatibility helper: returns True when the standard SAL Suite footer is rendered."""
     try:
         state = load_license_state(db, Setting)
     except Exception:
         return True
-    if state.get("force_footer"):
-        return True
-    if not is_license_valid(state):
-        return True
-    if not state.get("allow_hide_footer"):
-        return True
-    return not bool(state.get("hide_footer_requested"))
+    return should_show_default_footer(state)
 
 
 def build_announcement_html(ann: dict | None, is_admin: bool = False) -> str:
@@ -139,7 +266,7 @@ def build_announcement_html(ann: dict | None, is_admin: bool = False) -> str:
     fg, bg, bd = c_map.get(str(ann.get("color") or "info"), c_map["info"])
     title = e(str(ann.get("title") or "Hinweis"))
     msg = e(str(ann.get("message") or ""))
-    link_url = str(ann.get("link_url") or "").strip()
+    link_url = _safe_url(str(ann.get("link_url") or ""))
     link_label = e(str(ann.get("link_label") or "Mehr Infos"))
     lnk = f' <a href="{e(link_url)}" target="_blank" rel="noopener" style="color:{fg};font-weight:700;text-decoration:underline;margin-left:8px;">{link_label} &rarr;</a>' if link_url else ""
     if str(ann.get("style") or "banner") == "floating_left":
@@ -158,14 +285,57 @@ def build_announcement_html(ann: dict | None, is_admin: bool = False) -> str:
     )
 
 
-def build_forced_footer_html(show_footer: bool = True) -> str:
-    ver = e(read_suite_version())
-    if not show_footer:
-        return (
-            '<div class="sal-official-footer" style="margin-top:16px;padding:10px 16px;border-top:1px solid rgba(148,163,184,0.2);'
-            'display:flex;justify-content:center;font-size:12px;color:#94a3b8">'
-            f'<span>SAL Suite v{ver}</span></div>'
+def build_custom_footer_html(custom_cfg: dict | None) -> str:
+    """Renders the server-side White-Label / Custom Footer when configured (or empty string)."""
+    cfg = custom_cfg if isinstance(custom_cfg, dict) else {}
+    brand = str(cfg.get("brand_name") or "").strip()
+    text = str(cfg.get("text") or "").strip()
+    brand_url = _safe_url(str(cfg.get("brand_url") or ""))
+    imprint_url = _safe_url(str(cfg.get("imprint_url") or ""))
+    privacy_url = _safe_url(str(cfg.get("privacy_url") or ""))
+
+    parts: list[str] = []
+    if brand:
+        if brand_url:
+            parts.append(
+                f'<a href="{e(brand_url)}" target="_blank" rel="noopener noreferrer" '
+                f'style="color:inherit;font-weight:700;text-decoration:none">{e(brand)}</a>'
+            )
+        else:
+            parts.append(f'<strong>{e(brand)}</strong>')
+    if text:
+        parts.append(f'<span>{e(text)}</span>')
+    if imprint_url:
+        parts.append(
+            f'<a href="{e(imprint_url)}" target="_blank" rel="noopener noreferrer" '
+            'style="color:inherit;text-decoration:underline;opacity:.85">Impressum</a>'
         )
+    if privacy_url:
+        parts.append(
+            f'<a href="{e(privacy_url)}" target="_blank" rel="noopener noreferrer" '
+            'style="color:inherit;text-decoration:underline;opacity:.85">Datenschutz</a>'
+        )
+    if not parts:
+        return ""
+    return (
+        '<div class="sal-official-footer sal-custom-footer" style="margin-top:16px;padding:12px 16px;'
+        'border-top:1px solid rgba(148,163,184,0.22);display:flex;flex-wrap:wrap;gap:10px 18px;'
+        'align-items:center;justify-content:center;font-size:12.5px;color:#64748b">'
+        + "".join(parts)
+        + '</div>'
+    )
+
+
+def build_forced_footer_html(show_footer: bool = True, custom_footer: dict | None = None) -> str:
+    """
+    Server-side footer renderer.
+    - When `show_footer` is True: renders the subtle SAL Suite Community footer.
+    - When `show_footer` is False: renders the configured White-Label / Custom footer
+      (or returns empty string if none is configured; never hidden via CSS).
+    """
+    if not show_footer:
+        return build_custom_footer_html(custom_footer)
+    ver = e(read_suite_version())
     return (
         '<div class="sal-official-footer" style="margin-top:16px;padding:12px 16px;border-top:1px solid rgba(148,163,184,0.28);'
         'display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:center;font-size:12.5px;color:#64748b">'
@@ -179,8 +349,20 @@ def build_forced_footer_html(show_footer: bool = True) -> str:
     )
 
 
+def render_footer_for_state(state: dict) -> tuple[bool, str]:
+    """Returns (default_footer_shown, rendered_footer_html)."""
+    show_default = should_show_default_footer(state)
+    custom_cfg = get_effective_custom_footer(state)
+    return show_default, build_forced_footer_html(show_default, custom_cfg)
+
+
 def render_forced_footer_html(db, Setting) -> str:
-    return build_forced_footer_html(should_show_forced_footer(db, Setting))
+    try:
+        state = load_license_state(db, Setting)
+    except Exception:
+        return build_forced_footer_html(True)
+    _, html_out = render_footer_for_state(state)
+    return html_out
 
 
 def read_suite_version(fallback: str = "2.0.0") -> str:
@@ -198,11 +380,7 @@ def read_suite_version(fallback: str = "2.0.0") -> str:
 
 
 def compute_code_integrity() -> dict:
-    """
-    Erzeugt einen SHA-256 Code-Fingerprint der Kern-Dateien sowie den aktuellen
-    Git-Commit-Hash (sofern über git pull installiert). Dient dem Lizenz-Server
-    dazu, manuelle Änderungen an der VERSION-Datei ohne echtes Update zu erkennen.
-    """
+    """Erzeugt einen SHA-256 Code-Fingerprint der Kern-Dateien sowie den aktuellen Git-Commit-Hash."""
     h = hashlib.sha256()
     for fpath in ("/app/main.py", "/app/modules/sal_license_client.py"):
         try:
@@ -234,6 +412,20 @@ def compute_code_integrity() -> dict:
     }
 
 
+def _apply_offline_verification_to_state(state: dict) -> dict:
+    ev = evaluate_license_state(state)
+    state["in_grace_period"] = bool(ev.get("in_grace_period"))
+    state["grace_until"] = str(ev.get("grace_until") or "")
+    if ev.get("expires_at"):
+        state["expires_at"] = str(ev["expires_at"])
+    if ev.get("holder_name"):
+        state["holder_name"] = str(ev["holder_name"])
+    if ev.get("valid"):
+        state["licensed"] = True
+        state["allow_hide_footer"] = True
+    return state
+
+
 def checkin_with_license_server(db, Setting, app_version: str = "") -> dict:
     """Meldet die Instanz beim Lizenz-Server an (Fail-Open: offline bleibt alles lauffähig)."""
     if not _CHECKIN_LOCK.acquire(blocking=False):
@@ -244,11 +436,12 @@ def checkin_with_license_server(db, Setting, app_version: str = "") -> dict:
         state = load_license_state(db, Setting)
         state["code_fingerprint"] = integrity["code_fingerprint"]
         state["git_commit"] = integrity["git_commit"]
-        # Lizenz-Server selbst braucht keinen Self-Check-in gegen sich selbst
+
         if os.getenv("SAL_LICENSE_SERVER_ENABLED", "").strip().lower() == "true":
             state["licensed"] = True
             state["allow_hide_footer"] = True
-            state["force_footer"] = False
+            state["ui_profile"] = "auto"
+            state["license_status"] = "active"
             state["blocked"] = False
             state["last_status"] = "Lokaler Lizenz-Server (Hauptinstanz)"
             state["last_checkin_at"] = _now_iso()
@@ -285,7 +478,16 @@ def checkin_with_license_server(db, Setting, app_version: str = "") -> dict:
                 data = resp.json()
                 state["licensed"] = bool(data.get("licensed"))
                 state["allow_hide_footer"] = bool(data.get("allow_hide_footer"))
-                state["force_footer"] = bool(data.get("force_footer"))
+                if data.get("ui_profile") in {"auto", "standard"}:
+                    state["ui_profile"] = str(data["ui_profile"])
+                if data.get("license_status"):
+                    state["license_status"] = str(data["license_status"])[:24]
+                if data.get("holder_name"):
+                    state["holder_name"] = str(data["holder_name"])[:120]
+                if data.get("license_public_key"):
+                    state["license_public_key"] = str(data["license_public_key"])[:256]
+                if "paypal_checkout_enabled" in data:
+                    state["paypal_checkout_enabled"] = bool(data["paypal_checkout_enabled"])
                 state["blocked"] = bool(data.get("blocked"))
                 state["block_reason"] = str(data.get("block_reason") or "")[:300]
                 if "allow_admin_backend" in data:
@@ -298,17 +500,25 @@ def checkin_with_license_server(db, Setting, app_version: str = "") -> dict:
                 state["expires_at"] = str(data.get("expires_at") or "")[:64]
                 if isinstance(data.get("announcement"), dict):
                     state["announcement"] = data["announcement"]
+                if isinstance(data.get("global_news"), list):
+                    try:
+                        from modules.sal_news_hub import save_received_global_news
+                        save_received_global_news(db, Setting, data["global_news"])
+                    except Exception:
+                        pass
                 if "support_requested" in data:
                     state["support_requested"] = bool(data.get("support_requested"))
                     state["support_request_reason"] = str(data.get("support_request_reason") or "")[:300]
+                _apply_offline_verification_to_state(state)
                 state["last_checkin_at"] = _now_iso()
                 state["last_status"] = "Verbunden mit Lizenz-Server"
                 save_license_state(db, Setting, state)
             else:
+                _apply_offline_verification_to_state(state)
                 state["last_status"] = f"Lizenz-Server antwortete mit HTTP {resp.status_code} (Offline-Cache aktiv)"
                 save_license_state(db, Setting, state)
         except Exception:
-            # Fail-Open: Server nicht erreichbar -> Instanz läuft normal weiter!
+            _apply_offline_verification_to_state(state)
             state["last_status"] = "Lizenz-Server aktuell nicht erreichbar (Offline-Betrieb aktiv)"
             save_license_state(db, Setting, state)
         return state
@@ -333,18 +543,34 @@ def install_license_client(
         return user
 
     @app.get("/internal/license/footer")
-    def internal_license_footer(db=Depends(get_db)):
+    def internal_license_footer(platform: str = "", db=Depends(get_db)):
         state = load_license_state(db, Setting)
-        show = should_show_forced_footer(db, Setting)
+        ev = evaluate_license_state(state)
+        show_default, footer_html = render_footer_for_state(state)
         raw_key = str(state.get("license_key") or "").strip()
-        masked_key = (raw_key[:8] + "****" + raw_key[-4:]) if len(raw_key) > 12 else raw_key
+        masked_key = (raw_key[:10] + "****" + raw_key[-4:]) if len(raw_key) > 16 else raw_key
         last_status = str(state.get("last_status") or "").strip()
         last_at = str(state.get("last_checkin_at") or "").strip()
         server_url = (os.getenv("SAL_LICENSE_SERVER_URL") or DEFAULT_LICENSE_SERVER_URL).strip().rstrip("/")
         is_ok = bool(last_at and ("Verbunden" in last_status or "Hauptinstanz" in last_status))
+        ann_html = build_announcement_html(state.get("announcement"), is_admin=False)
+        news_widget_html = ""
+        try:
+            collect_fn = getattr(app.state, "sal_collect_news_feed", None)
+            if callable(collect_fn):
+                from modules.sal_news_hub import build_platform_news_widget_html
+                news_items = collect_fn(db, platform=platform, limit=15)
+                news_widget_html = build_platform_news_widget_html(news_items)
+        except Exception:
+            pass
+        combined_html = footer_html + ann_html + news_widget_html
         return JSONResponse(
             {
-                "show_footer": show,
+                "show_footer": bool(combined_html.strip()),
+                "default_footer_active": show_default,
+                "custom_footer_active": (not show_default) and bool(footer_html.strip()),
+                "custom_footer": get_effective_custom_footer(state),
+                "hide_footer_requested": bool(state.get("hide_footer_requested")),
                 "github_url": OFFICIAL_GITHUB_URL,
                 "donate_url": OFFICIAL_DONATE_URL,
                 "blocked": bool(state.get("blocked")),
@@ -354,11 +580,15 @@ def install_license_client(
                 "security_maintenance": bool(state.get("security_maintenance")),
                 "min_safe_version": str(state.get("min_safe_version") or ""),
                 "security_message": str(state.get("security_message") or ""),
-                "licensed": bool(state.get("licensed")),
-                "license_valid": is_license_valid(state),
+                "licensed": bool(ev.get("valid")),
+                "license_valid": bool(ev.get("valid")),
+                "license_status": str(state.get("license_status") or ("active" if ev.get("valid") else "community")),
+                "in_grace_period": bool(ev.get("in_grace_period")),
+                "grace_until": str(ev.get("grace_until") or ""),
+                "paypal_checkout_enabled": bool(state.get("paypal_checkout_enabled")),
                 "license_key_masked": masked_key,
-                "holder_name": str(state.get("holder_name") or ""),
-                "expires_at": str(state.get("expires_at") or ""),
+                "holder_name": str(ev.get("holder_name") or state.get("holder_name") or ""),
+                "expires_at": str(ev.get("expires_at") or state.get("expires_at") or ""),
                 "contact_email": str(state.get("contact_email") or ""),
                 "last_checkin_ok": is_ok,
                 "last_checkin_at": last_at,
@@ -368,7 +598,7 @@ def install_license_client(
                 "app_version": read_suite_version(app_version or "2.0.0"),
                 "update_available": bool(state.get("security_maintenance")),
                 "announcement": state.get("announcement") or {},
-                "announcement_html": build_announcement_html(state.get("announcement"), is_admin=False),
+                "announcement_html": ann_html,
                 "announcement_html_admin": build_announcement_html(state.get("announcement"), is_admin=True),
                 "support_requested": bool(state.get("support_requested")),
                 "support_request_reason": str(state.get("support_request_reason") or ""),
@@ -376,27 +606,116 @@ def install_license_client(
                 "support_active_until": str(state.get("support_active_until") or ""),
                 "support_username": str(state.get("support_username") or ""),
                 "support_code": str(state.get("support_code") or ""),
-                "html": build_forced_footer_html(show) + build_announcement_html(state.get("announcement"), is_admin=False),
+                "html": combined_html,
             },
             headers={"Cache-Control": "no-store"},
         )
 
     @app.post("/internal/license/save")
     async def internal_license_save(request: Request, db=Depends(get_db)):
-        """Speichert Lizenzschlüssel / Gratis-E-Mail direkt über SAL Backend (nur Port 8081)."""
+        """Speichert Lizenzschlüssel, Custom-Footer & E-Mail direkt über SAL Backend (nur Port 8081)."""
         payload = await request.json()
         state = load_license_state(db, Setting)
         if "license_key" in payload:
-            state["license_key"] = str(payload.get("license_key") or "").strip()[:120]
+            new_key = str(payload.get("license_key") or "").strip()[:512]
+            if new_key != state.get("license_key"):
+                state["license_status"] = "community"
+            state["license_key"] = new_key
         if "contact_email" in payload:
             state["contact_email"] = str(payload.get("contact_email") or "").strip()[:254]
         if "hide_footer_requested" in payload:
             state["hide_footer_requested"] = bool(payload.get("hide_footer_requested"))
+        if isinstance(payload.get("custom_footer"), dict):
+            cf = payload["custom_footer"]
+            state["custom_footer"] = {
+                "brand_name": str(cf.get("brand_name") or "").strip()[:120],
+                "text": str(cf.get("text") or "").strip()[:300],
+                "brand_url": _safe_url(cf.get("brand_url") or ""),
+                "imprint_url": _safe_url(cf.get("imprint_url") or ""),
+                "privacy_url": _safe_url(cf.get("privacy_url") or ""),
+            }
+        _apply_offline_verification_to_state(state)
         save_license_state(db, Setting, state)
         state = checkin_with_license_server(db, Setting, app_version=app_version)
         last_status = str(state.get("last_status") or "")
-        is_ok = "Verbunden" in last_status or "Hauptinstanz" in last_status
-        return JSONResponse({"ok": is_ok, "last_error": "" if is_ok else last_status, "last_status": last_status, "licensed": bool(state.get("licensed"))})
+        is_ok = "Verbunden" in last_status or "Hauptinstanz" in last_status or is_license_valid(state)
+        return JSONResponse({
+            "ok": is_ok,
+            "last_error": "" if is_ok else last_status,
+            "last_status": last_status,
+            "licensed": is_license_valid(state),
+        })
+
+    @app.post("/internal/license/checkout/start")
+    async def internal_license_checkout_start(request: Request, db=Depends(get_db)):
+        """Startet eine PayPal-Lizenzbuchung am zentralen Lizenz-Server."""
+        payload = await request.json()
+        state = load_license_state(db, Setting)
+        server_base = (os.getenv("SAL_LICENSE_SERVER_URL") or DEFAULT_LICENSE_SERVER_URL).strip().rstrip("/")
+        pub_url = (os.getenv("SAL_PUBLIC_URL") or "").strip().rstrip("/")
+        return_url = str(payload.get("return_url") or (f"{pub_url}/SALBackend/license-status/paypal-return" if pub_url else "")).strip()
+        cancel_url = str(payload.get("cancel_url") or (f"{pub_url}/SALBackend/license-status" if pub_url else return_url)).strip()
+        try:
+            with httpx.Client(timeout=10.0, trust_env=False) as client:
+                r = client.post(
+                    f"{server_base}/api/license/v1/checkout/create",
+                    json={
+                        "instance_id": state["instance_id"],
+                        "public_url": pub_url,
+                        "contact_email": str(state.get("contact_email") or ""),
+                        "return_url": return_url,
+                        "cancel_url": cancel_url,
+                    },
+                    headers={"Accept": "application/json"},
+                )
+            if r.status_code == 200:
+                return JSONResponse(r.json())
+            return JSONResponse({"ok": False, "error": f"Checkout-Fehler (HTTP {r.status_code})"}, status_code=502)
+        except Exception as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
+
+    @app.post("/internal/license/checkout/complete")
+    async def internal_license_checkout_complete(request: Request, db=Depends(get_db)):
+        """Schließt eine PayPal-Bestellung ab und aktiviert den erhaltenen Lizenzschlüssel automatisch."""
+        payload = await request.json()
+        order_id = str(payload.get("order_id") or "").strip()[:128]
+        if not order_id:
+            return JSONResponse({"ok": False, "error": "order_id fehlt."}, status_code=422)
+        server_base = (os.getenv("SAL_LICENSE_SERVER_URL") or DEFAULT_LICENSE_SERVER_URL).strip().rstrip("/")
+        try:
+            with httpx.Client(timeout=12.0, trust_env=False) as client:
+                r = client.post(
+                    f"{server_base}/api/license/v1/checkout/capture",
+                    json={"order_id": order_id},
+                    headers={"Accept": "application/json"},
+                )
+            if r.status_code != 200:
+                return JSONResponse({"ok": False, "error": f"Zahlungsbestätigung fehlgeschlagen (HTTP {r.status_code})"}, status_code=502)
+            data = r.json()
+            new_key = str(data.get("license_key") or "").strip()
+            if not new_key:
+                return JSONResponse({"ok": False, "error": "Kein Lizenzschlüssel erhalten."}, status_code=502)
+            state = load_license_state(db, Setting)
+            state["license_key"] = new_key[:512]
+            if data.get("license_public_key"):
+                state["license_public_key"] = str(data["license_public_key"])[:256]
+            if data.get("expires_at"):
+                state["expires_at"] = str(data["expires_at"])[:64]
+            if data.get("holder_name"):
+                state["holder_name"] = str(data["holder_name"])[:120]
+            state["licensed"] = True
+            state["allow_hide_footer"] = True
+            state["license_status"] = "active"
+            state["hide_footer_requested"] = True
+            _apply_offline_verification_to_state(state)
+            save_license_state(db, Setting, state)
+            return JSONResponse({
+                "ok": True,
+                "license_id": str(data.get("license_id") or ""),
+                "expires_at": state.get("expires_at") or "",
+            })
+        except Exception as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
 
     @app.get("/api/license/v1/ping")
     def license_client_ping():
@@ -404,7 +723,7 @@ def install_license_client(
 
     @app.post("/api/license/v1/push")
     async def receive_license_push(request: Request, db=Depends(get_db)):
-        """Empfängt Sofort-Updates (Sperre, Wartung, Broadcast-Banner) direkt vom Lizenz-Server."""
+        """Empfängt Sofort-Updates (Lizenzaktivierung, Sperre, Wartung, Broadcast-Banner) direkt vom Lizenz-Server."""
         state = load_license_state(db, Setting)
         expected = str(state.get("push_secret") or "").strip()
         provided = (request.headers.get("x-sal-push-secret") or "").strip()
@@ -413,10 +732,29 @@ def install_license_client(
         payload = await request.json()
         if payload.get("ping"):
             return {"ok": True, "pong": True, "version": read_suite_version()}
-        for k in ("blocked", "force_footer", "security_maintenance", "allow_admin_backend"):
+        for k in ("blocked", "security_maintenance", "allow_admin_backend", "licensed", "allow_hide_footer"):
             if k in payload:
                 state[k] = bool(payload[k])
-        for k, maxlen in (("block_reason", 300), ("min_safe_version", 32), ("security_message", 500), ("support_email", 200)):
+        if payload.get("ui_profile") in {"auto", "standard"}:
+            state["ui_profile"] = str(payload["ui_profile"])
+        if payload.get("license_status"):
+            state["license_status"] = str(payload["license_status"])[:24]
+        if payload.get("license_public_key"):
+            state["license_public_key"] = str(payload["license_public_key"])[:256]
+        if payload.get("activate_license_key"):
+            state["license_key"] = str(payload["activate_license_key"]).strip()[:512]
+            state["licensed"] = True
+            state["allow_hide_footer"] = True
+            state["license_status"] = "active"
+            state["hide_footer_requested"] = True
+        for k, maxlen in (
+            ("block_reason", 300),
+            ("min_safe_version", 32),
+            ("security_message", 500),
+            ("support_email", 200),
+            ("expires_at", 64),
+            ("holder_name", 120),
+        ):
             if k in payload:
                 state[k] = str(payload[k] or "")[:maxlen]
         if isinstance(payload.get("announcement"), dict):
@@ -424,6 +762,7 @@ def install_license_client(
         if "support_requested" in payload:
             state["support_requested"] = bool(payload.get("support_requested"))
             state["support_request_reason"] = str(payload.get("support_request_reason") or "")[:300]
+        _apply_offline_verification_to_state(state)
         state["last_checkin_at"] = _now_iso()
         state["last_status"] = "Verbunden mit Lizenz-Server (Live-Push erhalten)"
         save_license_state(db, Setting, state)
@@ -492,7 +831,7 @@ def install_license_client(
 
     @app.get("/internal/license/gate")
     def internal_license_gate(request: Request, db=Depends(get_db)):
-        """Zentrales Nginx auth_request Gate für ALLE Plattformen (Videos, Music, Artist, Chat, Social, Cloud, Photos, Backend)."""
+        """Zentrales Nginx auth_request Gate für ALLE Plattformen."""
         orig_uri = (request.headers.get("x-original-uri") or request.query_params.get("uri") or "/").strip()
         orig_host = (request.headers.get("x-original-host") or "").split(":", 1)[0].strip().lower()
         if orig_uri.startswith(("/api/license/", "/internal/", "/static/", "/login", "/logout", "/sso/", "/agency/backend-login", "/agency/artist-login")):
@@ -507,7 +846,6 @@ def install_license_client(
             if is_backend_req:
                 return Response(status_code=204)
             return Response(status_code=403)
-        # Lokaler Wartungsmodus aus SAL Backend prüfen
         bpol = _get_backend_policy()
         maint = bpol.get("maintenance") or {}
         if not is_backend_req:
@@ -651,21 +989,36 @@ def install_license_client(
     @app.get("/agency/license")
     def license_client_page(notice: str = "", db=Depends(get_db), user=Depends(primary_admin)):
         state = load_license_state(db, Setting)
-        valid = is_license_valid(state)
-        forced = bool(state.get("force_footer"))
-        can_hide = valid and bool(state.get("allow_hide_footer")) and not forced
-        show_footer = should_show_forced_footer(db, Setting)
+        ev = evaluate_license_state(state)
+        valid = bool(ev.get("valid"))
+        show_default = should_show_default_footer(state)
+        custom_cfg = get_effective_custom_footer(state)
 
         if state.get("blocked"):
             badge = '<span class="badge bg-prio">🚫 Instanz gesperrt</span>'
-        elif valid and not forced:
+        elif valid and ev.get("in_grace_period"):
+            badge = '<span class="badge bg-amber">⏳ Lizenz in Kulanzzeit (bitte verlängern)</span>'
+        elif valid:
             badge = '<span class="badge bg-green">✅ Gültige Lizenz aktiv</span>'
-        elif state.get("licensed") and _is_expired(str(state.get("expires_at") or "")):
+        elif state.get("license_status") == "revoked":
+            badge = '<span class="badge bg-prio">❌ Lizenz widerrufen / ungültig</span>'
+        elif state.get("expires_at") and _is_expired(str(state.get("expires_at") or "")):
             badge = '<span class="badge bg-amber">⏳ Lizenz abgelaufen</span>'
-        elif forced:
-            badge = '<span class="badge bg-amber">🔒 Footer serverseitig erzwungen</span>'
         else:
-            badge = '<span class="badge bg-slate">🆓 Community / Ohne Lizenz (Standard-Footer aktiv)</span>'
+            badge = '<span class="badge bg-slate">🆓 Community (Standard-Footer aktiv)</span>'
+
+        footer_state_lbl = (
+            "Standard-Footer aktiv"
+            if show_default
+            else ("Eigenes White-Label-Branding aktiv" if build_custom_footer_html(custom_cfg) else "Standard-Footer ausgeblendet")
+        )
+        paypal_btn = (
+            '<form method="post" action="/agency/license/paypal/start" style="margin-top:10px">'
+            '<button type="submit" style="background:#0070ba;color:#fff">💳 White-Label-Lizenz über PayPal buchen</button>'
+            '</form>'
+            if state.get("paypal_checkout_enabled")
+            else ""
+        )
 
         body = f'''
         <div style="display:grid;gap:16px">
@@ -676,54 +1029,144 @@ def install_license_client(
               <tr><th>Instanz-ID</th><td><code>{e(str(state.get("instance_id") or ""))}</code></td></tr>
               <tr><th>Lizenz-Server</th><td><code>{e(os.getenv("SAL_LICENSE_SERVER_URL") or DEFAULT_LICENSE_SERVER_URL)}</code></td></tr>
               <tr><th>Letzter Abgleich</th><td>{e(str(state.get("last_checkin_at") or "Noch keiner"))} ({e(str(state.get("last_status") or "–"))})</td></tr>
-              <tr><th>Gültig bis</th><td>{e(str(state.get("expires_at") or ("Unbegrenzt" if valid else "–")))}</td></tr>
-              <tr><th>GitHub- &amp; Spenden-Footer</th><td>{"✅ Aktiv sichtbar" if show_footer else "🔇 Ausgeblendet (per Lizenz)"}</td></tr>
+              <tr><th>Gültig bis</th><td>{e(str(ev.get("expires_at") or ("Unbegrenzt" if valid else "–")))}</td></tr>
+              <tr><th>Footer-Modus</th><td>{e(footer_state_lbl)}</td></tr>
             </tbody></table>
-            <form method="post" action="/agency/license/checkin" style="margin-top:12px">
-              <button type="submit" class="btn-secondary">🔄 Jetzt mit Lizenz-Server abgleichen</button>
-            </form>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+              <form method="post" action="/agency/license/checkin" style="margin-top:10px">
+                <button type="submit" class="btn-secondary">🔄 Jetzt mit Lizenz-Server abgleichen</button>
+              </form>
+              {paypal_btn}
+            </div>
           </div>
 
           <div style="padding:14px 16px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px">
-            <h2 style="margin:0 0 8px">🔑 Lizenzschlüssel &amp; Footer-Option</h2>
+            <h2 style="margin:0 0 8px">🔑 Lizenzschlüssel &amp; White-Label-Footer</h2>
             <p style="font-size:13px;color:#475569;margin-top:0">
-              Ohne gültige Lizenz werden der offizielle <strong>GitHub-Link</strong> und der <strong>PayPal-Spendenlink</strong> im Footer aller Plattform-Seiten automatisch angezeigt.
-              Mit einer gültigen Lizenz kannst du den Footer hier deaktivieren. Sollte der Lizenz-Server einmal nicht erreichbar sein, läuft deine Installation uneingeschränkt weiter.
+              In der kostenlosen Community-Version wird ein dezenter SAL-Suite-Footer angezeigt.
+              Mit einer gültigen Lizenz kannst du den Standard-Footer ausblenden und optional dein eigenes Branding anzeigen.
             </p>
-            <form method="post" action="/agency/license/save" style="display:grid;gap:10px;max-width:520px">
-              <label style="display:grid;gap:4px;font-weight:600">Kostenlose Registrierung · E-Mail-Adresse (für Gratis-Version &amp; Sicherheitshinweise)
+            <form method="post" action="/agency/license/save" style="display:grid;gap:10px;max-width:560px">
+              <label style="display:grid;gap:4px;font-weight:600">E-Mail-Adresse (für Registrierung &amp; Sicherheitshinweise)
                 <input type="email" name="contact_email" maxlength="254" value="{e(str(state.get("contact_email") or ""))}" placeholder="z. B. admin@meinedomain.de">
               </label>
-              <label style="display:grid;gap:4px;font-weight:600">Lizenzschlüssel (optional, zum Ausblenden des Footers)
-                <input name="license_key" maxlength="120" value="{e(str(state.get("license_key") or ""))}" placeholder="SAL-XXXX-XXXX-XXXX-XXXX">
+              <label style="display:grid;gap:4px;font-weight:600">Lizenzschlüssel (signierter Key oder Lizenz-ID)
+                <input name="license_key" maxlength="512" value="{e(str(state.get("license_key") or ""))}" placeholder="SAL1.... oder SAL-XXXX-XXXX-XXXX-XXXX">
               </label>
-              <label style="display:flex;align-items:center;gap:8px;cursor:{"pointer" if can_hide else "not-allowed"};opacity:{"1" if can_hide else "0.65"}">
-                <input type="checkbox" name="hide_footer_requested" value="1" {"checked" if state.get("hide_footer_requested") else ""} {"" if can_hide else "disabled"} style="width:auto">
-                <span>GitHub- &amp; Spenden-Footer auf allen Plattformen ausblenden {"(gültige Lizenz erforderlich)" if not can_hide else ""}</span>
+              <label style="display:flex;align-items:center;gap:8px;cursor:{"pointer" if valid else "not-allowed"};opacity:{"1" if valid else "0.65"}">
+                <input type="checkbox" name="hide_footer_requested" value="1" {"checked" if state.get("hide_footer_requested") else ""} {"" if valid else "disabled"} style="width:auto">
+                <span>Standard-Footer ausblenden / Eigenes Branding aktivieren {"(gültige Lizenz erforderlich)" if not valid else ""}</span>
               </label>
-              <button type="submit">💾 Lizenz speichern &amp; prüfen</button>
+              <hr style="border:none;border-top:1px solid #e2e8f0;margin:4px 0">
+              <label style="display:grid;gap:4px;font-weight:600">Eigener Markenname (White-Label-Footer, optional)
+                <input name="custom_brand_name" maxlength="120" value="{e(custom_cfg['brand_name'])}" placeholder="z. B. Meine Firma GmbH">
+              </label>
+              <label style="display:grid;gap:4px;font-weight:600">Eigener Footer-Text (optional)
+                <input name="custom_text" maxlength="300" value="{e(custom_cfg['text'])}" placeholder="z. B. © 2026 Meine Firma · Alle Rechte vorbehalten">
+              </label>
+              <label style="display:grid;gap:4px;font-weight:600">Website-URL (optional)
+                <input name="custom_brand_url" maxlength="400" value="{e(custom_cfg['brand_url'])}" placeholder="https://meine-domain.de">
+              </label>
+              <label style="display:grid;gap:4px;font-weight:600">Impressum-URL (optional)
+                <input name="custom_imprint_url" maxlength="400" value="{e(custom_cfg['imprint_url'])}" placeholder="https://meine-domain.de/impressum">
+              </label>
+              <label style="display:grid;gap:4px;font-weight:600">Datenschutz-URL (optional)
+                <input name="custom_privacy_url" maxlength="400" value="{e(custom_cfg['privacy_url'])}" placeholder="https://meine-domain.de/datenschutz">
+              </label>
+              <button type="submit">💾 Einstellungen &amp; Lizenz speichern</button>
             </form>
           </div>
         </div>
         '''
-        return portal_page(db, user, "license", "🔑 Lizenz & Footer-Verwaltung", body, notice)
+        return portal_page(db, user, "license", "🔑 Lizenz & Branding-Verwaltung", body, notice)
 
     @app.post("/agency/license/save")
     async def license_client_save(request: Request, db=Depends(get_db), user=Depends(primary_admin)):
         form = await request.form()
         state = load_license_state(db, Setting)
-        state["license_key"] = str(form.get("license_key") or "").strip()[:120]
+        new_key = str(form.get("license_key") or "").strip()[:512]
+        if new_key != state.get("license_key"):
+            state["license_status"] = "community"
+        state["license_key"] = new_key
         state["contact_email"] = str(form.get("contact_email") or "").strip()[:254]
         state["hide_footer_requested"] = str(form.get("hide_footer_requested") or "") in {"1", "true", "on"}
+        state["custom_footer"] = {
+            "brand_name": str(form.get("custom_brand_name") or "").strip()[:120],
+            "text": str(form.get("custom_text") or "").strip()[:300],
+            "brand_url": _safe_url(str(form.get("custom_brand_url") or "")),
+            "imprint_url": _safe_url(str(form.get("custom_imprint_url") or "")),
+            "privacy_url": _safe_url(str(form.get("custom_privacy_url") or "")),
+        }
+        _apply_offline_verification_to_state(state)
         save_license_state(db, Setting, state)
         state = checkin_with_license_server(db, Setting, app_version=app_version)
-        if state.get("force_footer"):
-            msg = "Lizenz geprüft: Footer ist serverseitig erzwungen."
-        elif is_license_valid(state):
-            msg = "Lizenz ist gültig und wurde aktiviert."
+        if is_license_valid(state):
+            msg = "Lizenz ist gültig und Einstellungen wurden gespeichert."
         else:
-            msg = f"Gespeichert. Status: {state.get('last_status', 'Keine gültige Lizenz')}"
+            msg = f"Gespeichert. Status: {state.get('last_status', 'Community-Modus')}"
         return RedirectResponse("/agency/license?" + urlencode({"notice": msg}), status_code=303)
+
+    @app.post("/agency/license/paypal/start")
+    def license_client_paypal_start(request: Request, db=Depends(get_db), user=Depends(primary_admin)):
+        state = load_license_state(db, Setting)
+        server_base = (os.getenv("SAL_LICENSE_SERVER_URL") or DEFAULT_LICENSE_SERVER_URL).strip().rstrip("/")
+        pub_url = (os.getenv("SAL_PUBLIC_URL") or str(request.base_url)).strip().rstrip("/")
+        try:
+            with httpx.Client(timeout=10.0, trust_env=False) as client:
+                r = client.post(
+                    f"{server_base}/api/license/v1/checkout/create",
+                    json={
+                        "instance_id": state["instance_id"],
+                        "public_url": pub_url,
+                        "contact_email": str(state.get("contact_email") or ""),
+                        "return_url": f"{pub_url}/agency/license/paypal/return",
+                        "cancel_url": f"{pub_url}/agency/license",
+                    },
+                    headers={"Accept": "application/json"},
+                )
+            if r.status_code == 200:
+                approve_url = str(r.json().get("approve_url") or "")
+                if approve_url.startswith("https://"):
+                    return RedirectResponse(approve_url, status_code=303)
+        except Exception:
+            pass
+        return RedirectResponse("/agency/license?" + urlencode({"notice": "PayPal-Checkout konnte nicht gestartet werden."}), status_code=303)
+
+    @app.get("/agency/license/paypal/return")
+    def license_client_paypal_return(token: str = "", db=Depends(get_db), user=Depends(primary_admin)):
+        order_id = (token or "").strip()[:128]
+        if not order_id:
+            return RedirectResponse("/agency/license?" + urlencode({"notice": "PayPal-Bestellung abgebrochen."}), status_code=303)
+        server_base = (os.getenv("SAL_LICENSE_SERVER_URL") or DEFAULT_LICENSE_SERVER_URL).strip().rstrip("/")
+        try:
+            with httpx.Client(timeout=12.0, trust_env=False) as client:
+                r = client.post(
+                    f"{server_base}/api/license/v1/checkout/capture",
+                    json={"order_id": order_id},
+                    headers={"Accept": "application/json"},
+                )
+            if r.status_code == 200:
+                data = r.json()
+                new_key = str(data.get("license_key") or "").strip()
+                if new_key:
+                    state = load_license_state(db, Setting)
+                    state["license_key"] = new_key[:512]
+                    if data.get("license_public_key"):
+                        state["license_public_key"] = str(data["license_public_key"])[:256]
+                    if data.get("expires_at"):
+                        state["expires_at"] = str(data["expires_at"])[:64]
+                    if data.get("holder_name"):
+                        state["holder_name"] = str(data["holder_name"])[:120]
+                    state["licensed"] = True
+                    state["allow_hide_footer"] = True
+                    state["license_status"] = "active"
+                    state["hide_footer_requested"] = True
+                    _apply_offline_verification_to_state(state)
+                    save_license_state(db, Setting, state)
+                    return RedirectResponse("/agency/license?" + urlencode({"notice": "Zahlung erfolgreich! Lizenz wurde automatisch aktiviert."}), status_code=303)
+        except Exception:
+            pass
+        return RedirectResponse("/agency/license?" + urlencode({"notice": "Zahlung konnte noch nicht bestätigt werden. Bitte prüfe erneut."}), status_code=303)
 
     @app.post("/agency/license/checkin")
     def license_client_checkin(db=Depends(get_db), user=Depends(primary_admin)):

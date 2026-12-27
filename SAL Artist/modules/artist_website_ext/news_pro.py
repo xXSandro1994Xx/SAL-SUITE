@@ -378,9 +378,10 @@ def _public_root(request: Request, slug: str, primary_domain: str = "") -> str:
     pdom = (primary_domain or "").strip().lower()
     if pdom and req_host == pdom:
         return ""
-    # Wenn der ursprüngliche Pfad nicht mit /@ begann (z. B. Nginx-Proxy auf Custom-Domain), kein /@slug voranstellen
+    if req_host.startswith("artist."):
+        return f"/@{slug}"
     raw_uri = (request.headers.get("x-original-uri") or request.headers.get("x-forwarded-uri") or "").strip()
-    if raw_uri and not raw_uri.startswith("/@"):
+    if raw_uri and not raw_uri.startswith(("/@", "/ARTIST/", "/Artist/", "/SALArtist/")):
         return ""
     return f"/@{slug}"
 
@@ -1677,23 +1678,43 @@ def register_news_pro_routes(app, get_db, get_current_user, workspace, render_pu
             finally:
                 db.close()
 
-        cloud_dir = (UPLOADS_ROOT / "private-cloud" / str(int(owner_id))).resolve()
-        fpath = (cloud_dir / storage_key).resolve()
-        if cloud_dir not in fpath.parents or not fpath.is_file():
-            raise HTTPException(404)
-        mime, _ = mimetypes.guess_type(orig_name)
-        return FileResponse(str(fpath), media_type=mime or "image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+        for base_dir in (UPLOADS_ROOT, Path(os.getenv("SAL_CLOUD_DIR", "/app/cloud_files")).resolve()):
+            cloud_dir = (base_dir / "private-cloud" / str(int(owner_id))).resolve()
+            fpath = (cloud_dir / storage_key).resolve()
+            if cloud_dir in fpath.parents and fpath.is_file():
+                mime, _ = mimetypes.guess_type(orig_name)
+                return FileResponse(str(fpath), media_type=mime or "image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+        suite_url = (os.getenv("SAL_AGENCY_INTERNAL_URL") or "http://suite:8081").rstrip("/")
+        try:
+            with urllib.request.urlopen(f"{suite_url}/api/artist-news-pro/cloud-media/{int(owner_id)}/{storage_key}", timeout=4) as resp:
+                data = resp.read(MAX_IMG_BYTES + 1)
+                ctype = resp.headers.get("Content-Type") or mimetypes.guess_type(orig_name)[0] or "image/jpeg"
+                from fastapi.responses import Response as _RawResp
+                return _RawResp(content=data, media_type=ctype, headers={"Cache-Control": "public, max-age=86400"})
+        except Exception:
+            pass
+        raise HTTPException(404)
 
     @router.get("/api/artist-news-pro/media/{filename}")
     def api_np_media(filename: str):
         clean = Path(filename).name
         if not clean or clean != filename or Path(clean).suffix.lower() not in ALLOWED_IMG_EXTS:
             raise HTTPException(404)
-        fpath = (FALLBACK_UPLOAD_DIR / clean).resolve()
-        if FALLBACK_UPLOAD_DIR not in fpath.parents or not fpath.is_file():
-            raise HTTPException(404)
-        mime, _ = mimetypes.guess_type(str(fpath))
-        return FileResponse(str(fpath), media_type=mime or "image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+        for base_dir in (FALLBACK_UPLOAD_DIR, Path(os.getenv("SAL_CLOUD_DIR", "/app/cloud_files")).resolve() / "artist_news_pro"):
+            fpath = (base_dir / clean).resolve()
+            if base_dir in fpath.parents and fpath.is_file():
+                mime, _ = mimetypes.guess_type(str(fpath))
+                return FileResponse(str(fpath), media_type=mime or "image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+        suite_url = (os.getenv("SAL_AGENCY_INTERNAL_URL") or "http://suite:8081").rstrip("/")
+        try:
+            with urllib.request.urlopen(f"{suite_url}/api/artist-news-pro/media/{urllib.parse.quote(clean)}", timeout=4) as resp:
+                data = resp.read(MAX_IMG_BYTES + 1)
+                ctype = resp.headers.get("Content-Type") or mimetypes.guess_type(clean)[0] or "image/jpeg"
+                from fastapi.responses import Response as _RawResp
+                return _RawResp(content=data, media_type=ctype, headers={"Cache-Control": "public, max-age=86400"})
+        except Exception:
+            pass
+        raise HTTPException(404)
 
     @router.post("/api/artist-news-pro/{artist_id}/upload-media")
     async def api_np_upload_media(artist_id: int, file: UploadFile = File(...), request: Request = None):

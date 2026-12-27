@@ -4005,6 +4005,65 @@ def repo_delete_action(request: Request, owner: str, repo_slug: str):
     return RedirectResponse(u(request, "/?msg=Repository+gelöscht"), status_code=302)
 
 
+@app.get("/VERSION", response_class=PlainTextResponse)
+def git_version_plain():
+    try:
+        v = VERSION_FILE.read_text(encoding="utf-8").strip() or APP_VERSION
+    except Exception:
+        v = APP_VERSION
+    return PlainTextResponse(v + "\n")
+
+
+@app.get("/api/v1/version")
+def git_version_json():
+    try:
+        v = VERSION_FILE.read_text(encoding="utf-8").strip() or APP_VERSION
+    except Exception:
+        v = APP_VERSION
+    return JSONResponse({"ok": True, "service": "sal-git", "version": v})
+
+
+@app.get("/{owner}/{repo_slug}/archive/{ref}.zip")
+def repo_archive_zip(request: Request, owner: str, repo_slug: str, ref: str = "main"):
+    """Bietet jedes Repository (Branch/Tag/Commit) direkt als ZIP-Datei zum Download an."""
+    safe_ref = re.sub(r"[^a-zA-Z0-9._/\-]", "", (ref or "main").strip())[:120] or "main"
+    with SessionLocal() as db:
+        _, repo, _ = _load_repo_for_view(request, db, owner, repo_slug)
+        if not repo:
+            raise HTTPException(404, "Repository nicht gefunden.")
+        disk_path = repo_disk_path(repo.owner.username, repo.slug)
+        fallback_branch = repo.default_branch or "main"
+        repo_name = repo.slug
+    if not disk_path.exists():
+        raise HTTPException(404, "Repository-Daten nicht gefunden.")
+    proc = None
+    for candidate_ref in (safe_ref, f"v{safe_ref}", fallback_branch, "HEAD"):
+        try:
+            res = subprocess.run(
+                ["git", "--git-dir", str(disk_path), "archive", "--format=zip", f"--prefix={repo_name}-{candidate_ref}/", candidate_ref],
+                capture_output=True,
+                timeout=30,
+            )
+            if res.returncode == 0 and res.stdout:
+                proc = res
+                safe_ref = candidate_ref
+                break
+        except Exception:
+            continue
+    if not proc:
+        raise HTTPException(404, "Keine Commits oder ungültige Referenz für ZIP-Archiv.")
+    filename = f"{repo_name}-{re.sub(r'[^a-zA-Z0-9._-]', '_', safe_ref)}.zip"
+    return Response(
+        content=proc.stdout,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Length": str(len(proc.stdout)),
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @app.get("/{owner}", response_class=HTMLResponse)
 def developer_profile_page(request: Request, owner: str, q: str = "", msg: str = "", err: str = ""):
     with SessionLocal() as db:
@@ -4026,3 +4085,38 @@ def developer_profile_page(request: Request, owner: str, q: str = "", msg: str =
             err=err,
             page_title=profile_user.display_name or profile_user.username,
         )
+
+
+try:
+    import wiki_portal as _sal_wiki_portal
+
+    class _SalWikiHostRouterMiddleware:
+        """Routes wiki.<domain> and /SALWiki requests directly to the embedded SAL Wiki ASGI app (no extra container)."""
+        def __init__(self, asgi_app):
+            self.asgi_app = asgi_app
+
+        async def __call__(self, scope, receive, send):
+            if scope.get("type") == "http":
+                host = ""
+                prefix = ""
+                for hk, hv in scope.get("headers") or ():
+                    kl = hk.lower()
+                    if kl == b"host":
+                        host = hv.decode("latin-1", errors="ignore").split(":", 1)[0].strip().lower()
+                    elif kl == b"x-forwarded-prefix":
+                        prefix = hv.decode("latin-1", errors="ignore").strip().rstrip("/")
+                if host.startswith("wiki.") or prefix == "/SALWiki":
+                    await _sal_wiki_portal.app(scope, receive, send)
+                    return
+            await self.asgi_app(scope, receive, send)
+
+    app.add_middleware(_SalWikiHostRouterMiddleware)
+
+    @app.on_event("startup")
+    def _init_embedded_wiki_db():
+        try:
+            _sal_wiki_portal.init_db()
+        except Exception:
+            pass
+except Exception:
+    pass

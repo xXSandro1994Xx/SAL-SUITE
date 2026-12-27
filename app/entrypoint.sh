@@ -331,6 +331,46 @@ server {
         proxy_read_timeout 600s;
     }
 
+    location = /ARTIST {
+        return 308 /ARTIST/;
+    }
+
+    location ^~ /ARTIST/ {
+        auth_request /_license_gate;
+        error_page 403 = @license_gate_page;
+        set $artist_upstream sal-artist:8000;
+        rewrite ^/ARTIST/(.*)$ /$1 break;
+        proxy_pass http://$artist_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Prefix /ARTIST;
+        proxy_set_header X-SAL-Direct-Alias "";
+        proxy_cookie_path / /ARTIST/;
+        client_max_body_size 25g;
+        proxy_request_buffering off;
+        proxy_read_timeout 3600s;
+    }
+
+    location = /SALWiki {
+        return 308 /SALWiki/;
+    }
+
+    location ^~ /SALWiki/ {
+        auth_request /_license_gate;
+        error_page 403 = @license_gate_page;
+        set $wiki_upstream sal-git:8000;
+        rewrite ^/SALWiki/(.*)$ /$1 break;
+        proxy_pass http://$wiki_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Prefix /SALWiki;
+        proxy_cookie_path / /SALWiki/;
+    }
+
     location = /Artist {
         return 308 /Artist/;
     }

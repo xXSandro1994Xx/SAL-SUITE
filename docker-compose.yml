@@ -26,7 +26,8 @@ services:
   # ----------------------------------------------------------------------------
   database:
     image: postgres:16-alpine
-    command: ["postgres", "-c", "max_connections=300", "-c", "shared_buffers=256MB"]
+    shm_size: 256m
+    command: ["postgres", "-c", "max_connections=400", "-c", "shared_buffers=256MB", "-c", "work_mem=4MB"]
     restart: unless-stopped
     environment:
       POSTGRES_USER: agency
@@ -97,6 +98,17 @@ services:
       SAL_PICTURES_SSO_SECRET: ${SAL_PICTURES_SSO_SECRET:-${SAL_SESSION_SECRET}}
       SAL_CHAT_VIDEO_KEY: ${SAL_CHAT_VIDEO_KEY:-${SAL_SESSION_SECRET}}
       SAL_SOCIAL_API_URL: http://sal-social:5000
+      SAL_LICENSE_PUBLIC_KEY: ${SAL_LICENSE_PUBLIC_KEY:-}
+      SAL_LICENSE_GRACE_DAYS: ${SAL_LICENSE_GRACE_DAYS:-7}
+      SAL_HIDE_DEFAULT_FOOTER: ${SAL_HIDE_DEFAULT_FOOTER:-false}
+      SAL_CUSTOM_FOOTER_BRAND: ${SAL_CUSTOM_FOOTER_BRAND:-}
+      SAL_CUSTOM_FOOTER_TEXT: ${SAL_CUSTOM_FOOTER_TEXT:-}
+      SAL_CUSTOM_FOOTER_URL: ${SAL_CUSTOM_FOOTER_URL:-}
+      SAL_CUSTOM_FOOTER_IMPRINT_URL: ${SAL_CUSTOM_FOOTER_IMPRINT_URL:-}
+      SAL_CUSTOM_FOOTER_PRIVACY_URL: ${SAL_CUSTOM_FOOTER_PRIVACY_URL:-}
+      REDIS_URL: redis://redis:6379/0
+      SAL_DB_POOL_SIZE: ${SAL_DB_POOL_SIZE:-4}
+      SAL_DB_MAX_OVERFLOW: ${SAL_DB_MAX_OVERFLOW:-6}
       SAL_STACK_ROOT: /stack-root
     ports:
       - "${SAL_HTTP_PORT:-80}:80"
@@ -105,7 +117,9 @@ services:
       - ./SAL DATA/SAL Agency/certs:/app/certs
       - ./SAL DATA/SAL Agency/netbios:/app/netbios
       - ./SAL DATA/SAL Cloud/files:/app/cloud_files
-      - ./SAL DATA/SAL Agency/uploads:/app/uploads
+      - ./SAL DATA/SAL Artist/uploads:/app/uploads
+      - ./SAL DATA/SAL Photos/files:/app/pictures_files
+      - ./SAL DATA/SAL Video/data:/sal-videos-data:ro
       - ./SAL DATA/SAL Agency/backups:/app/backups
       - ./VERSION:/app/VERSION:ro
 
@@ -429,6 +443,8 @@ services:
         condition: service_started
     environment:
       DATABASE_URL: postgresql+psycopg2://agency:${SAL_DB_PASSWORD:?Set SAL_DB_PASSWORD}@database:5432/salgit
+      SAL_WIKI_DATABASE_URL: postgresql+psycopg2://agency:${SAL_DB_PASSWORD:?Set SAL_DB_PASSWORD}@database:5432/sal_wiki
+      REDIS_URL: redis://redis:6379/0
       SAL_GIT_REPOS_DIR: /data/repos
       SAL_ADMIN_USERNAME: ${SAL_ADMIN_USERNAME:-admin}
       SAL_INITIAL_ADMIN_PASSWORD: ${SAL_INITIAL_ADMIN_PASSWORD:?Set SAL_INITIAL_ADMIN_PASSWORD}
@@ -443,6 +459,19 @@ services:
     volumes:
       - ./SAL DATA/SAL GitHub/repos:/data/repos
       - ./VERSION:/app/VERSION:ro
+
+  # ----------------------------------------------------------------------------
+  # 13. Redis Cache (Entlastung für PostgreSQL & Sessions/Wiki-Rendering)
+  # ----------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
 volumes:
   agency-postgres:
