@@ -39,7 +39,12 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 
 def _read_central_version(fallback: str = "2.0.0") -> str:
-    for cand in ("/app/VERSION", "/workspace/VERSION"):
+    cands = []
+    cdir = os.getenv("SAL_COMPOSE_DIR", "/workspace").strip()
+    if cdir:
+        cands.append(str(Path(cdir) / "VERSION"))
+    cands.extend(["/workspace/VERSION", "/stack-root/VERSION", "/app/VERSION", str(Path(__file__).resolve().parent.parent / "VERSION")])
+    for cand in cands:
         try:
             p = Path(cand)
             if p.is_file():
@@ -413,13 +418,13 @@ def fetch_license_client_info(force: bool = False) -> dict[str, Any]:
         "last_checkin_at": "",
         "last_error": "Keine Verbindung zu SAL Agency",
         "server_url": "https://sal-sys.de",
-        "app_version": APP_VERSION,
+        "app_version": _read_central_version(),
         "update_available": False,
         "html": (
             '<div style="margin-top:32px;padding:14px 18px;border-top:1px solid #e2e8f0;'
             'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;'
             'gap:10px;font-size:13px;color:#475569;">'
-            '<span>Powered by <strong>SAL Suite</strong> v' + html.escape(APP_VERSION) + ' (Open-Source Self-Hosted)</span>'
+            '<span>Powered by <strong>SAL Suite</strong> v' + html.escape(_read_central_version()) + ' (Open-Source Self-Hosted)</span>'
             '<span style="display:flex;gap:14px;flex-wrap:wrap;">'
             f'<a href="{DEFAULT_GITHUB_URL}" target="_blank" rel="noopener" style="color:#0f172a;font-weight:600;text-decoration:none;">GitHub Repository</a>'
             f'<a href="{DEFAULT_DONATE_URL}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:600;text-decoration:none;">Projekt unterstützen (PayPal)</a>'
@@ -793,7 +798,7 @@ def render_page(request: Request, active: str, title: str, subtitle: str, body: 
 <div class="layout">
   <aside class="sidebar">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <div class="brand">⚙️ SAL Backend<small>Admin-Zentrale v{APP_VERSION}</small></div>
+      <div class="brand">⚙️ SAL Backend<small>Admin-Zentrale v{html.escape(_read_central_version())}</small></div>
       <button type="button" class="btn btn-sm mobile-nav-btn" onclick="document.getElementById('navLinks').classList.toggle('open')">☰ Menü</button>
     </div>
     <nav id="navLinks" class="sidebar-links">
@@ -2024,15 +2029,21 @@ def maintenance_page(request: Request, flash: str = "", error: str = ""):
         summary = fetch_license_server_summary() or {}
         sp = summary.get("security_policy") or {}
         sec_en = bool(sp.get("enforce_min_version", False))
-        sec_ver = str(sp.get("min_safe_version") or "8.8.0")
-        sec_msg = str(sp.get("security_message") or "Wichtige Sicherheitslücke erkannt. Bitte führe ./update.sh aus.")
+        ucfg_m = state.get("system_update") or {}
+        git_repo_m = str(ucfg_m.get("repo_url") or DEFAULT_UPDATE_GIT_URL)
+        git_branch_m = str(ucfg_m.get("branch") or DEFAULT_UPDATE_GIT_BRANCH)
+        latest_git_ver = _check_remote_git_version(git_repo_m, git_branch_m) or _read_central_version()
+        saved_min_ver = str(sp.get("min_safe_version") or "").strip()
+        sec_ver = latest_git_ver or saved_min_ver or _read_central_version()
+        sec_msg = str(sp.get("security_message") or "Wichtige Sicherheitslücke erkannt. Bitte führe das System-Update aus.")
+        git_ver_hint = f'<span class="badge badge-info" style="margin-left:8px;">🐙 Neueste Version laut Git: v{html.escape(latest_git_ver)}</span>' if latest_git_ver else ""
         global_sec_html = f"""
         <div class="card" style="border:2px solid #dc2626;background:#fff5f5;">
           <h2 style="margin-top:0;color:#991b1b;">🛡️ Globaler Software-Sicherheits-Wartungsmodus (Alle Instanzen weltweit)</h2>
           <p style="color:#7f1d1d;margin-top:0;">
             Nur in deinem Haupt-Backend aktiv: Wenn eine Sicherheitslücke bekannt wird, schickt dieser Schalter automatisch
             <strong>alle SAL-Suite-Installationen mit veralteter Version</strong> in den Sicherheits-Wartungsmodus (HTTP 503),
-            bis sie <code>./update.sh</code> auf die sichere Mindestversion ausführen.
+            bis sie <code>./update.sh</code> bzw. das System-Update auf die neueste Version ausführen.{git_ver_hint}
           </p>
           <form method="post" action="{b}/maintenance/global-security" style="display:flex;flex-direction:column;gap:12px;">
             <label style="display:flex;align-items:center;gap:10px;font-size:15px;color:#991b1b;">
@@ -2040,7 +2051,7 @@ def maintenance_page(request: Request, flash: str = "", error: str = ""):
               <strong>Globalen Sicherheits-Wartungsmodus für veraltete Instanzen AKTIVIEREN</strong>
             </label>
             <div class="form-grid">
-              <div><label>Erforderliche sichere Mindestversion</label><input type="text" name="min_safe_version" value="{html.escape(sec_ver)}" placeholder="z. B. 8.9.0" required></div>
+              <div><label>Erforderliche sichere Mindestversion (automatisch neueste Git-Version)</label><input type="text" name="min_safe_version" value="{html.escape(sec_ver)}" placeholder="z. B. {html.escape(latest_git_ver)}" required></div>
             </div>
             <div><label>Sicherheits-Meldung für betroffene Instanzen</label><textarea name="security_message">{html.escape(sec_msg)}</textarea></div>
             <div><button class="btn btn-danger" type="submit">🛡️ Globale Sicherheits-Richtlinie speichern</button></div>
@@ -2088,7 +2099,7 @@ async def maintenance_local_save(request: Request):
 async def maintenance_global_security_save(
     request: Request,
     enforce_min_version: str = Form(""),
-    min_safe_version: str = Form("8.8.0"),
+    min_safe_version: str = Form(""),
     security_message: str = Form(""),
 ):
     auth = _require_admin(request)
@@ -2096,19 +2107,31 @@ async def maintenance_global_security_save(
         return auth
     if not LICENSE_SERVER_ENABLED:
         return RedirectResponse(_url(request, "/maintenance"), status_code=303)
+    st_m = load_state()
+    ucfg_m = st_m.get("system_update") or {}
+    git_latest = _check_remote_git_version(
+        str(ucfg_m.get("repo_url") or DEFAULT_UPDATE_GIT_URL),
+        str(ucfg_m.get("branch") or DEFAULT_UPDATE_GIT_BRANCH),
+    )
+    resolved_min = min_safe_version.strip()
+    if not resolved_min or resolved_min.lower() == "auto":
+        resolved_min = git_latest or _read_central_version()
+    elif git_latest:
+        # Immer mindestens auf die neueste Version aus dem Git-Repository anheben
+        resolved_min = git_latest
     try:
         with httpx.Client(timeout=5.0) as client:
             r = client.post(
                 f"{AGENCY_INTERNAL_URL}/internal/license-server/security-policy",
                 json={
                     "enforce_min_version": enforce_min_version == "1",
-                    "min_safe_version": min_safe_version.strip(),
+                    "min_safe_version": resolved_min,
                     "security_message": security_message.strip(),
                 },
             )
             if r.status_code < 400:
-                append_action_log(load_state(), f"Globaler Sicherheits-Wartungsmodus aktualisiert (aktiv={enforce_min_version == '1'}, min={min_safe_version})")
-                return RedirectResponse(_url(request, "/maintenance?flash=" + quote("Globaler Software-Sicherheits-Wartungsmodus gespeichert.")), status_code=303)
+                append_action_log(st_m, f"Globaler Sicherheits-Wartungsmodus aktualisiert (aktiv={enforce_min_version == '1'}, min={resolved_min})")
+                return RedirectResponse(_url(request, "/maintenance?flash=" + quote(f"Globaler Software-Sicherheits-Wartungsmodus gespeichert (Mindestversion: v{resolved_min}).")), status_code=303)
     except Exception as exc:
         return RedirectResponse(_url(request, "/maintenance?error=" + quote(f"Fehler beim Speichern: {exc}")), status_code=303)
     return RedirectResponse(_url(request, "/maintenance?error=" + quote("Lizenz-Server nicht erreichbar.")), status_code=303)
@@ -2128,9 +2151,24 @@ def license_status_page(request: Request, flash: str = "", error: str = ""):
     srv_ok = bool(lic.get("last_checkin_ok"))
     upd_avail = bool(lic.get("update_available"))
 
+    cur_ver = _read_central_version()
+    st_lic = load_state()
+    ucfg_lic = st_lic.get("system_update") or {}
+    remote_git_ver = _check_remote_git_version(
+        str(ucfg_lic.get("repo_url") or DEFAULT_UPDATE_GIT_URL),
+        str(ucfg_lic.get("branch") or DEFAULT_UPDATE_GIT_BRANCH),
+    )
     lic_badge = '<span class="badge badge-ok">✅ Gültige Lizenz aktiv</span>' if lic_valid else ('<span class="badge badge-err">🚫 Instanz gesperrt</span>' if lic.get("blocked") else '<span class="badge badge-info">🆓 Kostenlose Open-Source-Version</span>')
     srv_badge = '<span class="badge badge-ok">✅ Verbindung erfolgreich</span>' if srv_ok else '<span class="badge badge-warn">⚠️ Nicht erreichbar (Fail-Open aktiv – Software läuft weiter)</span>'
-    upd_badge = f'<span class="badge badge-err">⚠️ Sicherheits-Update auf v{html.escape(str(lic.get("min_safe_version") or "neu"))} erforderlich!</span>' if upd_avail else f'<span class="badge badge-ok">✅ Software ist aktuell (v{html.escape(str(lic.get("app_version") or APP_VERSION))})</span>'
+    upd_badge = (
+        f'<span class="badge badge-err">⚠️ Sicherheits-Update auf v{html.escape(str(lic.get("min_safe_version") or remote_git_ver or "neu"))} erforderlich!</span>'
+        if upd_avail
+        else (
+            f'<span class="badge badge-warn">🆕 Update verfügbar: v{html.escape(remote_git_ver)} (installiert: v{html.escape(cur_ver)})</span>'
+            if remote_git_ver and remote_git_ver != cur_ver
+            else f'<span class="badge badge-ok">✅ Software ist aktuell (v{html.escape(cur_ver)})</span>'
+        )
+    )
 
     sup_req = bool(lic.get("support_requested"))
     sup_act = bool(lic.get("support_active"))
@@ -2219,7 +2257,8 @@ def license_status_page(request: Request, flash: str = "", error: str = ""):
     <div class="card">
       <h2 style="margin-top:0;">Verbindungs- &amp; Installations-Details</h2>
       <div class="table-wrap"><table><tbody>
-        <tr><th>Installierte Version</th><td><code>v{html.escape(str(lic.get('app_version') or APP_VERSION))}</code></td></tr>
+        <tr><th>Installierte Version (VERSION-Datei)</th><td><code>v{html.escape(cur_ver)}</code></td></tr>
+        <tr><th>Neueste Server-Version (git.sal-sys.de)</th><td><code>{('v' + html.escape(remote_git_ver)) if remote_git_ver else '—'}</code></td></tr>
         <tr><th>Lizenzschlüssel</th><td><code>{html.escape(str(lic.get('license_key_masked') or 'Keiner (Gratis-Version)'))}</code></td></tr>
         <tr><th>Lizenznehmer</th><td>{html.escape(str(lic.get('holder_name') or '-'))}</td></tr>
         <tr><th>Registrierte E-Mail</th><td>{html.escape(str(lic.get('contact_email') or 'Noch nicht eingetragen'))}</td></tr>
@@ -3483,7 +3522,23 @@ def patch_manager_page(request: Request, flash: str = "", error: str = ""):
           <td><div class="actions-inline">{rb_btn}{del_btn}</div></td>
         </tr>""")
 
+    cur_pm_ver = _read_central_version()
+    st_pm = load_state()
+    ucfg_pm = st_pm.get("system_update") or {}
+    pm_repo_url = str(ucfg_pm.get("repo_url") or DEFAULT_UPDATE_GIT_URL)
+    pm_branch = str(ucfg_pm.get("branch") or DEFAULT_UPDATE_GIT_BRANCH)
+    pm_remote_ver = _check_remote_git_version(pm_repo_url, pm_branch)
+    pm_ver_badge = (
+        f'<span class="badge badge-warn">🆕 Update verfügbar: v{html.escape(pm_remote_ver)}</span>'
+        if pm_remote_ver and pm_remote_ver != cur_pm_ver
+        else (f'<span class="badge badge-ok">✅ Aktuell (v{html.escape(cur_pm_ver)})</span>' if pm_remote_ver else '<span class="badge badge-muted">Remote-Version nicht abrufbar</span>')
+    )
     body = f"""
+    <div class="grid-kpi">
+      <div class="card"><div class="kpi-val">v{html.escape(cur_pm_ver)}</div><div class="kpi-lbl">Aktuelle Version (VERSION-Datei)</div></div>
+      <div class="card"><div class="kpi-val">{('v' + html.escape(pm_remote_ver)) if pm_remote_ver else '—'}</div><div class="kpi-lbl">Aktuellste Server-Version (git.sal-sys.de)</div></div>
+      <div class="card"><div class="kpi-val" style="font-size:15px;">{pm_ver_badge}</div><div class="kpi-lbl">Versions-Abgleich · <a href="{b}/system-update">System Updaten →</a></div></div>
+    </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
         <div>
@@ -4009,6 +4064,7 @@ def _run_system_update_worker(repo_url: str, branch: str, rebuild_services: bool
         git_cfg = [
             "-c", "safe.directory=*",
             "-c", "http.version=HTTP/1.1",
+            "-c", "http.sslVerify=false",
             "-c", "http.postBuffer=524288000",
             "-c", "http.lowSpeedLimit=0",
             "-c", "http.lowSpeedTime=999999",
@@ -4023,20 +4079,20 @@ def _run_system_update_worker(repo_url: str, branch: str, rebuild_services: bool
             subprocess.run(["git", *git_cfg, "remote", "set-url", "origin", repo_url], cwd=ws, check=False, capture_output=True, text=True, env=env)
 
         _sys_update_log(20, "Lade neueste Version von SAL Git...", f"git fetch origin {branch}")
-        fetch_attempts = (
-            [["git", *git_cfg, "fetch", "--no-tags", "origin", branch], ["git", *git_cfg, "fetch", "--depth", "1", "--no-tags", "origin", branch]]
-            if had_git
-            else [["git", *git_cfg, "fetch", "--depth", "1", "--no-tags", "origin", branch], ["git", *git_cfg, "fetch", "--no-tags", "origin", branch]]
-        )
+        fetch_attempts = [
+            ["git", *git_cfg, "-c", "fetch.negotiationAlgorithm=noop", "fetch", "--depth", "1", "--no-tags", "origin", branch],
+            ["git", *git_cfg, "fetch", "--no-tags", "origin", branch],
+            ["git", *git_cfg, "fetch", "--depth", "1", "--no-tags", "origin", branch],
+        ]
         p_fetch = None
         for idx_f, f_cmd in enumerate(fetch_attempts):
             if idx_f > 0:
-                _sys_update_log(24, "Wiederhole Git-Download (Fallback)...", "Retry mit alternativem Fetch-Modus...")
+                _sys_update_log(24, f"Wiederhole Git-Download (Fallback {idx_f})...", "Retry mit alternativem Fetch-Modus...")
             p_fetch = subprocess.run(f_cmd, cwd=ws, capture_output=True, text=True, timeout=300, env=env)
             if p_fetch.returncode == 0:
                 break
         if p_fetch is None or p_fetch.returncode != 0:
-            err_txt = ((p_fetch.stderr or p_fetch.stdout) if p_fetch else "")[:300]
+            err_txt = ((p_fetch.stderr or p_fetch.stdout) if p_fetch else "")[-400:]
             raise RuntimeError(f"git fetch fehlgeschlagen: {err_txt}")
         _sys_update_log(32, "Wende Update-Dateien an...", "Aktualisiere Programmcode (.env & SAL DATA bleiben unberührt)")
         p_co = subprocess.run(["git", *git_cfg, "checkout", "-B", branch, f"origin/{branch}"], cwd=ws, capture_output=True, text=True, timeout=120, env=env)
@@ -4117,17 +4173,18 @@ def system_update_page(request: Request, flash: str = "", error: str = ""):
     ucfg = st.get("system_update") or {}
     repo_url = str(ucfg.get("repo_url") or DEFAULT_UPDATE_GIT_URL)
     branch = str(ucfg.get("branch") or DEFAULT_UPDATE_GIT_BRANCH)
+    cur_ver = _read_central_version()
     remote_ver = _check_remote_git_version(repo_url, branch)
     ver_status = (
         f'<span class="badge badge-warn">🆕 Update verfügbar: v{html.escape(remote_ver)}</span>'
-        if remote_ver and remote_ver != APP_VERSION
-        else (f'<span class="badge badge-ok">✅ Aktuell (v{html.escape(APP_VERSION)})</span>' if remote_ver else '<span class="badge badge-muted">Remote-Version nicht abrufbar</span>')
+        if remote_ver and remote_ver != cur_ver
+        else (f'<span class="badge badge-ok">✅ Aktuell (v{html.escape(cur_ver)})</span>' if remote_ver else '<span class="badge badge-muted">Remote-Version nicht abrufbar</span>')
     )
 
     job = _load_sys_update_job()
     body = f"""
     <div class="grid-kpi">
-      <div class="card"><div class="kpi-val">v{html.escape(APP_VERSION)}</div><div class="kpi-lbl">Installierte Version</div></div>
+      <div class="card"><div class="kpi-val">v{html.escape(cur_ver)}</div><div class="kpi-lbl">Installierte Version</div></div>
       <div class="card"><div class="kpi-val">{('v' + html.escape(remote_ver)) if remote_ver else '—'}</div><div class="kpi-lbl">Neueste Version (Git)</div></div>
       <div class="card"><div class="kpi-val" style="font-size:15px;">{ver_status}</div><div class="kpi-lbl">Update-Status</div></div>
     </div>
@@ -4520,7 +4577,7 @@ def demo_mode_delete_media(request: Request, kind: str = Form(...), item_id: str
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "sal-backend", "version": APP_VERSION}
+    return {"status": "ok", "service": "sal-backend", "version": _read_central_version()}
 
 
 @app.get("/internal/backend/policy")

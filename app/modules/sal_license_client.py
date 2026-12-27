@@ -184,8 +184,8 @@ def render_forced_footer_html(db, Setting) -> str:
 
 
 def read_suite_version(fallback: str = "2.0.0") -> str:
-    """Liest die zentrale Versionsnummer aus der schreibgeschützt gemounteten VERSION-Datei."""
-    for cand in ("/app/VERSION", "/stack-root/VERSION", "/workspace/VERSION"):
+    """Liest die zentrale Versionsnummer live aus der VERSION-Datei."""
+    for cand in ("/workspace/VERSION", "/stack-root/VERSION", "/app/VERSION"):
         try:
             p = Path(cand)
             if p.is_file():
@@ -365,7 +365,7 @@ def install_license_client(
                 "last_error": "" if is_ok else last_status,
                 "last_status": last_status,
                 "server_url": server_url,
-                "app_version": app_version,
+                "app_version": read_suite_version(app_version or "2.0.0"),
                 "update_available": bool(state.get("security_maintenance")),
                 "announcement": state.get("announcement") or {},
                 "announcement_html": build_announcement_html(state.get("announcement"), is_admin=False),

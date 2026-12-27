@@ -2561,15 +2561,15 @@ _SAL_SSO_POLICY_CACHE: dict = {"ts": 0.0, "enforced": False, "allow_fallback": T
 
 
 def _get_sso_policy() -> tuple[bool, bool]:
-    now = time.time()
+    import time as _time, json as _json, urllib.request as _ureq
+    now = _time.time()
     if now - float(_SAL_SSO_POLICY_CACHE["ts"]) < 5.0:
         return bool(_SAL_SSO_POLICY_CACHE["enforced"]), bool(_SAL_SSO_POLICY_CACHE["allow_fallback"])
     base = (os.environ.get("SAL_BACKEND_INTERNAL_URL") or "http://sal-backend:8000").strip().rstrip("/")
     enforced, allow_fallback = False, True
     try:
-        import urllib.request as _ureq
         with _ureq.urlopen(f"{base}/internal/backend/policy", timeout=1.5) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+            data = _json.loads(resp.read().decode("utf-8"))
         pol = (data or {}).get("sso_policy") or {}
         enforced = bool(pol.get("enforce_all")) or bool((pol.get("platforms") or {}).get("music"))
         allow_fallback = bool(pol.get("allow_local_admin_fallback", True))

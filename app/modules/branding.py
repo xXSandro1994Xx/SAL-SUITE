@@ -1,9 +1,24 @@
 import os, html, re
+from pathlib import Path
 from sqlalchemy.orm import Session
+
+
+def _read_suite_version_file(fallback: str = "2.0.0") -> str:
+    for cand in ("/workspace/VERSION", "/stack-root/VERSION", "/app/VERSION", str(Path(__file__).resolve().parents[2] / "VERSION")):
+        try:
+            p = Path(cand)
+            if p.is_file():
+                val = p.read_text(encoding="utf-8").strip().lstrip("vV")
+                if val:
+                    return f"v{val[:32]}"
+        except Exception:
+            continue
+    return f"v{fallback}"
+
 
 CHANGELOG_PATH = "/app/CHANGELOG.md"
 SUITE_TITLE = "SAL Operation Suite"
-SUITE_VERSION = "V8.7.1"
+SUITE_VERSION = _read_suite_version_file()
 
 DEFAULT_CHANGELOG_MD = """# 📋 SAL Operation Suite – Changelog
 

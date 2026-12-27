@@ -2309,6 +2309,13 @@ async def git_smart_http(request: Request, owner: str, repo_slug: str, git_path:
             init_bare_repo(owner_u.username, repo.slug, repo.default_branch)
 
     body_bytes = await request.body()
+    content_enc = (request.headers.get("content-encoding") or "").strip().lower()
+    if content_enc == "gzip" and body_bytes:
+        try:
+            import gzip as _gzip
+            body_bytes = _gzip.decompress(body_bytes)
+        except Exception:
+            pass
     env = os.environ.copy()
     env["GIT_PROJECT_ROOT"] = str(REPOS_ROOT)
     env["GIT_HTTP_EXPORT_ALL"] = "1"
@@ -2317,6 +2324,8 @@ async def git_smart_http(request: Request, owner: str, repo_slug: str, git_path:
     env["QUERY_STRING"] = request.url.query
     env["CONTENT_TYPE"] = request.headers.get("content-type", "")
     env["CONTENT_LENGTH"] = str(len(body_bytes))
+    if request.headers.get("git-protocol"):
+        env["HTTP_GIT_PROTOCOL"] = request.headers.get("git-protocol", "")
     env["REMOTE_USER"] = auth_user.username if auth_user else ""
     env["REMOTE_ADDR"] = request.client.host if request.client else "127.0.0.1"
 
