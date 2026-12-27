@@ -479,7 +479,7 @@ def _compose_base_cmd() -> list[str] | None:
 
 
 def _docker_available() -> bool:
-    return Path("/var/run/docker.sock").exists() and shutil.which("docker") is not None and _resolve_compose_file() is not None
+    return Path("/var/run/docker.sock").exists() and _compose_base_cmd() is not None and _resolve_compose_file() is not None
 
 
 def _run_compose(args: list[str], timeout: int = 180) -> tuple[bool, str]:
@@ -4000,19 +4000,34 @@ def _run_system_update_worker(repo_url: str, branch: str, rebuild_services: bool
         _sys_update_log(42, f"Dateien aktualisiert (v{new_ver})", f"Neue Version auf Datenträger: v{new_ver}")
 
         if rebuild_services:
+            if not Path("/var/run/docker.sock").exists():
+                raise RuntimeError("Docker-Socket (/var/run/docker.sock) ist nicht in den Container gemountet.")
+            base_cmd = _compose_base_cmd()
+            cfile = _resolve_compose_file()
+            if not base_cmd:
+                raise RuntimeError(
+                    "Docker CLI / Docker Compose v2 im sal-backend-Container nicht gefunden. "
+                    "Bitte einmalig per SSH 'docker compose build sal-backend && docker compose up -d sal-backend' ausführen."
+                )
+            if not cfile:
+                raise RuntimeError(f"Compose-Datei nicht gefunden (gesucht in {COMPOSE_DIR}).")
+            cmd_label = " ".join(base_cmd)
             svcs = [p["service"] for p in PLATFORMS if p["service"] != "sal-backend"]
             total_s = max(1, len(svcs))
             for idx, svc in enumerate(svcs):
                 pct = 45 + int((idx / total_s) * 48)
-                _sys_update_log(pct, f"Baue & starte {svc} ({idx+1}/{total_s})...", f"docker compose build {svc}")
-                b_cmd = ["docker", "compose", "-f", COMPOSE_FILE, "build", svc]
+                _sys_update_log(pct, f"Baue & starte {svc} ({idx+1}/{total_s})...", f"{cmd_label} build {svc}")
+                b_cmd = [*base_cmd, "-f", str(cfile), "build", svc]
                 pr = subprocess.run(b_cmd, cwd=ws, capture_output=True, text=True, timeout=600)
                 if pr.returncode != 0:
                     _sys_update_log(pct, f"Retry {svc} (BuildKit=0)...", "Ressourcenschonender Fallback...")
                     pr = subprocess.run(b_cmd, cwd=ws, capture_output=True, text=True, timeout=600, env={**os.environ, "DOCKER_BUILDKIT": "0"})
                 if pr.returncode == 0:
-                    subprocess.run(["docker", "compose", "-f", COMPOSE_FILE, "up", "-d", "--no-deps", svc], cwd=ws, capture_output=True, text=True, timeout=120)
-                    _sys_update_log(pct + 2, f"{svc} aktualisiert", f"✅ {svc} läuft mit neuem Build.")
+                    up_pr = subprocess.run([*base_cmd, "-f", str(cfile), "up", "-d", "--no-deps", svc], cwd=ws, capture_output=True, text=True, timeout=120)
+                    if up_pr.returncode == 0:
+                        _sys_update_log(pct + 2, f"{svc} aktualisiert", f"✅ {svc} läuft mit neuem Build.")
+                    else:
+                        _sys_update_log(pct, f"Hinweis bei {svc}", f"⚠️ Start fehlgeschlagen: {(up_pr.stderr or up_pr.stdout or '')[-160:]}")
                 else:
                     _sys_update_log(pct, f"Hinweis bei {svc}", f"⚠️ Build übersprungen: {(pr.stderr or '')[-160:]}")
 
