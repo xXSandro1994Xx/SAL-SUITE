@@ -1,0 +1,2731 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>SAL AI</title>
+<link rel="icon" type="image/png" href="/static/sal-icon.png">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<!-- Ansagen für Screenreader (unsichtbar): was gerade passiert, z. B. "Fertig: Lunar Signal" -->
+<div id="srStatus" class="sr-only" role="status" aria-live="polite"></div>
+<div id="srAlert" class="sr-only" role="alert"></div>
+
+<div class="app-shell">
+  <aside class="app-sidebar" id="appSidebar" aria-label="Hauptnavigation">
+    <div class="sidebar-brand">
+      <span class="sal-mark sidebar-mark" aria-hidden="true">S</span>
+      <div class="sidebar-brand-text">
+        <strong>SAL AI</strong>
+        <span>AI Studio</span>
+      </div>
+    </div>
+    <nav class="sidebar-nav" role="tablist" aria-label="Arbeitsbereich">
+      <button type="button" class="sidebar-item active" id="navChat" data-view="chat" aria-current="page">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>KI Chat</span>
+      </button>
+      <button type="button" class="sidebar-item" id="navGenerator" data-view="generator">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <span>Generator</span>
+      </button>
+      <button type="button" class="sidebar-item" id="navStudio" data-view="studio">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h3l2-7 4 14 3-9 2 2h4"/></svg>
+        <span>Studio</span>
+        <span class="sidebar-badge">DAW</span>
+      </button>
+      <button type="button" class="sidebar-item" id="navVideo" data-view="video">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="15" height="14" rx="2"/><polygon points="17,10 22,7 22,17 17,14"/></svg>
+        <span>Video Studio</span>
+        <span class="sidebar-badge">KI</span>
+      </button>
+      <button type="button" class="sidebar-item" id="navMediathek" data-view="mediathek">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <span>Mediathek</span>
+      </button>
+      <button type="button" class="sidebar-item" id="navProfile" data-view="profile">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span>Profil &amp; Training</span>
+      </button>
+    </nav>
+    <div class="sidebar-foot">
+      <button type="button" class="sidebar-item" id="navCoding" data-view="coding">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        <span>Coding KI</span>
+      </button>
+      <button type="button" class="sidebar-item" id="navAdmin" data-view="admin" hidden>
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>Admin CP</span>
+      </button>
+      <button type="button" class="sidebar-item" id="navSettings" data-open-llm-settings="1">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Einstellungen</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="app-main">
+    <!-- GLOBALE TOPBAR AUF ALLEN SEITEN (MIT PROFIL-MENÜ RECHTS) -->
+    <header class="global-topbar" id="globalTopbar" aria-label="Kopfleiste">
+      <div class="global-topbar-left">
+        <strong id="globalTopbarTitle">💬 KI Chat</strong>
+      </div>
+      <div class="global-topbar-right">
+        <select id="uiLang" class="langsw" aria-label="Language / Sprache" title="Language / Sprache"></select>
+        <div id="status" class="box small" title="Modellserver">…</div>
+        <details id="profileMenu" class="profile-menu">
+          <summary aria-label="Profilmenü">
+            <img id="profileMenuAvatar" alt="" hidden>
+            <span id="profileInitials" aria-hidden="true">S</span>
+          </summary>
+          <div class="profile-menu-actions">
+            <div class="profile-menu-head">
+              <strong id="profileMenuActiveName">Mein Konto</strong>
+              <small id="profileMenuActiveRole">Account-Profil</small>
+            </div>
+            <details id="salProfileSwitchBox" class="profile-switch-details">
+              <summary>🔄 Profil / Kanal wechseln</summary>
+              <div id="salProfileSwitchList" class="profile-switch-list">
+                <span class="small" style="opacity:0.75">Lade verknüpfte Profile …</span>
+              </div>
+              <p id="salProfileSwitchStatus" class="small" style="margin:4px 0 0;font-size:11px"></p>
+            </details>
+            <div class="profile-menu-sec">Konto &amp; Training</div>
+            <button type="button" id="viewProfile">🎯 Profil &amp; KI-Training</button>
+            <button type="button" id="editProfile">👤 Profil bearbeiten</button>
+            <button type="button" id="personalSettings">⚙️ Einstellungen</button>
+            <button type="button" id="sharedSongs">🔗 Mit mir geteilt</button>
+            <button type="button" id="usersBtn" hidden>🛡️ Admin CP</button>
+            <div class="profile-menu-sec">SAL Plattformen</div>
+            <div class="profile-menu-links">
+              <a href="https://music.sal-sys.de" target="_blank" rel="noopener">🎵 SAL Music (music.sal-sys.de)</a>
+              <a href="https://videos.sal-sys.de" target="_blank" rel="noopener">🎬 SAL Videos (videos.sal-sys.de)</a>
+              <a href="https://sal-sys.de" target="_blank" rel="noopener">🏢 SAL Agency Backend (sal-sys.de)</a>
+              <a href="https://sso.sal-sys.de" target="_blank" rel="noopener">🔐 SAL SSO (sso.sal-sys.de)</a>
+            </div>
+            <div class="profile-menu-sec">Info</div>
+            <button type="button" data-site-dialog="changelogDlg">📋 Changelog</button>
+            <button type="button" data-site-dialog="roadmapDlg">🗺️ Roadmap</button>
+            <button type="button" id="logoutBtn">🚪 Abmelden</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <!-- ZENTRALER MULTIMODALER KI CHAT -->
+    <section id="chatView" class="ai-chat-view" aria-label="SAL AI KI Chat">
+      <div class="ai-chat-shell">
+        <aside class="ai-chat-list-pane">
+          <div class="ai-chat-list-top">
+            <button type="button" id="chatNewBtn" class="aktion" style="width:100%">＋ Neuer Chat</button>
+            <input id="chatSearchInput" type="search" placeholder="Chats durchsuchen …" aria-label="Chats durchsuchen">
+            <div class="ai-chat-filter-row">
+              <select id="chatFolderFilter" class="daw-select" style="flex:1;min-width:0"><option value="">Alle Ordner</option></select>
+              <button type="button" id="chatNewFolderBtn" class="sek mini" title="Neuer Chat-Ordner">＋📁</button>
+              <button type="button" id="chatToggleArchBtn" class="sek mini" aria-pressed="false" title="Archiv anzeigen">📦</button>
+            </div>
+          </div>
+          <div id="chatConvList" class="ai-conv-list"></div>
+        </aside>
+
+        <div class="ai-chat-main" id="chatDropZone">
+          <header class="ai-chat-header">
+            <div class="ai-chat-hleft">
+              <strong id="chatActiveTitle">SAL AI KI Chat</strong>
+              <span id="chatRouteBadge" class="daw-badge ai">✨ Auto-Router</span>
+            </div>
+            <div class="ai-chat-hright">
+              <select id="chatModelSelect" class="daw-select" aria-label="KI-Modell wählen">
+                <option value="auto">✨ Automatisch (AI Router)</option>
+              </select>
+              <button type="button" id="chatMemoryBtn" class="daw-btn">🧠 Gedächtnis</button>
+              <button type="button" id="chatLlmSettingsBtn" class="daw-btn">⚙️ LLM &amp; Modelle</button>
+            </div>
+          </header>
+
+          <div id="chatMessages" class="ai-messages">
+            <div class="ai-welcome">
+              <h2>Hallo! Wie kann SAL AI dir heute helfen?</h2>
+              <p class="small">Stelle allgemeine Fragen, schreibe Songtexte, analysiere PDFs/Excel/Word, lade Bilder zum Bearbeiten oder Animieren hoch – der AI Router wählt automatisch das passende lokale Modell.</p>
+              <div class="ai-quick-prompts">
+                <button type="button" class="sek mini" data-chat-prompt="Schreibe mir einen emotionalen deutschen Pop-Songtext über einen Neuanfang mit Intro, Verse, Chorus und Bridge.">🎵 Songtext schreiben</button>
+                <button type="button" class="sek mini" data-chat-prompt="Erstelle mir einen strukturierten Wochenplan für meine Musik- &amp; Video-Produktion.">📅 Projekt planen</button>
+                <button type="button" class="sek mini" data-chat-prompt="Erstelle ein kinoreifes Video: nächtliche Autofahrt durch eine verregnete Neonstadt, 5 Sekunden.">🎥 Video generieren</button>
+                <button type="button" class="sek mini" data-chat-prompt="Merke dir: Mein Musikstil ist moderner deutschsprachiger Pop mit klaren Vocals.">🧠 Im Gedächtnis merken</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="chatPendingAtts" class="ai-pending-atts" hidden></div>
+          <form id="chatInputForm" class="ai-composer">
+            <label class="sek icon" title="Bilder, PDF, DOCX, XLSX, CSV, ZIP, Audio oder Video anhängen (auch per Drag &amp; Drop)">
+              <input type="file" id="chatFileInput" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.md,.docx,.xlsx,.csv,.zip,.mp3,.wav,.mp4,.webm" hidden>
+              📎
+            </label>
+            <textarea id="chatPromptInput" rows="2" placeholder="Nachricht an SAL AI schreiben oder Dateien hierher ziehen … (Enter = Senden, Shift+Enter = Umbruch)"></textarea>
+            <button type="button" id="chatStopBtn" class="sek danger" hidden>■ Stopp</button>
+            <button type="submit" id="chatSendBtn" class="aktion">Senden</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- CODING KI (3 Spalten: Projektordner links | Projekt-Chat Mitte | Dateien & Editor rechts) -->
+    <section id="codingView" class="ai-chat-view" hidden aria-label="SAL AI Coding KI">
+      <div class="ai-coding-shell">
+        <!-- Links: Projektordner & aufklappbare Baumansicht (Unterordner + Dateien + Drag & Drop) -->
+        <aside class="ai-coding-projects-pane">
+          <div class="ai-chat-list-top">
+            <button type="button" id="codingNewProjBtn" class="aktion" style="width:100%">＋ Neuer Projektordner</button>
+            <div class="ai-chat-filter-row">
+              <label class="sek mini" id="codingZipImportLbl" title="ZIP-Archiv in den aktiven Projekt- oder Unterordner entpacken" style="flex:1;text-align:center;cursor:pointer">
+                <input type="file" id="codingZipImportInput" accept=".zip" hidden>
+                📦 ZIP importieren
+              </label>
+              <a id="codingZipExportBtn" class="download mini" hidden title="Aktiven Projektordner als ZIP herunterladen">⬇ ZIP</a>
+            </div>
+            <div class="ai-chat-filter-row">
+              <label class="sek mini" id="codingFolderUploadLbl" title="Kompletten Ordner inkl. Unterordner &amp; Dateien hochladen" style="flex:1;text-align:center;cursor:pointer">
+                <input type="file" id="codingFolderUploadInput" webkitdirectory directory multiple hidden>
+                📁 Ordner uploaden
+              </label>
+              <button type="button" id="codingNewSubfolderBtn" class="sek mini" title="Neuen Unterordner im gewählten Ordner anlegen">＋ Unterordner</button>
+            </div>
+            <input type="file" id="codingTargetFileInput" multiple hidden>
+            <input type="file" id="codingTargetFolderInput" webkitdirectory directory multiple hidden>
+          </div>
+          <div id="codingProjectList" class="ai-conv-list ai-tree-root"></div>
+        </aside>
+
+        <!-- Mitte: Projekt-Chat -->
+        <div class="ai-coding-left">
+          <header class="ai-chat-header">
+            <div class="ai-chat-hleft">
+              <strong id="codingActiveProjTitle">💻 SAL AI Coding KI</strong>
+              <span id="codingModelBadge" class="daw-badge ai">Qwen2.5-Coder</span>
+            </div>
+            <div class="ai-chat-hright">
+              <span id="codingWorkStatus" class="small" style="color:#a9dfff"></span>
+            </div>
+          </header>
+          <div class="ai-coding-presets">
+            <button type="button" class="sek mini" data-code-preset="Finde alle Fehler und Bugs in diesem Code und erkläre die Lösung:">🐛 Bug finden</button>
+            <button type="button" class="sek mini" data-code-preset="Refactore diesen Code sauber, modular und performant:">✨ Refactoren</button>
+            <button type="button" class="sek mini" data-code-preset="Erkläre Schritt für Schritt, was dieser Code macht:">📖 Erklären</button>
+            <button type="button" class="sek mini" data-code-preset="Schreibe vollständige Unit-Tests für diesen Code:">🧪 Tests schreiben</button>
+          </div>
+          <div id="codingMessages" class="ai-messages"></div>
+          <form id="codingForm" class="ai-composer">
+            <textarea id="codingInput" rows="2" placeholder="Frage zum Projekt stellen … (Dateibaum &amp; geöffnete Datei werden automatisch als Kontext mitgesendet)"></textarea>
+            <button type="button" id="codingStopBtn" class="sek danger" hidden>■ Stopp</button>
+            <button type="submit" id="codingSendBtn" class="aktion">Senden</button>
+          </form>
+        </div>
+
+        <!-- Rechts: Code-Editor & Upload-Dropzone -->
+        <aside class="ai-coding-scratch" id="codingFilesDropZone">
+          <div class="ai-scratch-head">
+            <strong id="codingActiveFileLabel">📄 Code-Editor</strong>
+            <label class="sek mini" style="cursor:pointer" title="Eine oder mehrere Dateien (oder ZIP) in den aktiven Ordner hochladen">
+              <input type="file" id="codingFileUploadInput" multiple hidden>
+              ↑ Dateien
+            </label>
+            <button type="button" id="codingNewFileBtn" class="sek mini" title="Neue Datei im aktiven Ordner anlegen">＋ Datei</button>
+            <button type="button" id="codingSaveFileBtn" class="aktion mini" disabled>💾 Speichern</button>
+          </div>
+          <div id="codingTargetBar" class="ai-coding-target-bar">
+            Zielordner: <code>/</code> · Dateien/Ordner links auf Unterordner oder hierher ziehen
+          </div>
+          <textarea id="codingScratchpad" placeholder="Wähle links im Dateibaum eine Datei zum Bearbeiten oder füge hier Code-Kontext ein …"></textarea>
+        </aside>
+      </div>
+    </section>
+
+    <div id="generatorView" hidden>
+<div class="wrap">
+  <header class="top">
+    <span class="sal-mark" aria-hidden="true">S</span>
+    <div class="brand-title">
+      <h1>SAL AI Studio</h1>
+      <p>Musikproduktion, Remixe, Cover- &amp; Bild-KI mit deinem persönlichen Stil</p>
+    </div>
+    <div class="top-right">
+      <div id="dropzone" class="logo-wrap" tabindex="0" role="button"
+           aria-label="Song hochladen und analysieren" data-i18n-aria="drop_aria"
+           title="Song hierher ziehen oder klicken — Stil und Tempo werden übernommen" data-i18n-title="drop_title">
+        <input id="fileInput" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg" hidden>
+        <span class="upload-icon" aria-hidden="true">↑</span>
+        <span class="upload-label">Audio analysieren</span>
+        <div id="dzBubble" class="dz-bubble" role="status" aria-live="polite"></div>
+      </div>
+      <button type="button" id="recBtn" class="rec" aria-pressed="false" aria-label="Idee aufnehmen: gedrückt halten, 5 bis 30 Sekunden. Summen, Pfeifen, Singen. Beschreibung, Tempo und Tonart werden für den Song übernommen." data-i18n-aria="rec_aria" title="Idee aufnehmen: gedrückt halten, 5 bis 30 Sekunden. Summen, Pfeifen, Singen. Beschreibung, Tempo und Tonart werden für den Song übernommen." data-i18n-title="rec_aria">
+        <svg class="rec-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg><span id="recTime" class="rec-time" aria-hidden="true"></span>
+      </button>
+    </div>
+  </header>
+
+  <section class="card studio-card" aria-labelledby="studioHeading">
+    <h2 id="studioHeading">Studio</h2>
+    <div id="studioTabs" class="studio-tabs" role="tablist" aria-label="Generator">
+      <button type="button" role="tab" id="musicTab" aria-controls="musicPanel" aria-selected="true">Musik</button>
+      <button type="button" role="tab" id="remixTab" aria-controls="remixPanel" aria-selected="false" tabindex="-1">Remix</button>
+      <button type="button" role="tab" id="trailerTab" aria-controls="trailerPanel" aria-selected="false" tabindex="-1">Trailer-Ansagen</button>
+      <button type="button" role="tab" id="imageTab" aria-controls="imagePanel" aria-selected="false" tabindex="-1">Bilder</button>
+      <button type="button" role="tab" id="newsTab" aria-controls="newsPanel" aria-selected="false" tabindex="-1">News-Beitrag</button>
+    </div>
+    <div id="musicPanel" role="tabpanel" aria-labelledby="musicTab">
+    <h2 id="genHeading" class="sr-only" data-i18n="gen_heading">Neuer Song</h2>
+    <form id="genForm">
+      <div class="field"><div class="lblrow"><span class="lbl" id="lblTitle" title="Nur zum Wiederfinden, hat keinen Einfluss auf die Musik." data-i18n-title="title_tip" data-i18n="title">Titel</span>
+        <button type="button" id="titleDice" class="dice" title="Zufälligen Titel würfeln" aria-label="Zufälligen Titel würfeln" data-i18n-title="title_dice" data-i18n-aria="title_dice"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg></button></div>
+        <input name="title" aria-labelledby="lblTitle" placeholder="optional" data-i18n-ph="title_ph">
+      </div>
+
+      <div class="field"><div class="lblrow"><span class="lbl" id="lblPrompt" title="Deine Idee für den Song: Stimmung, Szene, Klang. Wird zusammen mit dem Stil ans Modell geschickt." data-i18n-title="prompt_tip" data-i18n="prompt">Prompt</span>
+        <button type="button" id="diceBtn" class="dice" title="Zufälligen Prompt würfeln" aria-label="Zufälligen Prompt würfeln" data-i18n-title="prompt_dice" data-i18n-aria="prompt_dice">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg>
+        </button></div>
+        <textarea name="prompt" aria-labelledby="lblPrompt" rows="2" placeholder="nächtliche Autofahrt durch eine Neonstadt, langsam und hypnotisch" data-i18n-ph="prompt_ph"></textarea>
+      </div>
+
+      <div class="field"><div class="lblrow"><span class="lbl" id="lblStyle" title="Stilrichtung: Genre, Instrumente, Sound. Der Würfel mischt einen Stil, unter „Stile“ liegen Karten zum Anklicken." data-i18n-title="style_tip" data-i18n="style">Stil</span>
+        <button type="button" id="styleDice" class="dice" title="Zufälligen Stil würfeln" aria-label="Zufälligen Stil würfeln" data-i18n-title="style_dice" data-i18n-aria="style_dice"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg></button></div>
+        <textarea name="style" aria-labelledby="lblStyle" rows="2" placeholder="trip hop, dark, dub bass"></textarea>
+      </div>
+      <details id="styleBox">
+        <summary data-i18n="styles">Stile</summary>
+        <div class="chips" id="tagChips"></div>
+      </details>
+
+      <!-- Feste Vorgaben, nicht mehr sichtbar: Instrumental (wird im Lyrics-Bereich gesteuert) und Prompt wörtlich -->
+      <input type="checkbox" name="instrumental" checked hidden>
+      <input type="checkbox" name="keep_caption" checked hidden>
+
+      <div class="field"><span class="lbl" data-i18n="length">Länge</span>
+        <div class="slider" data-fmt="dur">
+          <div class="fill"></div><div class="knob"><span></span></div>
+          <input name="duration" type="range" min="10" max="600" step="5" value="90" aria-label="Länge" title="0:10 bis 10:00" data-i18n-aria="length" data-i18n-title="length_tip">
+        </div>
+        <span class="small" id="lenHint" hidden data-i18n="len_long">Lange Songs brauchen viel Zeit und Speicher.</span>
+      </div>
+
+      <div class="field"><span class="lbl" title="Ganz links = Auto: Das Modell wählt das Tempo." data-i18n-title="bpm_tip">BPM</span>
+        <div class="slider" data-fmt="bpm">
+          <div class="fill"></div><div class="knob"><span></span></div>
+          <input name="bpm" type="range" min="50" max="200" step="1" value="50" aria-label="BPM">
+        </div>
+      </div>
+
+      <details id="lyricsBox" title="Leer lassen: Das Modell schreibt eigene Lyrics. Die Sprache wählst du darunter (Standard: Englisch)." data-i18n-title="lyrics_tip">
+        <summary><span><span data-i18n="lyrics">Lyrics</span> <span id="lyricsHint" class="sumhint"></span></span>
+          <span class="dice-wrap"><button type="button" id="lyricsDice" class="dice" title="Lyrics automatisch schreiben lassen (erst beim Generieren)" aria-label="Lyrics automatisch schreiben lassen" data-i18n-title="lyrics_dice" data-i18n-aria="lyrics_dice"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg></button></span>
+        </summary>
+        <div class="field lang" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="lbl" data-i18n="language">Sprache</span>
+          <select name="vocal_language" aria-label="Sprache der Lyrics" data-i18n-aria="language_aria">
+            <option value="en" selected data-i18n="en">Englisch</option><option value="de" data-i18n="de">Deutsch</option><option value="fr" data-i18n="fr">Französisch</option>
+            <option value="es" data-i18n="es">Spanisch</option><option value="it" data-i18n="it">Italienisch</option><option value="pt" data-i18n="pt">Portugiesisch</option>
+            <option value="ja" data-i18n="ja">Japanisch</option><option value="ko" data-i18n="ko">Koreanisch</option><option value="zh" data-i18n="zh">Chinesisch</option><option value="ru" data-i18n="ru">Russisch</option>
+          </select>
+          <button type="button" id="aiLyricsGenBtn" class="sek mini" title="Generiert einen kompletten Songtext mit lokalem LLM oder ACE-Step LM">✨ Songtext mit KI generieren</button>
+          <span id="aiLyricsGenStatus" class="small" role="status"></span>
+        </div>
+        <textarea name="lyrics" rows="7" placeholder="[verse]&#10;…&#10;&#10;[chorus]&#10;…"></textarea>
+        <div class="chips" id="sectionChips"></div>
+      </details>
+
+      <div class="field" id="genArtistVoiceBar" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:8px 0 4px">
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:0.9rem">
+          <input type="checkbox" id="useArtistProfileCb" name="use_artist_profile" checked>
+          <span>🎯 Melodie-/Stilprofil nutzen</span>
+        </label>
+        <select id="genStyleProfileSelect" name="style_profile_id" style="width:auto;min-width:190px;max-width:260px;padding:5px 8px;font-size:12.5px" title="Zugewiesenes Stil- &amp; Melodie-Profil wählen">
+          <option value="">Auto (Zugewiesenes Standard-Profil)</option>
+        </select>
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:0.9rem">
+          <input type="checkbox" id="useVoiceProfileCb" name="use_voice_profile">
+          <span>🎤 Eigene Stimme nutzen</span>
+        </label>
+        <button type="button" id="openProfileAiShortcut" class="sek mini">Profil-CP &amp; Training öffnen</button>
+      </div>
+
+      <div class="field" id="genMusicModelBox" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:8px 0">
+        <label style="display:flex;flex-direction:column;gap:4px">
+          <span class="lbl">🎵 Klangmodell (DiT)</span>
+          <select id="genDitModel" name="dit">
+            <option value="standard">Standard SFT 2B · ⭐ Empfohlen (RTX 3080)</option>
+            <option value="xl">XL SFT 4B · 🏆 Beste Qualität</option>
+            <option value="turbo">Turbo 2B · ⚡ Schnell</option>
+          </select>
+          <span id="genDitRec" class="small" style="opacity:0.85">⭐ Empfohlen (RTX 3080): Beste Balance aus Klangqualität, Gesang &amp; Stabilität auf 10 GB VRAM.</span>
+        </label>
+        <label style="display:flex;flex-direction:column;gap:4px">
+          <span class="lbl">🧠 Song-Planer (LM)</span>
+          <select id="genLmModel" name="lm_model">
+            <option value="">Auto (Server-Standard)</option>
+            <option value="acestep-5Hz-lm-1.7B-Q8_0.gguf">LM 1.7B · ⭐ Empfohlen</option>
+            <option value="acestep-5Hz-lm-4B-Q8_0.gguf">LM 4B · 🏆 Beste Struktur (Split/RAM)</option>
+            <option value="acestep-5Hz-lm-0.6B-Q8_0.gguf">LM 0.6B · ⚡ Ultra-Sparsam</option>
+          </select>
+          <span id="genLmRec" class="small" style="opacity:0.85">⭐ Empfohlen: LM 1.7B für Allrounder, LM 4B im Split-Modus für maximale Songstruktur.</span>
+        </label>
+      </div>
+
+      <details id="advBox">
+        <summary data-i18n="advanced">Erweitert</summary>
+        <div class="field adv"><span class="lbl" title="Diffusionsschritte der Klangerzeugung. Mehr = langsamer, App-Standard: 80 (Modell-Vorgabe: 50)." data-i18n-title="iterations_tip" data-i18n="iterations">Iterationen</span>
+          <div class="slider" data-fmt="int">
+            <div class="fill"></div><div class="knob"><span></span></div>
+            <input name="inference_steps" type="range" min="10" max="100" step="5" value="80" aria-label="Iterationen" data-i18n-aria="iterations">
+          </div>
+        </div>
+        <div class="field adv"><span class="lbl" title="Wie mutig das Sprachmodell den Song plant. Niedriger = vorhersehbar, höher = abwechslungsreicher, zu hoch = zerfahren (App-Standard: 0.85)." data-i18n-title="variance_tip" data-i18n="variance">Varianz</span>
+          <div class="slider" data-fmt="temp">
+            <div class="fill"></div><div class="knob"><span></span></div>
+            <input name="lm_temperature" type="range" min="0.3" max="1.5" step="0.05" value="0.85" aria-label="Varianz" data-i18n-aria="variance">
+          </div>
+        </div>
+        <div class="grid">
+          <label class="field"><span class="lbl" data-i18n="key">Tonart</span>
+            <select name="keyscale">
+            <option value="">Auto</option>
+            <option value="C major">C major</option>
+            <option value="G major">G major</option>
+            <option value="D major">D major</option>
+            <option value="A major">A major</option>
+            <option value="E major">E major</option>
+            <option value="F major">F major</option>
+            <option value="A minor">A minor</option>
+            <option value="E minor">E minor</option>
+            <option value="D minor">D minor</option>
+            <option value="C minor">C minor</option>
+            </select>
+          </label>
+          <label class="field"><span class="lbl" data-i18n="timesig">Takt</span>
+            <select name="timesignature">
+            <option value="">Auto</option>
+            <option value="4" data-i18n="ts_default">4/4 (Standard)</option>
+            <option value="3" data-i18n="ts_waltz">3/4 (Walzer)</option>
+            <option value="6">6/8</option>
+            <option value="2" data-i18n="ts_march">2/4 (Marsch)</option>
+            </select>
+          </label>
+          <label class="field"><span class="lbl" title="Gleicher Seed + gleiche Einstellungen = gleicher Song" data-i18n-title="seed_tip">Seed</span><input name="seed" type="number" placeholder="zufällig" data-i18n-ph="seed_ph"></label>
+        </div>
+      </details>
+
+      <div class="genbar">
+        <div class="field" style="margin-bottom:0"><span class="lbl" title="Anzahl Versionen desselben Prompts, jede mit eigenem Seed. In der Bibliothek heißen sie A, B, C …" data-i18n-title="versions_tip" data-i18n="versions">Versionen</span>
+          <div class="genrow">
+            <div class="slider" data-fmt="int">
+              <div class="fill"></div><div class="knob"><span></span></div>
+              <input name="variants" type="range" min="1" max="10" step="1" value="2" aria-label="Versionen" data-i18n-aria="versions">
+            </div>
+            <button type="submit" id="genBtn" class="aktion big">2× GENERIEREN</button>
+          </div>
+        </div>
+      </div>
+    </form>
+    </div>
+    <div id="remixPanel" role="tabpanel" aria-labelledby="remixTab" hidden>
+      <form id="remixStudioForm" method="post">
+        <label class="field">Beat-Quelle
+          <select id="remixBeatSource" name="beat_source">
+            <option value="library">Song aus meiner Bibliothek (Original bleibt erhalten)</option>
+            <option value="upload">Eigene Beat-/Song-Datei hochladen (WAV/MP3/FLAC)</option>
+          </select>
+        </label>
+        <label id="remixLibraryField" class="field">Original-Song auswählen
+          <select id="remixStudioSong" name="song_id"></select>
+        </label>
+        <label id="remixUploadField" class="field" hidden>Beat-/Song-Datei (bis 60 MB)
+          <input type="file" name="beat_file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg" disabled>
+        </label>
+        <label class="field">Titel des Remix
+          <input name="title" maxlength="120" placeholder="z. B. Mein Song (Remix)">
+        </label>
+        <label class="field">Remix-Modus
+          <select name="remix_mode">
+            <option value="ai_vocal_over_original_beat" selected>🤖 KI-Remix · Neuer KI-Gesang + Original-Beat-Fusion (GPU)</option>
+            <option value="same_beat_new_lyrics">Gleicher Beat · Komplett neue KI-Synthese (Audio-Codes)</option>
+            <option value="vocal_take_over_beat">Gleicher Beat · Eigenen Vocal-Take darüber mischen (GPU-DSP)</option>
+          </select>
+        </label>
+        <label class="field">Sprache der Lyrics
+          <select name="vocal_language">
+            <option value="de" selected>Deutsch</option><option value="en">Englisch</option><option value="fr">Französisch</option>
+            <option value="es">Spanisch</option><option value="it">Italienisch</option><option value="pt">Portugiesisch</option>
+          </select>
+        </label>
+        <label class="field">Stil / Prompt-Variante <span class="small">(optional)</span>
+          <input name="style" maxlength="300" placeholder="z. B. moderne Vocal-Produktion, klare Stimme">
+        </label>
+        <label class="field">Prompt-Hinweis <span class="small">(optional)</span>
+          <textarea name="prompt" rows="2" maxlength="600" placeholder="Stimmung oder Vocal-Konzept für den Remix"></textarea>
+        </label>
+        <label class="field">Neue Lyrics <button type="button" id="remixAiLyricsBtn" class="sek mini" style="margin-left:8px">✨ Remix-Text mit KI generieren</button>
+          <textarea name="lyrics" rows="7" placeholder="[verse]&#10;Dein neuer Text …&#10;&#10;[chorus]&#10;…"></textarea>
+        </label>
+        <label><input type="checkbox" name="extract_beat" value="true" checked> Instrumental/Beat extrahieren (falls Original Gesang enthält)</label>
+        <label class="field">Eigener Vocal-Take <span class="small">(optional, WAV/MP3/FLAC bis 60 MB)</span>
+          <input type="file" name="vocal_take" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg">
+        </label>
+        <button type="submit" class="aktion" id="remixStudioSubmit">Remix starten</button>
+      </form>
+      <p id="remixStudioStatus" role="status"></p>
+    </div>
+    <div id="trailerPanel" role="tabpanel" aria-labelledby="trailerTab" hidden>
+      <form id="trailerForm" method="post">
+        <label class="field">Titel <input name="title" maxlength="120" placeholder="Optional"></label>
+        <div id="trailerDraftFields" hidden>
+          <label class="field">Briefing für einen Sprechertext
+            <textarea name="brief" rows="3" maxlength="1200" placeholder="Produkt oder Film, Zielgruppe, Stimmung und gewünschte Länge"></textarea>
+          </label>
+          <button id="draftTrailer" type="button" class="sek">Text mit OpenAI entwerfen</button>
+          <p class="small">Nur das Briefing wird für den Entwurf an OpenAI gesendet.</p>
+        </div>
+        <label class="field">Sprechertext
+          <textarea name="script" rows="8" maxlength="8000" required placeholder="Hier steht, was die KI-Stimme sprechen soll."></textarea>
+        </label>
+        <label class="field">Stimmklang
+          <select name="voice_style">
+            <option value="trailer" selected>Trailer – tiefer und präsenter</option>
+            <option value="neutral">Neutral – unverändert</option>
+          </select>
+        </label>
+        <label class="field">Ziel-Länge <output id="trailerLength">60 Sek.</output>
+          <input name="target_seconds" type="range" min="15" max="240" step="15" value="60">
+        </label>
+        <label class="field">Ordner
+          <select name="folder_id" id="trailerFolder"><option value="">Ohne Ordner</option></select>
+        </label>
+        <button type="button" class="sek mini" id="newTrailerFolder">Neuen Trailer-Ordner</button>
+        <label class="field">Hintergrundmusik
+          <select id="trailerMusicSource">
+            <option value="none">Ohne Musik</option>
+            <option value="library">Aus meiner Bibliothek</option>
+            <option value="upload">Audiodatei hochladen</option>
+          </select>
+        </label>
+        <label id="trailerTrackField" class="field" hidden>Song auswählen
+          <select name="song_id" id="trailerTrack" disabled></select>
+        </label>
+        <label id="trailerUploadField" class="field" hidden>WAV, MP3 oder FLAC bis 40 MB
+          <input type="file" name="music" accept=".wav,.mp3,.flac,audio/wav,audio/mpeg,audio/flac" disabled>
+        </label>
+        <label id="trailerVolumeField" class="field" hidden>Musiklautstärke <output id="trailerVolume">18 %</output>
+          <input type="range" name="volume" min="0" max="45" value="18">
+        </label>
+        <button type="submit" class="aktion" id="renderTrailer">Ansage erstellen</button>
+        <p class="small">Die Ansage wird mit einer lokalen KI-Stimme erzeugt. Bis zu 8.000 Zeichen, die fertige Ansage darf höchstens vier Minuten lang sein.</p>
+      </form>
+      <p id="trailerStatus" role="status"></p>
+      <div id="trailerResult" hidden>
+        <audio id="trailerAudio" controls></audio>
+        <a id="trailerDownload" class="download mini" download="trailer.wav">WAV herunterladen</a>
+      </div>
+    </div>
+    <div id="imagePanel" role="tabpanel" aria-labelledby="imageTab" hidden>
+      <form id="studioImageForm" method="post">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <label class="field">Format
+            <select name="img_format">
+              <option value="cover" selected>💿 Single-/Album-Cover (1:1 · 1024×1024)</option>
+              <option value="banner">🖼️ Titelbild / Künstler-Banner (Breitbild 16:6 · 1536×576)</option>
+              <option value="landscape">🎬 YouTube / Video-Thumbnail (16:9 · 1344×768)</option>
+            </select>
+          </label>
+          <label class="field">Design- &amp; Schrift-Stil
+            <select name="design_style">
+              <option value="ai_neon_script" selected>✨ KI Neon-Handschrift &amp; Licht-Glow</option>
+              <option value="ai_pop_rainbow">🌈 Pop-Cover mit Regenbogen-Neon-Ring</option>
+              <option value="ai_cinematic_gold">🎬 Kino-Look &amp; Gold-Calligraphy</option>
+              <option value="ai_banner_promo">🖼️ Banner-Promo (Porträt links, Titel rechts)</option>
+              <option value="overlay_styled">💎 Ohne KI-Text (reines Motiv)</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">Titel im Design <input name="title" maxlength="120" placeholder="z. B. Schüchternheit im Licht"></label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <label class="field">Künstlername <span class="small">(optional)</span> <input name="artist_name" maxlength="80" placeholder="z. B. Empathic Leon"></label>
+          <label class="field">Untertitel / Datum / Web <span class="small">(optional)</span> <input name="subtitle" maxlength="100" placeholder="z. B. ab 20.01.2027 · Website"></label>
+        </div>
+        <label class="field">Bilddienst
+          <select name="provider" required></select>
+        </label>
+        <label class="field">Bildbeschreibung
+          <textarea name="description" rows="4" minlength="3" maxlength="1200" required placeholder="Beschreibe Motiv, Szene, Licht und Stimmung."></textarea>
+        </label>
+        <label class="field">Ordner
+          <select name="folder_id" id="imageFolder"><option value="">Ohne Ordner</option></select>
+        </label>
+        <button type="button" class="sek mini" id="newImageFolder">Neuen Bild-Ordner</button>
+        <label class="field">Referenzbilder <span class="small">(optional, wenn im Profil Fotos hinterlegt sind · bis 3 Bilder)</span>
+          <input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple>
+        </label>
+        <p id="studioImageCloud" class="small" hidden>OpenAI erhält die Bildbeschreibung und Referenzbilder. Es können API-Kosten entstehen.</p>
+        <button type="submit" class="aktion" id="renderStudioImage">Bild erstellen</button>
+      </form>
+      <p id="studioImageStatus" role="status"></p>
+      <div id="studioImageResult" hidden>
+        <img id="studioImagePreview" class="cover-preview" alt="Generiertes Bild">
+        <a id="studioImageDownload" class="download mini" download="bild.png">PNG herunterladen</a>
+      </div>
+    </div>
+    <div id="newsPanel" role="tabpanel" aria-labelledby="newsTab" hidden>
+      <form id="newsForm" method="post">
+        <label class="field">Deine Geschichte
+          <textarea name="story" rows="12" minlength="30" maxlength="20000" required placeholder="Schreibe hier alle Fakten, Hintergründe und die gewünschte Aussage. Die lokale KI erstellt daraus den vollständigen Beitrag."></textarea>
+        </label>
+        <button type="submit" class="aktion" id="generateNews">Beitrag mit lokaler KI erstellen</button>
+      </form>
+      <p id="newsStatus" role="status"></p>
+      <article id="newsResult" class="media-entry" hidden>
+        <h3 id="newsResultTitle"></h3><p id="newsResultExcerpt"></p>
+        <button type="button" class="sek mini" id="copyNewsContent">Beitrag kopieren</button>
+      </article>
+    </div>
+  </section>
+
+  <section class="card library-card" aria-labelledby="libHeading">
+    <h2 id="libHeading" class="col-title" tabindex="-1" data-i18n="library">Bibliothek</h2>
+    <div id="libraryTabs" role="tablist" aria-label="Mediathek" class="library-tabs">
+      <button type="button" role="tab" id="librarySongsTab" aria-controls="librarySongs" aria-selected="true">Musik</button>
+      <button type="button" role="tab" id="libraryImagesTab" aria-controls="libraryImages" aria-selected="false" tabindex="-1">Bilder</button>
+      <button type="button" role="tab" id="libraryTrailersTab" aria-controls="libraryTrailers" aria-selected="false" tabindex="-1">Trailer</button>
+      <button type="button" role="tab" id="libraryNewsTab" aria-controls="libraryNews" aria-selected="false" tabindex="-1">Beiträge</button>
+    </div>
+    <div id="librarySongs" role="tabpanel" aria-labelledby="librarySongsTab">
+      <div class="libhead">
+        <span id="libStats" class="sumhint"></span>
+        <input id="search" type="search" placeholder="Suchen" aria-label="Suchen" data-i18n-ph="search" data-i18n-aria="search">
+        <button type="button" id="onlyFav" class="sek icon" aria-pressed="false" title="Nur Favoriten zeigen" aria-label="Nur Favoriten zeigen" data-i18n-title="only_fav" data-i18n-aria="only_fav">☆</button>
+      </div>
+      <div id="folderBar" class="folderbar"></div>
+      <div id="library"></div>
+    </div>
+    <div id="libraryImages" role="tabpanel" aria-labelledby="libraryImagesTab" hidden>
+      <p id="imageLibraryStatus" class="media-library-status" role="status"></p>
+      <div id="imageLibraryList" class="media-image-grid"></div>
+    </div>
+    <div id="libraryTrailers" role="tabpanel" aria-labelledby="libraryTrailersTab" hidden>
+      <p id="trailerLibraryStatus" class="media-library-status" role="status"></p>
+      <div id="trailerLibraryList" class="media-trailer-list"></div>
+    </div>
+    <div id="libraryNews" role="tabpanel" aria-labelledby="libraryNewsTab" hidden>
+      <p id="newsLibraryStatus" class="media-library-status" role="status"></p><div id="newsLibraryList" class="media-trailer-list"></div>
+    </div>
+  </section>
+</div>
+    </div><!-- /#generatorView -->
+
+    <section id="dawView" class="daw-view" hidden aria-label="Audacity-ähnliches Vocal-Studio">
+      <div class="daw-window">
+        <!-- Menüleiste / Projekt-Header -->
+        <div class="daw-menubar">
+          <div class="daw-title-group">
+            <span class="daw-app-dot" aria-hidden="true"></span>
+            <strong id="dawProjectTitle">SAL AI Studio · Neues Vocal-Projekt</strong>
+            <div id="dawMetaBadges" class="daw-badges"></div>
+          </div>
+          <div class="daw-project-actions">
+            <span id="dawGpuBadge" class="daw-badge" title="GPU-Beschleunigung für Audio-Effekte &amp; Mastering">⚡ GPU wird geprüft …</span>
+            <select id="dawProjectSelect" class="daw-select" aria-label="Gespeicherte Studio-Projekte">
+              <option value="">Gespeicherte Projekte …</option>
+            </select>
+            <button type="button" id="dawFilesManagerBtn" class="daw-btn" title="Alle gespeicherten Projekte, Aufnahmen &amp; Analysen öffnen, umbenennen, anders abspeichern oder löschen">📁 Gespeicherte Daten</button>
+            <button type="button" id="dawSaveRecAsBtn" class="daw-btn" title="Aktuelle Aufnahme unter einem eigenen Namen abspeichern">💾 Aufnahme speichern unter …</button>
+            <button type="button" id="dawMasterToggleBtn" class="daw-btn daw-master-on" aria-pressed="true" disabled title="KI-Final-Mastering (adaptiver Master-EQ, Bus-Kompressor, Stereo-Polish, −14 LUFS & Limiter) beim Export & Demo-Teilen anwenden">🎚️ KI-Mastering: AN</button>
+            <button type="button" id="dawAnalyzeMixBtn" class="daw-btn" disabled title="Ausführliche KI-Analyse (Audio, Social-Media-Algorithmus & Lyrics)">📊 KI-Analyse</button>
+            <button type="button" id="dawHistoryBtn" class="daw-btn" title="Vergangene KI-Analysen & aktive Freigabelinks verwalten oder löschen">🗂️ Analysen &amp; Links</button>
+            <button type="button" id="dawShareDemoBtn" class="daw-btn daw-btn-accent" disabled title="Mix als Demo-Link (nur anhören, ohne Download) mit Feedback-Chat teilen">🔗 Demo teilen</button>
+            <button type="button" id="dawSaveLibBtn" class="daw-btn daw-btn-primary" disabled>In Bibliothek speichern</button>
+            <button type="button" id="dawDownloadBtn" class="daw-btn" disabled>WAV herunterladen</button>
+          </div>
+        </div>
+
+        <!-- Transport- & Werkzeuge-Leiste (Audacity-Stil) -->
+        <div class="daw-toolbar">
+          <div class="daw-transport" role="group" aria-label="Transportsteuerung">
+            <button type="button" id="dawPauseBtn" class="daw-tbtn" title="Pause" aria-label="Pause" disabled>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+            </button>
+            <button type="button" id="dawPlayBtn" class="daw-tbtn daw-tbtn-play" title="Abspielen (Leertaste)" aria-label="Abspielen" disabled>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+            </button>
+            <button type="button" id="dawStopBtn" class="daw-tbtn" title="Stopp" aria-label="Stopp" disabled>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="1.5"/></svg>
+            </button>
+            <button type="button" id="dawStartBtn" class="daw-tbtn" title="Zum Anfang springen" aria-label="Zum Anfang" disabled>
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><rect x="5" y="5" width="3" height="14"/><polygon points="19,5 9,12 19,19"/></svg>
+            </button>
+            <button type="button" id="dawEndBtn" class="daw-tbtn" title="Zum Ende springen" aria-label="Zum Ende" disabled>
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><polygon points="5,5 15,12 5,19"/><rect x="16" y="5" width="3" height="14"/></svg>
+            </button>
+            <button type="button" id="dawRecBtn" class="daw-tbtn daw-tbtn-rec" title="Eigene Stimme über Mikrofon einsingen (Song läuft normal auf Kopfhörern)" aria-label="Aufnehmen" disabled>
+              <span class="daw-rec-dot"></span>
+            </button>
+            <button type="button" id="dawLoopBtn" class="daw-tbtn" aria-pressed="false" title="Endlosschleife (Loop)" aria-label="Loop" disabled>
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+            </button>
+          </div>
+
+          <div class="daw-timecode" aria-label="Aktuelle Zeit">
+            <span id="dawTimeCur">00:00.0</span>
+            <span class="daw-time-sep">/</span>
+            <span id="dawTimeDur">00:00.0</span>
+          </div>
+
+          <div class="daw-source-bar">
+            <select id="dawSongSelect" class="daw-select" aria-label="Song aus Bibliothek wählen">
+              <option value="">Song aus Bibliothek wählen …</option>
+            </select>
+            <label class="daw-btn daw-upload-btn" title="Eigene Audiodatei (WAV, MP3, FLAC, OGG, M4A) laden">
+              <input type="file" id="dawFileInput" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg" hidden>
+              ↑ Audio hochladen
+            </label>
+            <button type="button" id="dawSeparateBtn" class="daw-btn daw-btn-accent">Spuren zerlegen</button>
+          </div>
+        </div>
+
+        <!-- Zweite Werkzeugleiste: Zoom, Audio-Einrichtung, Pegelmeter -->
+        <div class="daw-subbar">
+          <div class="daw-zoom-group" role="group" aria-label="Zoom">
+            <button type="button" id="dawZoomInBtn" class="daw-sbtn" title="Hineinzoomen">🔍+</button>
+            <button type="button" id="dawZoomOutBtn" class="daw-sbtn" title="Herauszoomen">🔍−</button>
+            <button type="button" id="dawZoomFitBtn" class="daw-sbtn" title="Gesamten Song einpassen">⤢ Einpassen</button>
+          </div>
+
+          <div class="daw-audio-setup">
+            <label class="daw-mic-picker" title="Mikrofon auswählen">
+              <span>🎙️</span>
+              <select id="dawMicSelect" aria-label="Mikrofon-Eingang">
+                <option value="">Standard-Mikrofon</option>
+              </select>
+            </label>
+            <label class="daw-latency-box" title="Aufnahme-Latenz ausgleichen (ms)">
+              <span>Latenz:</span>
+              <input id="dawOffsetMs" type="number" min="-500" max="500" step="5" value="0">
+              <span>ms</span>
+            </label>
+            <button type="button" id="dawAutoSyncBtn" class="daw-sbtn daw-sbtn-ai" title="Eigene Stimme per KI exakt auf den Song-Takt ausrichten" disabled>⏱️ KI-Timing-Sync</button>
+          </div>
+
+          <div class="daw-meters">
+            <div class="daw-meter-row" title="Mikrofon-Aufnahmepegel">
+              <span class="daw-meter-ico">🎙️</span>
+              <div class="daw-meter-bar">
+                <div id="dawMicMeterFill" class="daw-meter-fill"></div>
+                <div class="daw-meter-scale"><span>-54</span><span>-42</span><span>-30</span><span>-18</span><span>-12</span><span>-6</span><span>0</span></div>
+              </div>
+            </div>
+            <div class="daw-meter-row" title="Wiedergabe-Ausgangspegel">
+              <span class="daw-meter-ico">🔊</span>
+              <div class="daw-meter-bar">
+                <div id="dawOutMeterFill" class="daw-meter-fill out"></div>
+                <div class="daw-meter-scale"><span>-54</span><span>-42</span><span>-30</span><span>-18</span><span>-12</span><span>-6</span><span>0</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="daw-quick-fx">
+            <span id="dawModelStatus" class="daw-model-pill" title="Aktives KI-Trennmodell">KI-Modelle …</span>
+            <button type="button" id="dawInstallModelsBtn" class="daw-sbtn" hidden>⬇ KI-Modelle laden</button>
+            <button type="button" id="dawReseparateBtn" class="daw-sbtn daw-sbtn-ai" hidden title="Aktuellen Song mit dem KI-Trennmodell erneut sauber trennen (Aufnahmen bleiben erhalten)">🔄 Mit KI neu trennen</button>
+            <button type="button" id="dawQuickAiFxBtn" class="daw-sbtn daw-sbtn-ai" disabled>✨ KI-Vocal-Effekte</button>
+            <button type="button" id="dawQuickAiMixBtn" class="daw-sbtn daw-sbtn-ai" disabled>🎛️ KI-Empfehlung</button>
+          </div>
+        </div>
+
+        <!-- Statusleiste -->
+        <div id="dawStatusBar" class="daw-status-bar" role="status" aria-live="polite">
+          Wähle oben einen Song aus deiner Bibliothek oder lade eine Audiodatei hoch und klicke auf „Spuren zerlegen“.
+        </div>
+
+        <!-- Live-Fortschritts- & Aktivitätsanzeige -->
+        <div id="dawBusyBar" class="daw-busy-bar" hidden aria-live="polite">
+          <div class="daw-busy-top">
+            <span class="daw-spinner" aria-hidden="true"></span>
+            <strong id="dawBusyText">Arbeite …</strong>
+            <span id="dawBusyTimer" class="daw-busy-timer">0:00</span>
+          </div>
+          <div class="daw-busy-track"><div class="daw-busy-fill"></div></div>
+        </div>
+
+        <!-- Live Karaoke / Lyrics Teleprompter beim Einsingen -->
+        <div id="dawLyricsBar" class="daw-lyrics-bar">
+          <div class="daw-lyrics-head">
+            <strong>🎤 Lyrics-Teleprompter (zum Mitsingen)</strong>
+            <span id="dawLyricsSource" class="daw-lyrics-src"></span>
+            <div class="daw-lyrics-actions">
+              <button type="button" id="dawDetectLyricsBtn" class="daw-sbtn daw-sbtn-ai" disabled>✨ Lyrics mit KI erkennen</button>
+              <button type="button" id="dawEditLyricsBtn" class="daw-sbtn" disabled>Text bearbeiten</button>
+            </div>
+          </div>
+          <div id="dawLyricsStage" class="daw-lyrics-stage">
+            <div id="dawLyricsPrev" class="daw-lyr-line prev"></div>
+            <div id="dawLyricsCur" class="daw-lyr-line cur">Song zerlegen oder auf „✨ Lyrics mit KI erkennen“ klicken — der Text läuft beim Einsingen live mit.</div>
+            <div id="dawLyricsNext" class="daw-lyr-line next"></div>
+          </div>
+          <div id="dawLyricsEditorWrap" class="daw-lyrics-editor" hidden>
+            <textarea id="dawLyricsTextarea" rows="5" placeholder="Eine Zeile pro Gesangszeile eingeben …"></textarea>
+            <div class="daw-lyrics-ed-btns">
+              <button type="button" id="dawSaveLyricsBtn" class="daw-btn daw-btn-primary">Lyrics übernehmen</button>
+              <button type="button" id="dawCancelLyricsBtn" class="daw-btn">Abbrechen</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- KI-Lücken & Chorus-Übergänge (für Spur 2 Overdub) -->
+        <div id="dawGapsBar" class="daw-gaps-bar" hidden>
+          <div class="daw-gaps-head">
+            <strong>⚠️ KI hat Abbrüche / schnelle Chorus-Übergänge erkannt — klicke eine Stelle an, um sie mit 3 s Vorlauf auf Spur 2 einzusingen:</strong>
+          </div>
+          <div id="dawGapsList" class="daw-gaps-list"></div>
+        </div>
+
+        <!-- Audacity Mehrspur-Bereich -->
+        <div class="daw-workspace" id="dawWorkspace">
+          <div class="daw-ruler-row">
+            <div class="daw-ruler-corner">Spuren</div>
+            <div class="daw-ruler-scroll" id="dawRulerScroll">
+              <canvas id="dawRulerCanvas" class="daw-ruler-canvas" height="26"></canvas>
+            </div>
+          </div>
+
+          <div class="daw-tracks-scroll" id="dawTracksScroll">
+            <div class="daw-tracks-inner" id="dawTracksInner">
+              <!-- Spur 1: Eigene Aufnahme (Audio 1) -->
+              <div class="daw-track" data-track="userVocal">
+                <div class="daw-track-head">
+                  <div class="daw-track-top">
+                    <span class="daw-track-name">Audio 1 · Meine Stimme</span>
+                    <button type="button" id="dawClearRecBtn" class="daw-track-x" title="Aufnahme Spur 1 verwerfen" hidden>✕</button>
+                  </div>
+                  <div class="daw-track-btns">
+                    <button type="button" class="daw-pill daw-arm-btn active" id="dawArm1Btn" data-arm-track="1" aria-pressed="true" title="Auf Spur 1 aufnehmen">● Rec 1</button>
+                    <button type="button" class="daw-pill" data-mute="userVocal" aria-pressed="false">Mute</button>
+                    <button type="button" class="daw-pill" data-solo="userVocal" aria-pressed="false">Solo</button>
+                  </div>
+                  <button type="button" id="dawOpenFxPanelBtn" class="daw-eff-btn" disabled>✨ KI-Effekte</button>
+                  <button type="button" id="dawUserChorusOnlyBtn" class="daw-pill" aria-pressed="false" title="Blendet deine Stimme in den Versen leiser und im Chorus automatisch lauter ein" style="margin-top:4px">🎵 Nur im Chorus laut</button>
+                  <div class="daw-ab-row" id="dawAbRow" hidden>
+                    <button type="button" id="dawAbFxBtn" class="daw-ab active">KI-FX</button>
+                    <button type="button" id="dawAbRawBtn" class="daw-ab">Original</button>
+                  </div>
+                  <div class="daw-fader-row">
+                    <span class="daw-fader-lbl">−</span>
+                    <input type="range" class="daw-gain" data-gain="userVocal" min="0" max="150" value="100" aria-label="Lautstärke Meine Stimme">
+                    <span class="daw-fader-lbl">+</span>
+                    <output class="daw-fader-val" data-gain-val="userVocal">100%</output>
+                  </div>
+                  <div class="daw-fader-row pan">
+                    <span class="daw-fader-lbl">L</span>
+                    <input type="range" class="daw-pan" data-pan="userVocal" min="-100" max="100" value="0" aria-label="Panorama Meine Stimme">
+                    <span class="daw-fader-lbl">R</span>
+                  </div>
+                </div>
+                <div class="daw-track-lane">
+                  <div class="daw-clip-header" id="dawUserClipHeader">Audio 1.1 · Bereit zur Mikrofon-Aufnahme (● drücken — Song läuft normal auf Kopfhörern)</div>
+                  <div class="daw-wave-wrap">
+                    <canvas id="dawWaveUser" class="daw-wave-canvas" height="112"></canvas>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Spur 2: Chorus / 2. Gesangsspur (Overdub / Punch-In) -->
+              <div class="daw-track" data-track="userVocal2">
+                <div class="daw-track-head">
+                  <div class="daw-track-top">
+                    <span class="daw-track-name">Audio 2 · Chorus / 2. Spur</span>
+                    <button type="button" id="dawClearRec2Btn" class="daw-track-x" title="Aufnahme Spur 2 verwerfen" hidden>✕</button>
+                  </div>
+                  <div class="daw-track-btns">
+                    <button type="button" class="daw-pill daw-arm-btn" id="dawArm2Btn" data-arm-track="2" aria-pressed="false" title="Auf Spur 2 (Chorus/Overdub) aufnehmen">● Rec 2</button>
+                    <button type="button" class="daw-pill" data-mute="userVocal2" aria-pressed="false">Mute</button>
+                    <button type="button" class="daw-pill" data-solo="userVocal2" aria-pressed="false">Solo</button>
+                  </div>
+                  <div class="daw-ab-row" id="dawAb2Row" hidden>
+                    <button type="button" id="dawAb2FxBtn" class="daw-ab active">KI-FX</button>
+                    <button type="button" id="dawAb2RawBtn" class="daw-ab">Original</button>
+                  </div>
+                  <select id="dawChorusMode" class="daw-chorus-mode" title="Wie sollen Spur 1 und Spur 2 zusammenklingen?">
+                    <option value="fuse" selected>✨ Fusionieren (Füllig)</option>
+                    <option value="replace">🔄 Ersetzen (Spur 1 aus)</option>
+                  </select>
+                  <div class="daw-fader-row">
+                    <span class="daw-fader-lbl">−</span>
+                    <input type="range" class="daw-gain" data-gain="userVocal2" min="0" max="150" value="100" aria-label="Lautstärke Chorus / 2. Spur">
+                    <span class="daw-fader-lbl">+</span>
+                    <output class="daw-fader-val" data-gain-val="userVocal2">100%</output>
+                  </div>
+                  <div class="daw-fader-row pan">
+                    <span class="daw-fader-lbl">L</span>
+                    <input type="range" class="daw-pan" data-pan="userVocal2" min="-100" max="100" value="0" aria-label="Panorama Chorus / 2. Spur">
+                    <span class="daw-fader-lbl">R</span>
+                  </div>
+                </div>
+                <div class="daw-track-lane">
+                  <div class="daw-clip-header" id="dawUser2ClipHeader">Audio 2.1 · 2. Spur für schnelle Chorus-Übergänge &amp; Overdubs (Spur 1 läuft beim Einsingen mit!)</div>
+                  <div class="daw-wave-wrap">
+                    <canvas id="dawWaveUser2" class="daw-wave-canvas" height="112"></canvas>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Spur 2: Original-Vocals -->
+              <div class="daw-track" data-track="origVocals">
+                <div class="daw-track-head">
+                  <div class="daw-track-top">
+                    <span class="daw-track-name" id="dawOrigVoxName">Original-Vocals</span>
+                    <span class="daw-ai-dot" id="dawAiRecBadge" title="KI-Empfehlung verfügbar" hidden>KI</span>
+                  </div>
+                  <div class="daw-track-btns">
+                    <button type="button" class="daw-pill" data-mute="origVocals" aria-pressed="false">Mute</button>
+                    <button type="button" class="daw-pill" data-solo="origVocals" aria-pressed="false">Solo</button>
+                  </div>
+                  <button type="button" id="dawOrigChorusOnlyBtn" class="daw-pill" aria-pressed="false" title="Original-Vocals in den Versen ausblenden und nur im Chorus automatisch lauter einblenden" style="margin-top:4px">🎵 Nur im Chorus laut</button>
+                  <div class="daw-fader-row daw-fader-ai-wrap">
+                    <span class="daw-fader-lbl">−</span>
+                    <div class="daw-slider-stack">
+                      <input type="range" class="daw-gain" data-gain="origVocals" min="0" max="150" value="100" aria-label="Lautstärke Original-Vocals">
+                      <span id="dawAiSliderMarker" class="daw-ai-marker" title="KI-Empfehlung" hidden></span>
+                    </div>
+                    <span class="daw-fader-lbl">+</span>
+                    <output class="daw-fader-val" data-gain-val="origVocals">100%</output>
+                  </div>
+                  <div class="daw-fader-row pan">
+                    <span class="daw-fader-lbl">L</span>
+                    <input type="range" class="daw-pan" data-pan="origVocals" min="-100" max="100" value="0" aria-label="Panorama Original-Vocals">
+                    <span class="daw-fader-lbl">R</span>
+                  </div>
+                  <button type="button" id="dawApplyRecInlineBtn" class="daw-mini-ai-btn" hidden>KI-Wert anwenden</button>
+                </div>
+                <div class="daw-track-lane">
+                  <div class="daw-clip-header" id="dawOrigVoxClipHeader">Vocals.1 · Original-Gesangsspur (läuft beim Einsingen normal mit)</div>
+                  <div class="daw-wave-wrap">
+                    <canvas id="dawWaveOrigVox" class="daw-wave-canvas" height="112"></canvas>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Spur 3: Instrumental -->
+              <div class="daw-track" data-track="instrumental">
+                <div class="daw-track-head">
+                  <div class="daw-track-top">
+                    <span class="daw-track-name" id="dawInstName">Instrumental</span>
+                  </div>
+                  <div class="daw-track-btns">
+                    <button type="button" class="daw-pill" data-mute="instrumental" aria-pressed="false">Mute</button>
+                    <button type="button" class="daw-pill" data-solo="instrumental" aria-pressed="false">Solo</button>
+                  </div>
+                  <div class="daw-fader-row">
+                    <span class="daw-fader-lbl">−</span>
+                    <input type="range" class="daw-gain" data-gain="instrumental" min="0" max="150" value="100" aria-label="Lautstärke Instrumental">
+                    <span class="daw-fader-lbl">+</span>
+                    <output class="daw-fader-val" data-gain-val="instrumental">100%</output>
+                  </div>
+                  <div class="daw-fader-row pan">
+                    <span class="daw-fader-lbl">L</span>
+                    <input type="range" class="daw-pan" data-pan="instrumental" min="-100" max="100" value="0" aria-label="Panorama Instrumental">
+                    <span class="daw-fader-lbl">R</span>
+                  </div>
+                </div>
+                <div class="daw-track-lane">
+                  <div class="daw-clip-header" id="dawInstClipHeader">Instrumental.1 · Musik &amp; Beat ohne Gesang</div>
+                  <div class="daw-wave-wrap">
+                    <canvas id="dawWaveInst" class="daw-wave-canvas" height="112"></canvas>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Durchgehender Playhead -->
+              <div id="dawPlayhead" class="daw-playhead" hidden></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Untere KI-Assistenz-Leiste: KI-Vocal-Effekte + KI-Mix-Empfehlung -->
+        <div class="daw-ai-grid">
+          <section class="daw-ai-card" id="dawFxCard">
+            <div class="daw-ai-card-head">
+              <div>
+                <h3>✨ KI-Vocal-Überarbeitung (passend zum Song)</h3>
+                <p id="dawFxSummary" class="daw-ai-desc">Nimm zuerst deine Stimme auf — danach passt die KI Auto-Tune, Tempo-Echo, Hall, EQ &amp; Kompressor automatisch an Tonart und Tempo des Songs an.</p>
+              </div>
+              <button type="button" id="dawRunAutoFxBtn" class="daw-btn daw-btn-accent" disabled>✨ KI-Automatik anwenden</button>
+            </div>
+            <details class="daw-fx-details" id="dawFxDetails">
+              <summary>Effekt-Parameter manuell feinjustieren (Auto-Tune, Echo, Hall, EQ)</summary>
+              <div class="daw-fx-controls">
+                <label>Auto-Tune Stärke <output id="fxAtVal">65 %</output>
+                  <input type="range" id="fxAutotune" min="0" max="100" value="65">
+                </label>
+                <label>Tonart (Grundton)
+                  <select id="fxKeyRoot">
+                    <option value="0">C</option><option value="1">C#</option><option value="2">D</option><option value="3">D#</option>
+                    <option value="4">E</option><option value="5">F</option><option value="6">F#</option><option value="7">G</option>
+                    <option value="8">G#</option><option value="9">A</option><option value="10">A#</option><option value="11">B</option>
+                  </select>
+                </label>
+                <label>Skala
+                  <select id="fxKeyMode">
+                    <option value="major">Dur (Major)</option>
+                    <option value="minor">Moll (Minor)</option>
+                  </select>
+                </label>
+                <label>Echo / Delay Mix <output id="fxEchoVal">16 %</output>
+                  <input type="range" id="fxEchoMix" min="0" max="55" value="16">
+                </label>
+                <label>Echo-Zeit (ms) <output id="fxDelayVal">250 ms</output>
+                  <input type="range" id="fxDelayMs" min="80" max="750" step="5" value="250">
+                </label>
+                <label>Hall / Reverb Mix <output id="fxRevVal">22 %</output>
+                  <input type="range" id="fxReverbMix" min="0" max="55" value="22">
+                </label>
+                <label>Hall-Länge (Sek.) <output id="fxRevDecVal">1.5 s</output>
+                  <input type="range" id="fxReverbDecay" min="0.4" max="3.2" step="0.1" value="1.5">
+                </label>
+                <label>Präsenz-EQ (3,2 kHz) <output id="fxEqVal">+2.5 dB</output>
+                  <input type="range" id="fxEqPres" min="-3" max="6" step="0.5" value="2.5">
+                </label>
+                <label>Air / Glanz (10,8 kHz) <output id="fxAirVal">+2.0 dB</output>
+                  <input type="range" id="fxEqAir" min="-2" max="6" step="0.5" value="2.0">
+                </label>
+                <label>Anti-Mulm (290 Hz Cut) <output id="fxMudVal">-2.0 dB</output>
+                  <input type="range" id="fxMudCut" min="0" max="6" step="0.5" value="2.0">
+                </label>
+                <label>Noise-Gate (Rauschfilter) <output id="fxGateVal">35 %</output>
+                  <input type="range" id="fxNoiseGate" min="0" max="100" step="1" value="35">
+                </label>
+                <label>Vocal-Rider (Lautheit) <output id="fxRiderVal">55 %</output>
+                  <input type="range" id="fxVocalRider" min="0" max="100" step="1" value="55">
+                </label>
+                <label>De-Esser (S-Laute) <output id="fxDeessVal">42 %</output>
+                  <input type="range" id="fxDeesser" min="0" max="100" step="1" value="42">
+                </label>
+                <label>Analog-Wärme (Sättigung) <output id="fxWarmthVal">30 %</output>
+                  <input type="range" id="fxWarmth" min="0" max="100" step="1" value="30">
+                </label>
+                <label>Stereo-Doubler (Breite) <output id="fxDoublerVal">28 %</output>
+                  <input type="range" id="fxDoubler" min="0" max="100" step="1" value="28">
+                </label>
+                <label>Sidechain-Hall/Echo <output id="fxSidechainVal">55 %</output>
+                  <input type="range" id="fxSidechain" min="0" max="100" step="1" value="55">
+                </label>
+                <label class="daw-fx-check">
+                  <input type="checkbox" id="fxAutoSync" checked>
+                  <span>⏱️ KI-Timing-Sync (Latenz/Nachhängen automatisch angleichen)</span>
+                </label>
+              </div>
+              <button type="button" id="dawRunCustomFxBtn" class="daw-btn" disabled>Mit eigenen Werten neu berechnen</button>
+            </details>
+          </section>
+
+          <section class="daw-ai-card" id="dawMixCard">
+            <div class="daw-ai-card-head">
+              <div>
+                <h3 id="dawMixHeadline">🎛️ KI-Empfehlung für Original-Vocal-Spur</h3>
+                <p id="dawMixReason" class="daw-ai-desc">Nach der Trennung und Aufnahme analysiert die KI deine Stimme im Vergleich zur Original-Gesangsspur und empfiehlt dir den idealen Pegel zum Herunterdrehen.</p>
+              </div>
+              <button type="button" id="dawApplyMixRecBtn" class="daw-btn daw-btn-primary" disabled>KI-Empfehlung anwenden</button>
+            </div>
+            <div id="dawMixPresets" class="daw-preset-row"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section id="videoView" class="vs-view" hidden aria-label="SAL AI Video Studio">
+      <div class="vs-shell">
+        <header class="vs-top">
+          <div class="vs-top-title">
+            <span class="sal-mark vs-mark" aria-hidden="true">S</span>
+            <div>
+              <h2>SAL AI Video Studio</h2>
+              <p class="small">Lokaler KI-Videogenerator, Vegas-ähnlicher Mehrspur-Editor, Musikvideo-Storyboard &amp; RTX-3080-Ressourcenmanager</p>
+            </div>
+          </div>
+          <div class="vs-live-strip" id="vsLiveStrip" title="Live GPU/VRAM/RAM/SSD Monitor">
+            <span id="vsStripGpu">GPU: …</span>
+            <span id="vsStripVram">VRAM: …</span>
+            <span id="vsStripRam">RAM: …</span>
+            <span id="vsStripJob" class="vs-strip-job">Bereit</span>
+          </div>
+        </header>
+
+        <nav class="vs-tabs" id="vsTabs" role="tablist" aria-label="Video Studio Bereiche">
+          <button type="button" class="vs-tab active" data-vs-tab="editor">🎬 Video Editor</button>
+          <button type="button" class="vs-tab" data-vs-tab="videogen">🎥 KI Video Generator</button>
+          <button type="button" class="vs-tab" data-vs-tab="imagegen">🖼️ KI Bild Generator</button>
+          <button type="button" class="vs-tab" data-vs-tab="musicvideo">🎵 Musikvideo Generator</button>
+          <button type="button" class="vs-tab" data-vs-tab="storyboard">🎞️ Storyboard</button>
+          <button type="button" class="vs-tab" data-vs-tab="media">📁 Medienbibliothek</button>
+          <button type="button" class="vs-tab" data-vs-tab="queue">⚙️ Render-Warteschlange</button>
+          <button type="button" class="vs-tab" data-vs-tab="models">🧠 KI-Modellverwaltung</button>
+          <button type="button" class="vs-tab" data-vs-tab="resources">📊 Ressourcenverwaltung</button>
+          <button type="button" class="vs-tab" data-vs-tab="settings">🛠️ Einstellungen</button>
+        </nav>
+
+        <div id="vsStatusBar" class="daw-status-bar" role="status" aria-live="polite">
+          Video Studio bereit — wähle ein Projekt, starte den Musikvideo-Generator oder installiere Wan 2.1 1.3B in der KI-Modellverwaltung.
+        </div>
+
+        <!-- 1. VIDEO EDITOR (Vegas Pro Style Multi-Track) -->
+        <div class="vs-panel" data-vs-panel="editor">
+          <div class="vs-ed-bar">
+            <select id="vsEdProjectSelect" class="daw-select"><option value="">Projekt wählen …</option></select>
+            <button type="button" id="vsEdNewProjBtn" class="daw-btn">＋ Neues Projekt</button>
+            <button type="button" id="vsEdUndoBtn" class="daw-btn" title="Rückgängig">↶</button>
+            <button type="button" id="vsEdRedoBtn" class="daw-btn" title="Wiederholen">↷</button>
+            <button type="button" id="vsEdAddTextBtn" class="daw-btn">＋ Text / Untertitel</button>
+            <div class="vs-ed-export">
+              <select id="vsExportFmt" class="daw-select" style="min-width:80px"><option value="mp4">MP4</option><option value="webm">WebM</option></select>
+              <select id="vsExportRes" class="daw-select" style="min-width:85px"><option value="480p">480p</option><option value="720p" selected>720p</option><option value="1080p">1080p</option><option value="1440p">1440p</option><option value="4k">4K</option></select>
+              <select id="vsExportFps" class="daw-select" style="min-width:75px"><option value="24">24 FPS</option><option value="25">25 FPS</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select>
+              <select id="vsExportCodec" class="daw-select" style="min-width:110px"><option value="auto">Auto (NVENC/x264)</option><option value="h264">H.264</option><option value="h265">H.265</option><option value="h264_nvenc">H.264 NVENC</option><option value="hevc_nvenc">HEVC NVENC</option></select>
+              <button type="button" id="vsEdRenderBtn" class="daw-btn daw-btn-accent">🚀 Export / Rendern</button>
+            </div>
+          </div>
+
+          <div class="vs-ed-stage">
+            <div class="vs-ed-media-bin">
+              <h4>Medien (Klick = in Timeline)</h4>
+              <div id="vsEdMediaList" class="vs-mini-media"></div>
+            </div>
+            <div class="vs-ed-preview-box">
+              <div class="vs-preview-wrap">
+                <video id="vsPreviewVideo" class="vs-preview-video" playsinline></video>
+                <img id="vsPreviewImg" class="vs-preview-video" hidden alt="">
+                <div id="vsPreviewTextOverlay" class="vs-preview-text"></div>
+              </div>
+              <div class="vs-preview-controls">
+                <button type="button" id="vsEdPlayBtn" class="daw-tbtn daw-tbtn-play">▶</button>
+                <button type="button" id="vsEdStopBtn" class="daw-tbtn">■</button>
+                <span id="vsEdTimecode" class="daw-timecode">00:00.0</span>
+                <button type="button" id="vsEdZoomIn" class="daw-sbtn">🔍+</button>
+                <button type="button" id="vsEdZoomOut" class="daw-sbtn">🔍−</button>
+                <button type="button" id="vsEdFullscreenBtn" class="daw-sbtn">⛶ Vollbild</button>
+              </div>
+            </div>
+            <div class="vs-ed-inspector" id="vsEdInspector">
+              <h4>Clip-Inspektor</h4>
+              <p class="small" id="vsInspHint">Wähle einen Clip in der Timeline aus, um Kürzen, Geschwindigkeit, Farbe, Lautstärke oder Text zu bearbeiten.</p>
+              <div id="vsInspFields" hidden>
+                <label class="field">Start (Sek.) <input type="number" id="vsClipStart" step="0.1" min="0"></label>
+                <label class="field">Dauer (Sek.) <input type="number" id="vsClipDur" step="0.1" min="0.2"></label>
+                <label class="field">Geschwindigkeit (Zeitlupe/Zeitraffer) <input type="range" id="vsClipSpeed" min="0.25" max="2.5" step="0.05" value="1"></label>
+                <label class="field">Transparenz / Deckkraft <input type="range" id="vsClipOpacity" min="0.1" max="1" step="0.05" value="1"></label>
+                <label class="field">Lautstärke <input type="range" id="vsClipVol" min="0" max="1.5" step="0.05" value="1"></label>
+                <label class="field">Helligkeit <input type="range" id="vsClipBright" min="-0.4" max="0.4" step="0.05" value="0"></label>
+                <label class="field">Kontrast <input type="range" id="vsClipContrast" min="0.6" max="1.6" step="0.05" value="1"></label>
+                <label class="field">Sättigung <input type="range" id="vsClipSat" min="0" max="2" step="0.05" value="1"></label>
+                <label class="field" id="vsClipTextWrap" hidden>Text / Untertitel <input type="text" id="vsClipText" maxlength="120"></label>
+                <div class="vs-insp-btns">
+                  <button type="button" id="vsClipSplitBtn" class="daw-sbtn">✂️ Teilen</button>
+                  <button type="button" id="vsClipCopyBtn" class="daw-sbtn">📋 Kopieren</button>
+                  <button type="button" id="vsClipDelBtn" class="daw-sbtn danger">🗑️ Löschen</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="vs-timeline-wrap">
+            <div id="vsTimelineTracks" class="vs-timeline-tracks"></div>
+          </div>
+        </div>
+
+        <!-- 2. KI VIDEO GENERATOR -->
+        <div class="vs-panel" data-vs-panel="videogen" hidden>
+          <form id="vsVideoGenForm" class="card vs-form-grid">
+            <div class="vs-form-col">
+              <h3>🎥 KI Video Generator</h3>
+              <label class="field">KI-Modell
+                <select id="vsVgModel" name="model_id"></select>
+              </label>
+              <p id="vsVgModelNote" class="small"></p>
+              <label class="field">Generierungsart
+                <select id="vsVgMode" name="mode">
+                  <option value="t2v">Text-to-Video</option>
+                  <option value="i2v">Image-to-Video</option>
+                  <option value="v2v">Video-to-Video</option>
+                  <option value="start_end">Startbild &amp; Endbild</option>
+                  <option value="animate">Bildanimation</option>
+                  <option value="extend">Videoverlängerung</option>
+                </select>
+              </label>
+              <label class="field">Titel (optional) <input name="title" placeholder="z. B. Neon Nachtfahrt"></label>
+              <label class="field">Prompt <textarea name="prompt" rows="4" required placeholder="Beschreibe Szene, Motiv, Licht, Stimmung und Bewegung …"></textarea></label>
+              <label class="field">Negative Prompt <input name="negative_prompt" value="blurry, distorted, watermark, text, low quality, artifacts"></label>
+              <label class="field">Startbild / Referenz (aus Medienbibliothek, optional)
+                <select id="vsVgInitMedia" name="init_media_id"><option value="">Kein Referenzbild</option></select>
+              </label>
+            </div>
+            <div class="vs-form-col">
+              <h3>Parameter &amp; RTX-3080-Speicherprofil</h3>
+              <div class="grid">
+                <label class="field">Seitenverhältnis
+                  <select id="vsVgAspect" name="aspect_ratio"><option value="16:9">16:9 (Querformat)</option><option value="9:16">9:16 (TikTok/Reels)</option><option value="1:1">1:1 (Quadrat)</option></select>
+                </label>
+                <label class="field">Auflösung
+                  <select id="vsVgRes"></select>
+                </label>
+                <label class="field">FPS
+                  <select id="vsVgFps" name="fps"><option value="16">16 FPS</option><option value="24">24 FPS</option></select>
+                </label>
+                <label class="field">Frames <input type="number" id="vsVgFrames" name="num_frames" min="17" max="81" step="4" value="49"></label>
+                <label class="field">Schritte <input type="number" name="steps" min="10" max="60" value="30"></label>
+                <label class="field">Guidance Scale <input type="number" name="guidance_scale" step="0.5" min="1" max="15" value="5.0"></label>
+                <label class="field">Seed (−1 = zufällig) <input type="number" name="seed" value="-1"></label>
+                <label class="field">Kamerabewegung
+                  <select name="camera_motion">
+                    <option value="">Automatisch</option>
+                    <option value="Slow cinematic push-in">Langsamer Zoom-In</option>
+                    <option value="Smooth tracking dolly shot">Sanfte Kamerafahrt (Dolly)</option>
+                    <option value="Dynamic orbit around subject">Orbit-Fahrt</option>
+                    <option value="Aerial drone pan">Drohnen-Schwenk</option>
+                    <option value="Static tripod shot">Feste Kamera</option>
+                  </select>
+                </label>
+              </div>
+              <label class="field">Speicherprofil (RTX 3080 10 GB)
+                <select name="memory_profile">
+                  <option value="auto">Automatisch (empfohlen)</option>
+                  <option value="low_vram">Low VRAM (Group Block Offload)</option>
+                  <option value="ssd_offload">SSD Offload (NVMe offload_to_disk_path)</option>
+                  <option value="ultra_low_vram">Ultra Low VRAM (Sequential CPU)</option>
+                  <option value="balanced">Balanced (Model CPU Offload)</option>
+                  <option value="performance">Performance (VRAM)</option>
+                </select>
+              </label>
+              <button type="submit" class="aktion" style="width:100%;margin-top:8px">🎥 Video in Warteschlange starten</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 3. KI BILD GENERATOR -->
+        <div class="vs-panel" data-vs-panel="imagegen" hidden>
+          <form id="vsImgGenForm" class="card vs-form-grid">
+            <div class="vs-form-col">
+              <h3>🖼️ KI Bild Generator (lokal · SDXL)</h3>
+              <p class="small">Erzeugte Bilder landen direkt in der Video-Medienbibliothek (für Image-to-Video, Charakter-Referenzen &amp; Video Editor).</p>
+              <label class="field">Titel <input name="title" placeholder="z. B. Charakter-Referenz"></label>
+              <label class="field">Prompt <textarea name="prompt" rows="4" required placeholder="Beschreibe Bildmotiv, Stil, Licht und Details …"></textarea></label>
+              <label class="field">Negative Prompt <input name="negative_prompt" value="blurry, lowres, text, watermark, deformed"></label>
+            </div>
+            <div class="vs-form-col">
+              <div class="grid">
+                <label class="field">Breite <input type="number" name="width" value="1024" step="64" min="512" max="1536"></label>
+                <label class="field">Höhe <input type="number" name="height" value="1024" step="64" min="512" max="1536"></label>
+                <label class="field">Schritte <input type="number" name="steps" value="28" min="10" max="60"></label>
+                <label class="field">Guidance <input type="number" name="guidance_scale" value="7.0" step="0.5"></label>
+                <label class="field">Seed <input type="number" name="seed" value="-1"></label>
+                <label class="field">Speicherprofil
+                  <select name="memory_profile"><option value="auto">Automatisch</option><option value="balanced">Balanced</option><option value="low_vram">Low VRAM</option><option value="ssd_offload">SSD Offload</option></select>
+                </label>
+              </div>
+              <button type="submit" class="aktion" style="width:100%;margin-top:10px">🖼️ Bild generieren</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 4. AUTOMATISCHER MUSIKVIDEO GENERATOR -->
+        <div class="vs-panel" data-vs-panel="musicvideo" hidden>
+          <form id="vsMusicVideoForm" class="card vs-form-grid">
+            <div class="vs-form-col">
+              <h3>🎵 Automatischer Musikvideo Generator</h3>
+              <p class="small">Wähle einen fertigen Song aus deiner SAL AI Musikbibliothek. Die KI analysiert Tempo, Songstruktur &amp; Text und erstellt ein beat-synchrones Storyboard aus kurzen, unabhängig generierbaren Szenen.</p>
+              <label class="field">Song aus deiner Musikbibliothek
+                <select id="vsMvSongSelect" name="song_id" required><option value="">Songs werden geladen …</option></select>
+              </label>
+              <label class="field">Projekttitel (optional) <input name="title" placeholder="Wird sonst vom Song übernommen"></label>
+              <label class="field">Musikvideo-Stil
+                <select id="vsMvStyle" name="style">
+                  <option>Cinematic</option><option>Realistisch</option><option>Anime</option><option>Animation</option>
+                  <option>Emotional</option><option>Pop</option><option>Dance</option><option>Schlager</option>
+                  <option>Abstrakt</option><option>Natur</option><option>Konzert</option><option>Lyrics Video</option>
+                </select>
+              </label>
+            </div>
+            <div class="vs-form-col">
+              <div class="grid">
+                <label class="field">Seitenverhältnis
+                  <select name="aspect_ratio"><option value="16:9">16:9 (YouTube)</option><option value="9:16">9:16 (TikTok / Reels)</option><option value="1:1">1:1 (Feed)</option></select>
+                </label>
+                <label class="field">Szenenlänge (Sek.) <input type="number" name="scene_length_sec" value="5" min="3.5" max="7" step="0.5"></label>
+                <label class="field">Video-KI-Modell
+                  <select id="vsMvModel" name="model_id"><option value="wan21-t2v-1.3b">Wan 2.1 T2V 1.3B</option><option value="wan21-vace-1.3b">Wan 2.1 VACE 1.3B</option><option value="ltx-video">LTX-Video</option><option value="wan22-ti2v-5b">Wan 2.2 TI2V 5B</option></select>
+                </label>
+              </div>
+              <label class="field">Einheitliche Charakterbeschreibung (optional) <input name="character_desc" placeholder="z. B. junge Sängerin im dunklen Mantel mit Neon-Lichtern"></label>
+              <label class="field">Farbpalette (optional) <input name="color_palette" placeholder="z. B. tiefes Mitternachtsblau, warmes Gold, Cyan"></label>
+              <button type="submit" class="aktion" style="width:100%;margin-top:8px">🎞️ Storyboard aus Song erstellen</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 5. STORYBOARD -->
+        <div class="vs-panel" data-vs-panel="storyboard" hidden>
+          <div class="vs-ed-bar">
+            <select id="vsSbProjectSelect" class="daw-select"><option value="">Musikvideo-Projekt wählen …</option></select>
+            <button type="button" id="vsSbGenAllBtn" class="daw-btn daw-btn-accent" disabled>🚀 Alle offenen Szenen generieren</button>
+            <button type="button" id="vsSbOpenEdBtn" class="daw-btn" disabled>🎬 Im Video Editor öffnen</button>
+            <button type="button" id="vsSbRenderBtn" class="daw-btn daw-btn-primary" disabled>📦 Musikvideo rendern</button>
+          </div>
+          <div id="vsStoryboardList" class="vs-sb-grid"></div>
+        </div>
+
+        <!-- 6. MEDIENBIBLIOTHEK -->
+        <div class="vs-panel" data-vs-panel="media" hidden>
+          <div class="vs-ed-bar">
+            <label class="daw-btn daw-btn-accent" style="margin:0">
+              <input type="file" id="vsMediaUploadInput" accept="video/*,image/*,audio/*" hidden>
+              ↑ Video / Bild / Audio hochladen
+            </label>
+            <select id="vsMediaFilter" class="daw-select" style="min-width:130px">
+              <option value="">Alle Medien</option>
+              <option value="video">KI- &amp; Video-Clips</option>
+              <option value="render">Fertige Exporte</option>
+              <option value="image">Bilder</option>
+              <option value="audio">Audio</option>
+            </select>
+            <span id="vsQuotaLabel" class="small" style="margin-left:auto"></span>
+          </div>
+          <div id="vsMediaGrid" class="vs-media-grid"></div>
+        </div>
+
+        <!-- 7. RENDER-WARTESCHLANGE -->
+        <div class="vs-panel" data-vs-panel="queue" hidden>
+          <div class="vs-ed-bar">
+            <strong>Persistente GPU- &amp; Render-Warteschlange (max. 1 GPU-Job gleichzeitig auf RTX 3080)</strong>
+            <button type="button" id="vsQueueRefreshBtn" class="daw-btn" style="margin-left:auto">↻ Aktualisieren</button>
+          </div>
+          <div id="vsQueueList" class="vs-queue-list"></div>
+        </div>
+
+        <!-- 8. KI-MODELLVERWALTUNG -->
+        <div class="vs-panel" data-vs-panel="models" hidden>
+          <div id="vsRuntimeBanner" class="card vs-runtime-banner"></div>
+          <div id="vsModelsGrid" class="vs-models-grid"></div>
+        </div>
+
+        <!-- 9. RESSOURCENVERWALTUNG (LIVE SSE MONITOR) -->
+        <div class="vs-panel" data-vs-panel="resources" hidden>
+          <div id="vsResCards" class="vs-res-grid"></div>
+        </div>
+
+        <!-- 10. EINSTELLUNGEN -->
+        <div class="vs-panel" data-vs-panel="settings" hidden>
+          <form id="vsSettingsForm" class="card vs-form-grid">
+            <div class="vs-form-col">
+              <h3>Speicher, NVMe SSD Offloading &amp; RTX 3080 Limits</h3>
+              <label class="field">Standard-Speicherprofil
+                <select name="memory_profile">
+                  <option value="auto">Automatisch</option>
+                  <option value="performance">Performance</option>
+                  <option value="balanced">Balanced</option>
+                  <option value="low_vram">Low VRAM</option>
+                  <option value="ultra_low_vram">Ultra Low VRAM</option>
+                  <option value="ssd_offload">SSD Offload (NVMe)</option>
+                </select>
+              </label>
+              <label class="field">Lokaler NVMe SSD Offload-Pfad <input name="ssd_offload_path" placeholder="Leer = data/video-studio/offload"></label>
+              <div class="grid">
+                <label class="field">VRAM-Puffer (GB) <input type="number" name="vram_buffer_gb" step="0.2" min="0.2" max="6"></label>
+                <label class="field">Max. VRAM-Planung (GB) <input type="number" name="max_vram_gb" step="0.5" min="2" max="48"></label>
+                <label class="field">Max. RAM (GB) <input type="number" name="max_ram_gb" step="1" min="4" max="256"></label>
+                <label class="field">Max. SSD Offload (GB) <input type="number" name="max_ssd_offload_gb" step="5" min="5" max="1000"></label>
+              </div>
+            </div>
+            <div class="vs-form-col">
+              <h3>Warteschlange, Quoten &amp; Sicherheit</h3>
+              <div class="grid">
+                <label class="field">Gleichzeitige GPU-Jobs <input type="number" name="max_concurrent_gpu_jobs" min="1" max="4"></label>
+                <label class="field">Benutzer-Quote (GB) <input type="number" name="user_quota_gb" min="5" max="1000"></label>
+              </div>
+              <label><input type="checkbox" name="allow_auto_oom_fallback"> Bei CUDA-OOM automatisch sparsameres Speicherprofil versuchen</label>
+              <label><input type="checkbox" name="allow_auto_downscale"> Auflösung bei OOM automatisch reduzieren (Standard: AUS)</label>
+              <label><input type="checkbox" name="proxy_enabled"> 480p-Proxy-Videos für flüssigen Schnitt erzeugen</label>
+              <div class="vs-insp-btns" style="margin-top:12px">
+                <button type="submit" class="aktion">Einstellungen speichern</button>
+                <button type="button" id="vsCleanupBtn" class="sek">🧹 Temporäre &amp; Offload-Dateien bereinigen</button>
+              </div>
+              <p id="vsEncodersInfo" class="small" style="margin-top:10px"></p>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+    <!-- VOLLBILD ADMIN CONTROL PANEL DIREKT IM BODY (HAUPT-SIDEBAR BLEIBT SICHTBAR) -->
+    <section id="adminView" class="acp-view" hidden aria-label="Admin Control Panel">
+      <div class="acp-shell">
+        <aside class="acp-side" aria-label="Admin-Menü">
+          <div class="acp-side-title">Admin Control Panel</div>
+          <button type="button" class="acp-side-btn active" data-acp-section="users">👥 Benutzer</button>
+          <button type="button" class="acp-side-btn" data-acp-section="sso">🔗 SAL SSO &amp; API</button>
+          <button type="button" class="acp-side-btn" data-acp-section="ai">🖼️ Bild- &amp; Musik-KI</button>
+          <button type="button" class="acp-side-btn" data-acp-section="project">📋 Projekt &amp; Docs</button>
+          <button type="button" class="acp-side-btn" data-acp-section="system">⚙️ System &amp; DB</button>
+        </aside>
+
+        <div class="acp-main">
+          <!-- SEKTION 1: BENUTZER -->
+          <div class="acp-section" data-acp-panel="users">
+            <div class="acp-tabs" role="tablist" style="align-items:center;justify-content:space-between">
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="acp-tab active" data-acp-tab="users-list">Benutzerliste &amp; Bearbeiten</button>
+                <button type="button" class="acp-tab" data-acp-tab="users-profiles">🎯 Melodie- &amp; Stil-Profile zuweisen</button>
+              </div>
+              <button type="button" id="acpOpenCreateUserPopupBtn" class="aktion mini">＋ Neuen Benutzer anlegen</button>
+            </div>
+
+            <div class="acp-subpanel" data-acp-sub="users-list">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
+                <input type="search" id="acpUserSearch" placeholder="Benutzername oder Anzeigename suchen …" style="flex:1;min-width:220px">
+                <button type="button" id="acpUserRefreshBtn" class="sek mini">↻ Aktualisieren</button>
+              </div>
+              <div id="acpUsersList"></div>
+              <p id="acpUsersStatus" class="small" role="status" style="margin-top:10px"></p>
+            </div>
+
+            <div class="acp-subpanel" data-acp-sub="users-profiles" hidden>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+                <div>
+                  <h3 style="margin:0">🎯 Zuweisbare Melodie- &amp; Stil-Profile</h3>
+                  <p class="small" style="margin:3px 0 0">Lade eigene Songs hoch – die KI analysiert Melodie, BPM, Tonart &amp; Sound automatisch und du weist das Profil einem Benutzer zu.</p>
+                </div>
+                <button type="button" id="acpOpenCreateStyleProfileBtn" class="aktion mini">＋ Neues Stil-/Melodie-Profil</button>
+              </div>
+              <div id="acpStyleProfilesList"></div>
+              <p id="acpStyleProfilesStatus" class="small" role="status"></p>
+            </div>
+          </div>
+
+          <!-- SEKTION 2: SAL SSO & API -->
+          <div class="acp-section" data-acp-panel="sso" hidden>
+            <div class="acp-tabs" role="tablist">
+              <button type="button" class="acp-tab active" data-acp-tab="sso-config">SAL Suite SSO &amp; SAL Music</button>
+              <button type="button" class="acp-tab" data-acp-tab="sso-api">Externe API-Keys (/api/v1/*)</button>
+            </div>
+
+            <div class="acp-subpanel" data-acp-sub="sso-config">
+              <h3 style="margin-top:0">SAL Suite SSO &amp; SAL Music Verbindung</h3>
+              <form id="acpSalSsoForm" style="max-width:580px">
+                <label class="field">SAL Suite URL (für SSO Login)
+                  <input name="sal_suite_url" type="url" maxlength="300" placeholder="https://sal-sys.de">
+                </label>
+                <label class="field">SAL Music URL (für Künstler-Alben &amp; Song-Upload)
+                  <input name="sal_music_url" type="url" maxlength="300" placeholder="https://music.sal-sys.de">
+                </label>
+                <label class="field">SAL SSO Secret (<code>SAL_MUSIC_SSO_SECRET</code>)
+                  <input name="sal_sso_secret" type="password" autocomplete="new-password" maxlength="300" placeholder="Leer lassen, um bestehenden Wert zu behalten">
+                </label>
+                <label class="field">SAL Agency API-Key (<code>SAL_AGENCY_API_KEY</code>)
+                  <input name="sal_agency_api_key" type="password" autocomplete="new-password" maxlength="300" placeholder="Leer lassen, um bestehenden Wert zu behalten">
+                </label>
+                <p id="acpSalSsoStatus" class="small" role="status"></p>
+                <p><button type="submit" class="aktion">SSO &amp; SAL Music speichern</button></p>
+              </form>
+            </div>
+
+            <div class="acp-subpanel" data-acp-sub="sso-api" hidden>
+              <h3 style="margin-top:0">Externe API-Anbindung (/api/v1/*)</h3>
+              <p class="small">Verwalte deine API-Schlüssel für SAL Agency, SAL Music, SAL Video &amp; SAL Chat. Swagger-Doku: <a href="/docs" target="_blank" rel="noopener">/docs</a></p>
+              <button type="button" id="acpOpenProfileApiBtn" class="sek">🔑 API-Keys im Profil verwalten</button>
+            </div>
+          </div>
+
+          <!-- SEKTION 3: BILD- & MUSIK-KI -->
+          <div class="acp-section" data-acp-panel="ai" hidden>
+            <div class="acp-tabs" role="tablist">
+              <button type="button" class="acp-tab active" data-acp-tab="ai-image">Bilddienste &amp; Hardware-Profile</button>
+              <button type="button" class="acp-tab" data-acp-tab="ai-music">Musik-Engine &amp; Server</button>
+            </div>
+
+            <div class="acp-subpanel" data-acp-sub="ai-image">
+              <h3 style="margin-top:0">Bildgenerierung (FLUX.2 / ComfyUI / OpenAI)</h3>
+              <form id="acpImageForm" style="max-width:580px">
+                <label class="field">Bilddienst-Modus
+                  <select name="mode">
+                    <option value="both">Lokal und OpenAI</option>
+                    <option value="local">Nur lokal</option>
+                    <option value="openai">Nur OpenAI</option>
+                  </select>
+                </label>
+                <label class="field">Hardware-Profil (RAM/VRAM-Schutz)
+                  <select name="hardware_profile">
+                    <option value="low_vram">Low VRAM (4–8 GB · Tiled VAE + CPU-Offload)</option>
+                    <option value="balanced">Balanced (8–16 GB · RTX 3080 Empfohlen)</option>
+                    <option value="high_ram_offload">High RAM Offload</option>
+                    <option value="nvme_stream">NVMe Stream (Disk-backed Offload)</option>
+                  </select>
+                </label>
+                <label style="display:block;margin:6px 0"><input name="fp8_enabled" type="checkbox"> FP8 / quantisierte Gewichte bevorzugen</label>
+                <label style="display:block;margin:6px 0"><input name="fast_disk" type="checkbox"> NVMe / Disk-Offloading aktivieren</label>
+                <label style="display:block;margin:6px 0"><input name="fallback_cover" type="checkbox" checked> Fallback-Cover bei Ausfall erzeugen</label>
+                <label class="field">OpenAI-API-Schlüssel <input name="api_key" type="password" autocomplete="new-password" maxlength="512" placeholder="Leer lassen zum Behalten"></label>
+                <p><button type="submit" class="aktion">Bild-Einstellungen speichern</button></p>
+              </form>
+              <p id="acpImageStatus" class="small" role="status"></p>
+              <hr style="border:0;border-top:1px solid var(--border);margin:16px 0">
+              <h4 style="margin:0 0 4px">🖼️ Lokale Bild-KI Modelle (inkl. SSD/NVMe-Offload Empfehlungen)</h4>
+              <p class="small" style="margin:0 0 8px">Wähle dein aktives Cover- &amp; Bildmodell oder lade ein stärkeres Modell direkt über HuggingFace herunter. Empfehlung für RTX 3080 (10 GB VRAM + NVMe): <b>FLUX.2 Klein 4B</b> (schnell) oder <b>Qwen-Image 20B</b> (beste Typografie &amp; Detailtiefe per NVMe-Offload).</p>
+              <div id="acpImageModelsList" style="margin:10px 0"></div>
+              <p id="acpImageModelsStatus" class="small" role="status"></p>
+            </div>
+
+            <div class="acp-subpanel" data-acp-sub="ai-music" hidden>
+              <h3 style="margin-top:0">Musik-KI Engine (ACE-Step 1.5) &amp; Modell-Verwaltung</h3>
+              <p id="acpMusicHealthText" class="small">Prüfe Musik-Server …</p>
+              <div id="acpMusicModelsList" style="margin:12px 0"></div>
+              <p id="acpMusicModelsStatus" class="small" role="status"></p>
+              <button type="button" id="acpOpenMusicSettingsBtn" class="sek">⚙️ Erweiterte Musik-Engine-Einstellungen öffnen</button>
+            </div>
+          </div>
+
+          <!-- SEKTION 4: PROJEKT & DOCS -->
+          <div class="acp-section" data-acp-panel="project" hidden>
+            <div class="acp-tabs" role="tablist">
+              <button type="button" class="acp-tab active" data-acp-tab="proj-links">Links &amp; Fortschritt</button>
+              <button type="button" class="acp-tab" data-acp-tab="proj-changelog">Changelog</button>
+              <button type="button" class="acp-tab" data-acp-tab="proj-roadmap">Roadmap</button>
+            </div>
+            <form id="acpSiteForm">
+              <div class="acp-subpanel" data-acp-sub="proj-links">
+                <label class="field">GitHub Fork-Link <input name="fork_url" type="url" maxlength="1024"></label>
+                <label class="field">Quell-Link <input name="source_url" type="url" maxlength="1024"></label>
+                <label class="field">Spenden-Link <input name="coffee_url" type="url" maxlength="1024"></label>
+                <label class="field">Roadmap-Fortschritt (%) <input name="roadmap_progress" type="number" min="0" max="100" value="0"></label>
+              </div>
+              <div class="acp-subpanel" data-acp-sub="proj-changelog" hidden>
+                <label class="field">CHANGELOG.md <textarea name="changelog" rows="14" maxlength="60000"></textarea></label>
+              </div>
+              <div class="acp-subpanel" data-acp-sub="proj-roadmap" hidden>
+                <label class="field">ROADMAP.md <textarea name="roadmap" rows="14" maxlength="60000"></textarea></label>
+              </div>
+              <p><button type="submit" class="aktion">Projekt-Dokumentation speichern</button></p>
+              <p id="acpSiteStatus" class="small" role="status"></p>
+            </form>
+          </div>
+
+          <!-- SEKTION 5: SYSTEM & DB -->
+          <div class="acp-section" data-acp-panel="system" hidden>
+            <div class="acp-tabs" role="tablist">
+              <button type="button" class="acp-tab active" data-acp-tab="sys-status">Live-Status (PostgreSQL / GPU / KI)</button>
+              <button type="button" class="acp-tab" data-acp-tab="sys-control">Server-Steuerung</button>
+            </div>
+            <div class="acp-subpanel" data-acp-sub="sys-status">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                <h3 style="margin:0">System- &amp; Dienste-Status</h3>
+                <button type="button" id="acpRefreshSysBtn" class="sek mini">↻ Aktualisieren</button>
+              </div>
+              <div id="acpSystemStatusBox" class="small" style="padding:14px;border-radius:12px;background:rgba(127,127,127,0.08);line-height:1.7">Lade Systemstatus …</div>
+            </div>
+            <div class="acp-subpanel" data-acp-sub="sys-control" hidden>
+              <h3 style="margin-top:0">Server-Steuerung</h3>
+              <p class="small">Auf dem Ubuntu-LXC steuerst du alle Dienste direkt mit <code>./sal-ai-ctl.sh start | stop | restart | status | logs</code>.</p>
+              <button type="button" id="acpShutdownBtn" class="sek danger">⏻ Server sauber stoppen</button>
+              <p id="acpControlStatus" class="small" role="status"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VOLLBILD BENUTZER CONTROL PANEL (PROFIL BEARBEITEN & KI-TRAINING WIE ADMIN CP) -->
+    <section id="profileView" class="acp-view" hidden aria-label="Benutzer Control Panel">
+      <div class="acp-shell">
+        <aside class="acp-side" aria-label="Benutzer-Menü">
+          <div class="acp-side-title">Benutzer Control Panel</div>
+          <button type="button" class="acp-side-btn active" data-ucp-section="profile">👤 Profil bearbeiten</button>
+          <button type="button" class="acp-side-btn" data-ucp-section="melody">🎯 Melodie- &amp; Stil-Training</button>
+          <button type="button" class="acp-side-btn" data-ucp-section="voice">🎤 Eigene Stimme</button>
+          <button type="button" class="acp-side-btn" data-ucp-section="visual">🎨 Bild-KI &amp; Aussehen</button>
+          <button type="button" class="acp-side-btn" data-ucp-section="connections">💿 SAL Music &amp; API</button>
+        </aside>
+
+        <div class="acp-main">
+          <!-- UCP 1: PROFIL BEARBEITEN -->
+          <div class="ucp-section" data-ucp-panel="profile">
+            <div class="acp-tabs" role="tablist">
+              <button type="button" class="acp-tab active" data-ucp-tab="prof-edit">Profil &amp; Avatar</button>
+              <button type="button" class="acp-tab" data-ucp-tab="prof-sso">SAL Suite SSO</button>
+            </div>
+            <div class="ucp-subpanel" data-ucp-sub="prof-edit">
+              <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap">
+                <img id="ucpAvatarImg" class="profile-picture" alt="Profilbild" style="width:76px;height:76px;border-radius:50%;object-fit:cover" hidden>
+                <div>
+                  <h3 id="ucpDisplayNameHeading" style="margin:0">Mein Profil</h3>
+                  <p id="ucpBioPreview" class="small" style="margin:3px 0 0"></p>
+                </div>
+              </div>
+              <form id="ucpProfileForm" style="max-width:560px">
+                <label class="field">Anzeigename <input name="display_name" maxlength="80"></label>
+                <label class="field">Über mich <textarea name="bio" maxlength="600" rows="3"></textarea></label>
+                <label class="field">Profilbild <input name="avatar" type="file" accept="image/png,image/jpeg,image/webp"></label>
+                <label style="display:inline-flex;align-items:center;gap:6px;margin:4px 0 12px"><input type="checkbox" name="remove_avatar" value="true"> Profilbild entfernen</label>
+                <p><button class="aktion" type="submit">💾 Profil speichern</button></p>
+              </form>
+              <p id="ucpProfileStatus" class="small" role="status"></p>
+            </div>
+            <div class="ucp-subpanel" data-ucp-sub="prof-sso" hidden>
+              <h3 style="margin-top:0">🔗 SAL Suite SSO Verknüpfung</h3>
+              <p id="ucpSsoStatus" class="small">Prüfe SSO-Status …</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+                <a id="ucpSsoLinkBtn" class="aktion mini" href="/sso/start?link=1" style="text-decoration:none">🔗 Jetzt mit SAL SSO verknüpfen</a>
+                <button type="button" id="ucpSsoUnlinkBtn" class="sek mini" hidden>✕ SSO trennen</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- UCP 2: MELODIE- & STIL-TRAINING -->
+          <div class="ucp-section" data-ucp-panel="melody" hidden>
+            <div class="acp-tabs" role="tablist" style="align-items:center;justify-content:space-between">
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="acp-tab active" data-ucp-tab="mel-presets">Zugewiesene Melodie-Profile</button>
+                <button type="button" class="acp-tab" data-ucp-tab="mel-quick">Schnell-Training (Eigene Songs)</button>
+              </div>
+              <button type="button" id="ucpOpenCreateStyleProfileBtn" class="aktion mini">＋ Neues Melodie-Profil</button>
+            </div>
+
+            <div class="ucp-subpanel" data-ucp-sub="mel-presets">
+              <p class="small" style="margin-top:0">Lade deine eigenen Songs in ein Profil hoch – die KI analysiert Melodie, BPM, Tonart &amp; Klangbild automatisch und nutzt dieses Profil bei jedem neuen Song, um ähnliche Melodien zu bauen.</p>
+              <div id="ucpStyleProfilesList"></div>
+              <p id="ucpStyleProfilesStatus" class="small" role="status"></p>
+            </div>
+
+            <div class="ucp-subpanel" data-ucp-sub="mel-quick" hidden>
+              <h3 style="margin-top:0">Schnell-Training (Persönliches Standard-Profil)</h3>
+              <p class="small">Füge Songs aus deiner Bibliothek hinzu oder lade WAV/MP3-Dateien hoch.</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">
+                <select id="ucpTrainLibSongSelect" style="flex:1;min-width:180px"><option value="">Song aus Bibliothek hinzufügen …</option></select>
+                <button type="button" id="ucpTrainAddLibBtn" class="sek mini">＋ Hinzufügen</button>
+              </div>
+              <form id="ucpTrainUploadForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">
+                <input type="file" name="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg" required style="flex:1;min-width:180px">
+                <input type="text" name="title" placeholder="Songtitel (optional)" maxlength="120" style="width:180px">
+                <button type="submit" class="sek mini">⬆ Song hochladen</button>
+              </form>
+              <div id="ucpTrainSongsList" class="small" style="margin:8px 0"></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+                <button type="button" id="ucpTrainRunBtn" class="aktion">🚀 KI jetzt trainieren</button>
+                <span id="ucpTrainStatus" class="small" role="status"></span>
+              </div>
+              <div id="ucpTrainProfileBox" class="small" style="padding:10px;border-radius:8px;background:rgba(14,165,233,0.08)" hidden></div>
+            </div>
+          </div>
+
+          <!-- UCP 3: EIGENE STIMME -->
+          <div class="ucp-section" data-ucp-panel="voice" hidden>
+            <div class="acp-tabs" role="tablist">
+              <button type="button" class="acp-tab active" data-ucp-tab="voice-main">🎙️ Stimm-Assistent &amp; Stimmprofile</button>
+            </div>
+            <div class="ucp-subpanel" data-ucp-sub="voice-main">
+              <p class="small" style="margin-top:0">Nutze den <b>geführten Stimm-Trainings-Assistenten (~1:15 Min)</b> mit phonetisch optimierten Sätzen &amp; Gesangsübungen – so erkennt die KI dein Stimmfach, deinen vollen Tonumfang, deine Vokale und deine Klangfarbe am präzisesten.</p>
+
+              <!-- Geführter 5-Schritte Stimm-Trainings-Assistent -->
+              <div id="ucpVoiceWizardCard" class="voice-wizard-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                  <div>
+                    <strong style="font-size:15px">🎙️ Geführter Stimm-Trainings-Assistent (Empfohlen · ab 1 Min)</strong>
+                    <div class="small" style="opacity:0.8">Führt dich Schritt für Schritt durch Sprechstimme, Vokale, Tonumfang, Dynamik &amp; Artikulation.</div>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                    <input type="text" id="ucpVoiceWizName" placeholder="Profilname (z. B. Meine Studio-Stimme)" maxlength="80" style="width:210px">
+                    <button type="button" id="ucpVoiceWizStartBtn" class="aktion mini">🔴 Assistent starten</button>
+                  </div>
+                </div>
+
+                <div id="ucpVoiceWizBody" hidden style="margin-top:12px">
+                  <div id="ucpVoiceWizSteps" class="voice-wiz-steps"></div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;flex-wrap:wrap">
+                    <div class="small">
+                      <strong id="ucpVoiceWizTimer" style="font-size:14px;color:#0284c7">00:00</strong>
+                      <span style="opacity:0.75"> / Empfohlen: mind. 01:15</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;flex:1;max-width:260px">
+                      <span class="small" style="opacity:0.75">Mikrofon:</span>
+                      <div class="voice-vu-track"><div id="ucpVoiceWizVu" class="voice-vu-fill"></div></div>
+                    </div>
+                  </div>
+
+                  <div class="voice-wizard-prompt">
+                    <div id="ucpVoiceWizStepBadge" class="small" style="font-weight:700;color:#0284c7;margin-bottom:4px"></div>
+                    <div id="ucpVoiceWizHint" class="small" style="opacity:0.82;margin-bottom:8px"></div>
+                    <div id="ucpVoiceWizText" style="font-size:15px;line-height:1.6;font-weight:500"></div>
+                  </div>
+
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap">
+                    <button type="button" id="ucpVoiceWizCancelBtn" class="sek mini danger">✕ Abbrechen</button>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                      <button type="button" id="ucpVoiceWizPrevBtn" class="sek mini" disabled>← Zurück</button>
+                      <button type="button" id="ucpVoiceWizNextBtn" class="aktion mini">Nächster Schritt →</button>
+                      <button type="button" id="ucpVoiceWizFinishBtn" class="aktion mini" hidden>✅ Aufnahme beenden &amp; Stimme trainieren</button>
+                    </div>
+                  </div>
+                </div>
+                <p id="ucpVoiceWizStatus" class="small" role="status" style="margin:8px 0 0"></p>
+              </div>
+
+              <!-- Stimm-Verifikation: Neuen Test-Text mit der eigenen analysierten Stimme sprechen -->
+              <div id="ucpVoiceTestCard" class="voice-wizard-card" style="margin-top:12px" hidden>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                  <div>
+                    <strong style="font-size:14px">🔊 Stimm-Check: Neuen Test-Text mit deiner Stimme sprechen</strong>
+                    <div id="ucpVoiceTestProfileLabel" class="small" style="opacity:0.8"></div>
+                  </div>
+                  <span id="ucpVoiceCloneStatusBadge" class="acp-badge"></span>
+                </div>
+                <div id="ucpVoiceTestSpokenBox" style="margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(14,165,233,0.08)" hidden>
+                  <div class="small" style="font-weight:600;margin-bottom:4px">Gesprochener neuer Test-Text:</div>
+                  <div id="ucpVoiceTestSpokenText" class="small" style="font-style:italic;line-height:1.5;margin-bottom:8px"></div>
+                  <audio id="ucpVoiceTestAudio" controls style="width:100%;height:36px"></audio>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+                  <input type="text" id="ucpVoiceTestCustomText" placeholder="Eigenen neuen Test-Text eingeben (oder leer lassen für automatischen Test-Text) …" maxlength="500" style="flex:1;min-width:220px">
+                  <button type="button" id="ucpVoiceTestSpeakBtn" class="aktion mini">🔊 Mit meiner Stimme sprechen</button>
+                  <button type="button" id="ucpVoiceTestNewBtn" class="sek mini">🔄 Anderer Test-Text</button>
+                </div>
+                <p id="ucpVoiceTestStatus" class="small" role="status" style="margin:6px 0 0"></p>
+              </div>
+
+              <details style="margin:12px 0">
+                <summary class="small" style="cursor:pointer;font-weight:600">Oder eigene Audiodatei hochladen / Schnellaufnahme ohne Assistent</summary>
+                <form id="ucpVoiceUploadForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">
+                  <input type="file" name="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.webm" required style="flex:1;min-width:180px">
+                  <input type="text" name="name" placeholder="Name (z. B. Meine Stimme)" maxlength="80" style="width:190px">
+                  <button type="submit" class="aktion mini">🎤 Analysieren</button>
+                </form>
+                <div style="display:flex;gap:8px;align-items:center;margin:8px 0">
+                  <button type="button" id="ucpVoiceMicRecBtn" class="sek mini">🔴 Freie Schnellaufnahme per Mikrofon</button>
+                  <span id="ucpVoiceStatus" class="small" role="status"></span>
+                </div>
+              </details>
+              <div id="ucpVoiceProfilesList" class="small" style="margin-top:10px"></div>
+            </div>
+          </div>
+
+          <!-- UCP 4: BILD-KI & AUSSEHEN -->
+          <div class="ucp-section" data-ucp-panel="visual" hidden>
+            <div class="acp-tabs" role="tablist">
+              <button type="button" class="acp-tab active" data-ucp-tab="vis-main">Stil-Vorlagen &amp; Dein Aussehen</button>
+            </div>
+            <div class="ucp-subpanel" data-ucp-sub="vis-main">
+              <h3 style="margin-top:0">1. Stil-Vorlagen (Cover &amp; Look)</h3>
+              <form id="ucpVisualStyleUploadForm" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0">
+                <input type="hidden" name="kind" value="style">
+                <input type="file" name="file" accept="image/png,image/jpeg,image/webp" required style="flex:1;min-width:170px">
+                <input type="text" name="notes" placeholder="Stil-Hinweis (z. B. dunkles Neon, Kino-Look)" maxlength="300" style="flex:1;min-width:170px">
+                <button type="submit" class="sek mini">⬆ Stilbild hinzufügen</button>
+              </form>
+              <div id="ucpVisualStyleRefsList" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"></div>
+
+              <h3 style="margin:14px 0 6px">2. Mein Aussehen (Personen-Fotos)</h3>
+              <form id="ucpVisualPersonUploadForm" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0">
+                <input type="hidden" name="kind" value="person">
+                <input type="file" name="file" accept="image/png,image/jpeg,image/webp" required style="flex:1;min-width:170px">
+                <input type="text" name="title" placeholder="z. B. Porträt frontal" maxlength="100" style="width:180px">
+                <button type="submit" class="sek mini">⬆ Foto von mir hochladen</button>
+              </form>
+              <div id="ucpVisualPersonRefsList" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"></div>
+
+              <label class="field" style="margin-top:10px">Aussehen-Beschreibung <span class="small">(Haare, Bart, Stil, Kleidung)</span>
+                <textarea id="ucpVisualPersonDesc" rows="2" maxlength="600" placeholder="z. B. dunkle kurze Haare, moderner Look …"></textarea>
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.9rem;margin:4px 0">
+                <input type="checkbox" id="ucpVisualUseAvatarCb" checked> Mein Profilbild automatisch als Personen-Referenz mitverwenden
+              </label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+                <button type="button" id="ucpVisualTrainRunBtn" class="aktion">🚀 Bild-KI auf Stil &amp; Aussehen trainieren</button>
+                <span id="ucpVisualTrainStatus" class="small" role="status"></span>
+              </div>
+              <div id="ucpVisualProfileBox" class="small" style="padding:10px;border-radius:8px;background:rgba(14,165,233,0.08)" hidden></div>
+            </div>
+          </div>
+
+          <!-- UCP 5: SAL MUSIC & API -->
+          <div class="ucp-section" data-ucp-panel="connections" hidden>
+            <div class="acp-tabs" role="tablist">
+              <button type="button" class="acp-tab active" data-ucp-tab="conn-music">SAL Music Alben</button>
+              <button type="button" class="acp-tab" data-ucp-tab="conn-api">Externe API-Keys</button>
+            </div>
+            <div class="ucp-subpanel" data-ucp-sub="conn-music">
+              <h3 style="margin-top:0">💿 SAL Music Verbindung</h3>
+              <p id="ucpSalMusicStatus" class="small">Prüfe Verbindungsstatus …</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+                <button type="button" id="ucpRefreshSalAlbumsBtn" class="sek mini">↻ Künstler-Alben laden</button>
+              </div>
+              <div id="ucpSalAlbumsPreview" class="small" style="margin-top:8px"></div>
+            </div>
+            <div class="ucp-subpanel" data-ucp-sub="conn-api" hidden>
+              <h3 style="margin-top:0">🔑 Externe API-Schlüssel (<code>/api/v1/*</code>)</h3>
+              <form id="ucpApiKeyCreateForm" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0">
+                <input type="text" name="name" placeholder="Dienstname (z. B. SAL Agency, SAL Chat)" maxlength="80" required style="flex:1;min-width:180px">
+                <select name="scopes" style="width:auto">
+                  <option value="*">Alle KI-Dienste (*)</option>
+                  <option value="chat,lyrics">Nur Chat &amp; Lyrics</option>
+                  <option value="music,lyrics">Nur Musik &amp; Lyrics</option>
+                  <option value="image">Nur Bild-KI</option>
+                  <option value="video">Nur Video-KI</option>
+                </select>
+                <button type="submit" class="aktion mini">＋ API-Key erstellen</button>
+              </form>
+              <div id="ucpApiKeyCreatedBox" class="small" style="padding:10px;border-radius:8px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);margin:8px 0" hidden></div>
+              <div id="ucpApiKeysList" class="small" style="margin-top:6px"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MEDIATHEK (ORDNER & UNTERORDNER, METADATEN, SENDEN AN SAL AGENCY, VERÖFFENTLICHTE SONGS) -->
+    <section id="mediathekView" class="acp-view" hidden aria-label="Mediathek">
+      <div class="acp-shell">
+        <aside class="acp-side" aria-label="Mediathek-Ordner">
+          <div class="acp-side-title">Mediathek</div>
+          <button type="button" class="acp-side-btn active" id="medTabLocalBtn" data-med-tab="local">📁 Aufnahmen &amp; Ordner</button>
+          <button type="button" class="acp-side-btn" id="medTabPublishedBtn" data-med-tab="published">🌐 Veröffentlichte Songs</button>
+          <hr style="width:100%;border:0;border-top:1px solid var(--border);margin:6px 0">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:0 6px">
+            <span class="acp-side-title" style="padding:0">Ordnerstruktur</span>
+            <button type="button" id="medNewRootFolderBtn" class="sek mini" title="Neuen Hauptordner erstellen">＋</button>
+          </div>
+          <div id="medFolderTree" class="med-folder-tree"></div>
+        </aside>
+
+        <div class="acp-main">
+          <!-- TAB 1: LOKALE AUFNAHMEN & ORDNER -->
+          <div id="medLocalPanel">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:12px">
+              <div>
+                <div id="medBreadcrumbs" class="small" style="margin-bottom:3px">📁 Alle Aufnahmen</div>
+                <h2 id="medCurrentFolderTitle" style="margin:0;font-size:20px">Mediathek · Alle Aufnahmen</h2>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" id="medNewSubfolderBtn" class="sek mini">＋ Unterordner</button>
+                <button type="button" id="medUploadBtn" class="aktion mini">⬆ Aufnahme hochladen</button>
+                <button type="button" id="medImportBtn" class="sek mini">🎵 Aus Generator/Studio importieren</button>
+                <button type="button" id="medSendFolderBtn" class="aktion mini" hidden>📤 Ordner an SAL Agency senden</button>
+              </div>
+            </div>
+            <div id="medSubfoldersBar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
+            <div id="medItemsList"></div>
+            <p id="medStatus" class="small" role="status" style="margin-top:10px"></p>
+          </div>
+
+          <!-- TAB 2: VERÖFFENTLICHTE SONGS AUS SAL MUSIC / BACKEND API -->
+          <div id="medPublishedPanel" hidden>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:12px">
+              <div>
+                <h2 style="margin:0;font-size:20px">🌐 Veröffentlichte Songs (SAL Music / Backend API)</h2>
+                <p class="small" style="margin:3px 0 0">Direkt über die API aus SAL Music &amp; SAL Agency geladene Künstler, Alben und veröffentlichte Tracks.</p>
+              </div>
+              <button type="button" id="medRefreshPublishedBtn" class="sek mini">↻ Aktualisieren</button>
+            </div>
+            <div id="medPublishedList"></div>
+            <p id="medPublishedStatus" class="small" role="status"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div><!-- /.app-main -->
+</div><!-- /.app-shell -->
+
+<footer id="player" hidden>
+  <div class="player-in">
+    <div class="pcontrols">
+      <button type="button" id="prevBtn" class="sek icon pnav" title="Vorheriger Song" aria-label="Vorheriger Song">⏮</button>
+      <button type="button" id="playBtn" class="aktion round" aria-label="Abspielen" data-i18n-aria="play">▶</button>
+      <button type="button" id="nextBtn" class="sek icon pnav" title="Nächster Song" aria-label="Nächster Song">⏭</button>
+    </div>
+    <div class="pmeta">
+      <div class="phead">
+        <div id="pTitle"></div>
+        <span id="pTime" class="time"></span>
+      </div>
+      <div id="waveform"></div>
+    </div>
+    <div class="vol" id="vol">
+      <button type="button" id="volBtn" class="sek icon" title="Stumm" aria-label="Stumm" data-i18n-title="mute" data-i18n-aria="mute">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w1" d="M16 9a3.5 3.5 0 0 1 0 6"/><path class="w2" d="M18.5 6.5a7 7 0 0 1 0 11"/><path class="mx" d="M17 9l5 6M22 9l-5 6"/>
+        </svg>
+      </button>
+      <input id="volRange" type="range" min="0" max="100" step="1" value="100" aria-label="Lautstärke" data-i18n-aria="volume">
+    </div>
+    <button type="button" id="pCloseBtn" class="sek icon pclose" title="Player schließen" aria-label="Player schließen">✕</button>
+  </div>
+</footer>
+
+<dialog id="settingsDlg">
+  <form method="dialog" id="settingsForm">
+    <h2 class="col-title">Setup</h2>
+    <label class="field"><span class="lbl" title="DiT + VAE, auf Metal" data-i18n-title="synth_tip" data-i18n="synth_srv">Synthese-Server</span>
+      <input name="server_url" placeholder="http://127.0.0.1:8085">
+    </label>
+    <label class="field"><span class="lbl" title="Sprachmodell, auf CPU. Leer = gleicher Server wie Synthese." data-i18n-title="lm_tip" data-i18n="lm_srv">Sprachmodell-Server</span>
+      <input name="lm_url" placeholder="http://127.0.0.1:8086">
+    </label>
+    <label class="field"><span class="lbl" title="Klingt der Song verzerrt oder schrecklich, hier „Nur CPU“ wählen. Das Sprachmodell rechnet dann auf dem Prozessor statt auf der Grafik." data-i18n-title="lm_dev_tip" data-i18n="lm_dev">Sprachmodell rechnet auf</span>
+      <select name="lm_device"><option value="auto" data-i18n="lm_dev_auto">Automatisch</option><option value="cpu" data-i18n="lm_dev_cpu">Nur CPU</option></select>
+      <span class="small" data-i18n="lm_dev_hint">Änderung gilt nach OFF und ON.</span>
+    </label>
+    <label class="field"><span class="lbl" data-i18n="timeout">Timeout (Min.)</span>
+      <input name="timeout_minutes" type="number" min="1" max="600">
+    </label>
+    <label class="field"><span class="lbl" title="" data-i18n-title="dit_tip" data-i18n="dit">Klangmodell</span>
+      <select name="dit"><option value="standard" data-i18n="dit_standard">Standard</option><option value="xl" data-i18n="dit_xl">XL</option></select>
+      <span class="small" id="ditHint" hidden data-i18n="dit_xl_missing"></span>
+    </label>
+    <label class="field"><span class="lbl" title="" data-i18n-title="highs_tip" data-i18n="highs">Höhen ausgleichen</span>
+      <select name="highs"><option value="off" data-i18n="highs_off">Aus</option><option value="on" data-i18n="highs_on">An</option></select>
+    </label>
+    <label class="field"><span class="lbl" title="Gilt für Download und ZIP. In der Bibliothek bleibt immer das verlustfreie WAV; MP3 wird beim Download daraus gemacht (192 kbit/s)." data-i18n-title="exp_tip" data-i18n="exp">Export</span>
+      <select name="export_format"><option value="wav" data-i18n="exp_wav">WAV (verlustfrei)</option><option value="mp3" data-i18n="exp_mp3">MP3 (kleiner)</option></select>
+      <span class="small" id="expHint" hidden data-i18n="exp_no_mp3">MP3-Wandler nicht gefunden, nur WAV möglich.</span>
+    </label>
+    <label class="field"><span class="lbl" title="Leer = data/songs im Programmordner. Beim Ändern werden die vorhandenen Songs dorthin verschoben." data-i18n-title="songs_dir_tip" data-i18n="songs_dir">Song-Ordner</span>
+      <input name="songs_dir" placeholder="">
+    </label>
+    <div class="field"><span class="lbl" data-i18n="layout">Anordnung</span>
+      <div class="seg" role="group" aria-label="Anordnung" data-i18n-aria="layout">
+        <button type="button" class="sek" data-layout="stack" aria-pressed="true" data-i18n="stacked">Untereinander</button>
+        <button type="button" class="sek" data-layout="side" aria-pressed="false" title="Generator links, Bibliothek rechts (ab ca. 1000 px Breite)" data-i18n-title="side_tip" data-i18n="side">Nebeneinander</button>
+      </div></div>
+    <div class="field"><span class="lbl" data-i18n="version">Version</span>
+      <div class="upd-row"><button type="button" id="updCheck" class="sek" data-i18n="upd_check">Nach Updates suchen</button><span id="updInfo" class="small"></span></div>
+      <ul id="updList" class="upd-list" hidden></ul>
+      <button type="button" id="updApply" class="aktion" hidden data-i18n="upd_apply">JETZT AKTUALISIEREN</button>
+    </div>
+    <div class="field"><span class="lbl" data-i18n="servers">Server</span>
+      <div class="upd-row"><button type="button" id="stopBtn" class="sek danger" data-i18n="stop">Server stoppen</button><span id="stopInfo" class="small"></span></div>
+    </div>
+    <div class="field"><span class="lbl">GitHub</span>
+      <div class="upd-row"><a href="https://github.com/rabbitfiremediacreation/music-generator" target="_blank" rel="noopener" class="sek" data-i18n="github">GitHub</a><span class="small" data-i18n="github_info">Quellcode und Anleitung</span></div>
+    </div>
+    <div class="submit">
+      <button value="cancel" class="sek" data-i18n="cancel">Abbrechen</button>
+      <button value="save" id="saveBtn" class="aktion" data-i18n="save">SPEICHERN</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="changelogDlg" aria-labelledby="changelogHeading">
+  <h2 id="changelogHeading">Changelog</h2>
+  <div class="markdown-content" data-changelog></div>
+  <p data-site-error role="status"></p>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="roadmapDlg" aria-labelledby="roadmapHeading">
+  <h2 id="roadmapHeading">Roadmap</h2>
+  <div class="roadmap-progress" data-roadmap-progress hidden><span></span><output></output></div>
+  <div class="markdown-content" data-roadmap></div>
+  <p data-site-error role="status"></p>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="coverDlg" aria-labelledby="coverHeading">
+  <h2 id="coverHeading">Songcover</h2>
+  <p id="coverTitle"></p>
+  <img id="coverPreview" class="cover-preview" alt="Generiertes Songcover" hidden>
+  <a id="coverDownload" class="download mini" download="song-cover.png" hidden>PNG herunterladen</a>
+  <form id="coverForm" method="post">
+    <label class="field">Bilddienst
+      <select name="provider" required></select>
+    </label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label class="field">Format
+        <select name="img_format">
+          <option value="cover" selected>💿 Songcover (1:1 Quadrat)</option>
+          <option value="banner">🖼️ Titelbild / Banner (Breitbild 16:6)</option>
+          <option value="landscape">🎬 YouTube-Thumbnail (16:9)</option>
+        </select>
+      </label>
+      <label class="field">Text- &amp; Cover-Design
+        <select name="cover_style">
+          <option value="overlay_neon_script" selected>✨ Neon-Handschrift &amp; Regenbogen-Balken (100% fehlerfrei · Empfohlen)</option>
+          <option value="ai_pop_rainbow">🌈 Pop-Cover mit Regenbogen-Glow-Ring (fehlerfreie Neon-Schrift)</option>
+          <option value="ai_cinematic_gold">🎬 Kino-Look &amp; Gold-Handschrift (fehlerfreie Schrift)</option>
+          <option value="ai_banner_promo">🖼️ Banner-Layout (Porträt links, Neon-Titel rechts)</option>
+          <option value="overlay_styled">💎 Modern Sans mit Neon-Glow (fehlerfreie Schrift)</option>
+          <option value="ai_neon_script">🧪 Experimentell: Reiner KI-Text direkt von FLUX</option>
+        </select>
+      </label>
+    </div>
+    <label class="field">Titel auf dem Cover
+      <input name="cover_title" maxlength="100" placeholder="Leer lassen für ein Cover ohne Titel">
+    </label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label class="field">Künstlername <span class="small">(optional)</span>
+        <input name="artist_name" maxlength="80" placeholder="z. B. Empathic Leon">
+      </label>
+      <label class="field">Untertitel / Datum / Web <span class="small">(optional)</span>
+        <input name="subtitle" maxlength="100" placeholder="z. B. ab 20.01.2027 · Website">
+      </label>
+    </div>
+    <label class="field">Kurze Bildbeschreibung <span class="small">(optional)</span>
+      <textarea name="description" maxlength="400" rows="3" placeholder="Zum Beispiel: Eine verregnete Straße bei Nacht, warmes Licht und eine ruhige Stimmung"></textarea>
+    </label>
+    <label class="field">Referenzbild <span class="small">(optional, wenn im Profil Fotos/Stilbilder hinterlegt sind · bis 10 MB)</span>
+      <input name="image" type="file" accept="image/png,image/jpeg,image/webp">
+    </label>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin:6px 0 10px;font-size:0.9rem">
+      <label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" name="use_visual_style" value="true" checked> 🎨 Trainierten Bildstil nutzen</label>
+      <label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" name="use_person_identity" value="true" checked> 🧑 Mein Aussehen (Profil) nutzen</label>
+    </div>
+    <div class="cover-logos">
+      <label class="field">Künstlerlogo unten links <span class="small">(optional)</span>
+        <input name="artist_logo" type="file" accept="image/png,image/jpeg,image/webp">
+      </label>
+      <label class="field">Label-Logo unten rechts <span class="small">(optional)</span>
+        <input name="label_logo" type="file" accept="image/png,image/jpeg,image/webp">
+      </label>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end">
+      <label class="field">Text-/Glow-Farbe 1
+        <input name="text_color" type="color" value="#38bdf8" style="height:36px;padding:2px">
+      </label>
+      <label class="field">Akzent-/Glow-Farbe 2
+        <input name="accent_color" type="color" value="#ec4899" style="height:36px;padding:2px">
+      </label>
+      <label class="field">Text-Position
+        <select name="text_position">
+          <option value="bottom" selected>Unten (Standard)</option>
+          <option value="top">Oben</option>
+          <option value="center">Mitte</option>
+        </select>
+      </label>
+    </div>
+    <p id="coverCloudNote" class="small" hidden>OpenAI erhält das Referenzbild und deine Bildbeschreibung oder aus dem Song abgeleitete Bildmotive und Stimmungen. Der Songtext bleibt auf diesem Server. Titelaufdruck und Logos werden auf diesem Server hinzugefügt. Dabei können API-Kosten entstehen.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button type="submit" class="aktion">🖼️ Cover komplett neu erstellen</button>
+      <button type="button" id="coverRestyleTextBtn" class="sek" title="Ersetzt sofort nur Text, Farben &amp; Position auf dem aktuellen Cover (ohne neue KI-Generierung)">🎨 Nur Text-Layer aktualisieren (sofort)</button>
+    </div>
+  </form>
+  <p id="coverStatus" role="status"></p>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="remixDlg" aria-labelledby="remixHeading">
+  <h2 id="remixHeading">Remix (gleicher Beat, neuer Text)</h2>
+  <p id="remixParentInfo" class="small"></p>
+  <form id="remixForm" method="post">
+    <label class="field">Titel des Remix
+      <input name="title" maxlength="120" required placeholder="Songtitel (Remix)">
+    </label>
+    <label class="field">Remix-Modus
+      <select name="remix_mode">
+        <option value="ai_vocal_over_original_beat" selected>🤖 KI-Remix · Neuer KI-Gesang + Original-Beat-Fusion (GPU)</option>
+        <option value="same_beat_new_lyrics">Gleicher Beat · Komplett neue KI-Synthese (Audio-Codes)</option>
+        <option value="vocal_take_over_beat">Gleicher Beat · Eigenen Vocal-Take darüber mischen (GPU-DSP)</option>
+      </select>
+    </label>
+    <label class="field">Sprache der Lyrics
+      <select name="vocal_language">
+        <option value="de">Deutsch</option><option value="en">Englisch</option><option value="fr">Französisch</option>
+        <option value="es">Spanisch</option><option value="it">Italienisch</option><option value="pt">Portugiesisch</option>
+      </select>
+    </label>
+    <label class="field">Stil / Prompt-Variante <span class="small">(optional anpassen)</span>
+      <input name="style" maxlength="300" placeholder="z. B. moderne Vocal-Produktion, klare Stimme">
+    </label>
+    <label class="field">Prompt-Hinweis <span class="small">(optional)</span>
+      <textarea name="prompt" rows="2" maxlength="600" placeholder="Stimmung oder Vocal-Konzept für den Remix"></textarea>
+    </label>
+    <label class="field">Neue Lyrics
+      <textarea name="lyrics" rows="7" placeholder="[verse]&#10;Dein neuer Text …&#10;&#10;[chorus]&#10;…"></textarea>
+    </label>
+    <label><input type="checkbox" name="extract_beat" value="true" checked> Instrumental/Beat aus Original extrahieren (falls Original Gesang hat)</label>
+    <label class="field">Eigener Vocal-Take <span class="small">(optional, WAV/MP3/FLAC bis 60 MB)</span>
+      <input type="file" name="vocal_take" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg">
+    </label>
+    <p><button type="submit" class="aktion" id="remixSubmitBtn">Remix starten</button></p>
+  </form>
+  <p id="remixStatus" role="status"></p>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="profileDlg" aria-labelledby="profileHeading">
+  <h2 id="profileHeading">Profil</h2>
+  <img id="profilePicture" class="profile-picture" alt="Profilbild" hidden>
+  <p id="profileName"></p>
+  <p id="profileBio"></p>
+  <form id="profileForm" method="post" hidden>
+    <label class="field">Anzeigename <input name="display_name" maxlength="80"></label>
+    <label class="field">Über mich <textarea name="bio" maxlength="600" rows="3"></textarea></label>
+    <label class="field">Profilbild <input name="avatar" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <label><input type="checkbox" name="remove_avatar" value="true"> Profilbild entfernen</label>
+    <div id="profileEditSsoBox" style="margin:12px 0;padding:10px 12px;border-radius:10px;border:1px solid rgba(190,18,60,0.28);background:rgba(190,18,60,0.05)">
+      <strong style="display:block;margin-bottom:4px">🔗 SAL Suite SSO nachträglich verknüpfen</strong>
+      <p id="profileEditSsoStatus" class="small" style="margin:0 0 8px">Prüfe SSO-Status …</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a id="profileEditSsoLinkBtn" class="aktion mini" href="/sso/start?link=1" style="text-decoration:none">🔗 Jetzt mit SAL SSO verknüpfen</a>
+        <button type="button" id="profileEditSsoUnlinkBtn" class="sek mini" hidden>✕ SSO trennen</button>
+      </div>
+    </div>
+    <p><button class="aktion" type="submit">Speichern</button></p>
+  </form>
+  <p id="profileStatus" role="status"></p>
+
+  <hr style="margin:18px 0;opacity:0.25">
+  <section id="profileArtistAiSection">
+    <h3>🎯 KI-Training auf deine eigenen Songs (Melodie, Stimme &amp; Beat)</h3>
+    <p class="small">Füge deine eigenen Songs hinzu (Upload oder aus deiner Bibliothek) und trainiere dein persönliches Stilprofil. Zukünftige Songs &amp; Texte orientieren sich automatisch an deinem Stil.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">
+      <select id="trainLibSongSelect" style="flex:1;min-width:180px"><option value="">Song aus Bibliothek hinzufügen …</option></select>
+      <button type="button" id="trainAddLibBtn" class="sek mini">＋ Hinzufügen</button>
+    </div>
+    <form id="trainUploadForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">
+      <input type="file" name="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg" required style="flex:1;min-width:180px">
+      <input type="text" name="title" placeholder="Songtitel (optional)" maxlength="120" style="width:160px">
+      <button type="submit" class="sek mini">⬆ Song hochladen</button>
+    </form>
+    <div id="trainSongsList" class="small" style="margin:8px 0"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+      <button type="button" id="trainRunBtn" class="aktion">🚀 KI jetzt auf meine Songs trainieren</button>
+      <span id="trainStatus" class="small" role="status"></span>
+    </div>
+    <div id="trainProfileBox" class="small" style="padding:10px;border-radius:8px;background:rgba(127,127,127,0.08)" hidden></div>
+  </section>
+
+  <hr style="margin:18px 0;opacity:0.25">
+  <section id="profileVoiceSection">
+    <h3>🎤 Eigene Stimme analysieren &amp; verwenden</h3>
+    <p class="small">Lade eine Stimmprobe hoch oder nimm 10–30 Sekunden direkt per Mikrofon auf. Die KI erkennt Stimmfach, Tonlage &amp; Klangfarbe und wendet sie per GPU auf neue Songs an.</p>
+    <form id="voiceUploadForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">
+      <input type="file" name="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.webm" required style="flex:1;min-width:180px">
+      <input type="text" name="name" placeholder="Name (z. B. Meine Stimme)" maxlength="80" style="width:170px">
+      <button type="submit" class="aktion mini">🎤 Analysieren</button>
+    </form>
+    <div style="display:flex;gap:8px;align-items:center;margin:6px 0">
+      <button type="button" id="voiceMicRecBtn" class="sek mini">🔴 Stimmprobe per Mikrofon aufnehmen</button>
+      <span id="voiceStatus" class="small" role="status"></span>
+    </div>
+    <div id="voiceProfilesList" class="small" style="margin-top:8px"></div>
+  </section>
+
+  <hr style="margin:18px 0;opacity:0.25">
+  <section id="profileVisualAiSection">
+    <h3>🎨 Bild-KI Training (ChatGPT-Vorlagen &amp; Dein Aussehen)</h3>
+    <p class="small">Lade Bilder hoch, die dir gefallen (z. B. mit ChatGPT erstellte Cover), damit die Bild-KI deinen Stil lernt – und hinterlege Fotos &amp; Details zu deinem Aussehen, damit die KI weiß, wie du als Person aussiehst.</p>
+
+    <h4 style="margin:10px 0 4px">1. Stil-Vorlagen (z. B. ChatGPT-Bilder für Cover &amp; Look)</h4>
+    <form id="visualStyleUploadForm" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0">
+      <input type="hidden" name="kind" value="style">
+      <input type="file" name="file" accept="image/png,image/jpeg,image/webp" required style="flex:1;min-width:170px">
+      <input type="text" name="notes" placeholder="Stil-Hinweis (z. B. dunkles Neon, Kino-Look)" maxlength="300" style="flex:1;min-width:170px">
+      <button type="submit" class="sek mini">⬆ Stilbild hinzufügen</button>
+    </form>
+    <div id="visualStyleRefsList" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"></div>
+
+    <h4 style="margin:12px 0 4px">2. Mein Aussehen (Personen-Fotos &amp; Profildaten)</h4>
+    <form id="visualPersonUploadForm" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0">
+      <input type="hidden" name="kind" value="person">
+      <input type="file" name="file" accept="image/png,image/jpeg,image/webp" required style="flex:1;min-width:170px">
+      <input type="text" name="title" placeholder="z. B. Porträt frontal" maxlength="100" style="width:160px">
+      <button type="submit" class="sek mini">⬆ Foto von mir hochladen</button>
+    </form>
+    <div id="visualPersonRefsList" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"></div>
+
+    <label class="field" style="margin-top:8px">Aussehen-Beschreibung <span class="small">(Haare, Bart, Stil, Kleidung, besondere Merkmale)</span>
+      <textarea id="visualPersonDesc" rows="2" maxlength="600" placeholder="z. B. Mann, dunkle kurze Haare, gepflegter 3-Tage-Bart, schwarze Lederjacke, moderner Streetwear-Look"></textarea>
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.9rem;margin:4px 0">
+      <input type="checkbox" id="visualUseAvatarCb" checked> Mein Profilbild automatisch als Personen-Referenz mitverwenden
+    </label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+      <button type="button" id="visualTrainRunBtn" class="aktion">🚀 Bild-KI auf Stil &amp; Aussehen trainieren</button>
+      <span id="visualTrainStatus" class="small" role="status"></span>
+    </div>
+    <div id="visualProfileBox" class="small" style="padding:10px;border-radius:8px;background:rgba(127,127,127,0.08)" hidden></div>
+  </section>
+
+  <hr style="margin:18px 0;opacity:0.25">
+  <section id="profileSalSsoSection">
+    <h3>💿 SAL Music &amp; SAL Suite SSO</h3>
+    <p id="salSsoStatusText" class="small">Prüfe Verbindungsstatus …</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+      <a id="salSsoLinkBtn" class="aktion mini" href="/sso/start?link=1" style="text-decoration:none">🔗 Mit SAL SSO verknüpfen</a>
+      <button type="button" id="salSsoUnlinkBtn" class="sek mini" hidden>✕ SSO trennen</button>
+      <button type="button" id="salSsoRefreshAlbumsBtn" class="sek mini" hidden>↻ Künstler-Alben laden</button>
+    </div>
+    <div id="salSsoAlbumsPreview" class="small" style="margin-top:8px"></div>
+  </section>
+
+  <hr style="margin:18px 0;opacity:0.25">
+  <section id="profileApiKeysSection">
+    <h3>🔑 Externe API-Anbindung (für deine SAL-Dienste)</h3>
+    <p class="small">Erstelle API-Schlüssel (<code>Authorization: Bearer sal_ai_…</code>), um SAL Agency, SAL Music, SAL Video, SAL Chat oder eigene Apps direkt an deine KI anzubinden.</p>
+    <form id="apiKeyCreateForm" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0">
+      <input type="text" name="name" placeholder="Dienstname (z. B. SAL Agency, SAL Chat)" maxlength="80" required style="flex:1;min-width:180px">
+      <select name="scopes">
+        <option value="*">Alle KI-Dienste (*)</option>
+        <option value="chat,lyrics">Nur Chat &amp; Lyrics</option>
+        <option value="music,lyrics">Nur Musik &amp; Lyrics</option>
+        <option value="image">Nur Bild-KI</option>
+        <option value="video">Nur Video-KI</option>
+      </select>
+      <button type="submit" class="aktion mini">＋ API-Key erstellen</button>
+    </form>
+    <div id="apiKeyCreatedBox" class="small" style="padding:10px;border-radius:8px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);margin:8px 0" hidden></div>
+    <div id="apiKeysList" class="small" style="margin-top:6px"></div>
+    <details style="margin-top:8px">
+      <summary class="small" style="cursor:pointer">📘 Verfügbare REST-API Endpunkte (/api/v1/*)</summary>
+      <ul class="small" style="margin:6px 0 0 18px;line-height:1.5">
+        <li><code>GET /api/v1/health</code> – Status aller KI-Module &amp; GPU</li>
+        <li><code>POST /api/v1/chat/completions</code> – OpenAI-kompatible Chat-/Text-KI (Streaming &amp; JSON)</li>
+        <li><code>POST /api/v1/lyrics/generate</code> – KI-Songtexte (inkl. Künstler-Stilprofil)</li>
+        <li><code>POST /api/v1/images/generate</code> – Bild-/Cover-KI (inkl. Bildstil &amp; Aussehen)</li>
+        <li><code>POST /api/v1/music/generate</code> &amp; <code>GET /api/v1/music/jobs/{id}</code> – Musik-KI</li>
+        <li><code>POST /api/v1/video/generate</code> &amp; <code>GET /api/v1/video/jobs/{id}</code> – Video-KI</li>
+      </ul>
+    </details>
+  </section>
+
+  <form method="dialog" style="margin-top:16px"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="personalDlg" aria-labelledby="personalHeading">
+  <h2 id="personalHeading">Einstellungen</h2>
+  <label class="field">Anordnung
+    <select id="personalLayout"><option value="stack">Untereinander</option><option value="side">Nebeneinander</option></select>
+  </label>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="usersDlg" aria-labelledby="usersHeading">
+  <h2 id="usersHeading">Admin CP</h2>
+  <nav class="admin-nav" aria-label="Admin-Menü">
+    <button type="button" data-admin-target="users" class="on">Benutzer</button>
+    <button type="button" data-admin-target="images">Bilddienste</button>
+    <button type="button" data-admin-target="project">Projekt &amp; Roadmap</button>
+    <button type="button" data-admin-target="system">System</button>
+  </nav>
+  <p><button type="button" class="sek" id="openUserManager">Benutzerverwaltung öffnen</button></p>
+  <h3>Bildgenerierung</h3>
+  <form id="imageAdminForm" method="post">
+    <label class="field">Bilddienst
+      <select name="mode" required>
+        <option value="both">Lokal und OpenAI</option><option value="local">Nur lokal</option><option value="openai">Nur OpenAI</option>
+      </select>
+    </label>
+    <label class="field">Hardware-Profil (RAM/VRAM-Schutz)
+      <select name="hardware_profile">
+        <option value="low_vram">Low VRAM (4–8 GB · Tiled VAE + CPU-Offload + FP8)</option>
+        <option value="balanced" selected>Balanced (8–16 GB · Tiled VAE + Teil-Offload)</option>
+        <option value="high_ram_offload">High RAM Offload (CPU/RAM Block-Swap)</option>
+        <option value="nvme_stream">NVMe Stream (Disk-backed Offload / --fast-disk)</option>
+      </select>
+    </label>
+    <label><input name="fp8_enabled" type="checkbox"> FP8 / quantisierte Gewichte bevorzugen</label>
+    <label><input name="fast_disk" type="checkbox"> NVMe / Disk-Offloading (--fast-disk) aktivieren (falls unterstützt)</label>
+    <label><input name="fallback_cover" type="checkbox" checked> Fallback-Cover erzeugen, falls Bilddienst nicht erreichbar ist</label>
+    <label class="field">OpenAI-API-Schlüssel <input name="api_key" type="password" autocomplete="new-password" maxlength="512"></label>
+    <p id="imageKeyStatus" class="small"></p>
+    <label><input name="clear_key" type="checkbox"> Gespeicherten Schlüssel entfernen</label>
+    <p><button type="submit" class="aktion">Bild-Einstellungen speichern</button></p>
+  </form>
+  <p id="imageStatus" role="status"></p>
+  <h3>SAL Suite SSO &amp; SAL Music Verbindung</h3>
+  <form id="salSsoAdminForm" method="post">
+    <label class="field">SAL Suite URL (für SSO Login)
+      <input name="sal_suite_url" type="url" maxlength="300" placeholder="https://sal-sys.de">
+    </label>
+    <label class="field">SAL Music URL (für Künstler-Alben &amp; Upload)
+      <input name="sal_music_url" type="url" maxlength="300" placeholder="https://music.s-sal.de">
+    </label>
+    <label class="field">SAL SSO Secret (<code>SAL_MUSIC_SSO_SECRET</code>)
+      <input name="sal_sso_secret" type="password" autocomplete="new-password" maxlength="300" placeholder="Leer lassen, um bestehenden Wert zu behalten">
+    </label>
+    <label class="field">SAL Agency API-Key (<code>SAL_AGENCY_API_KEY</code>)
+      <input name="sal_agency_api_key" type="password" autocomplete="new-password" maxlength="300" placeholder="Leer lassen, um bestehenden Wert zu behalten">
+    </label>
+    <p id="salSsoAdminStatus" class="small" role="status"></p>
+    <p><button type="submit" class="aktion">SSO &amp; SAL Music speichern</button></p>
+  </form>
+  <h3>Projektlinks, Changelog und Roadmap</h3>
+  <form id="siteAdminForm" method="post">
+    <label class="field">GitHub-Link deines Forks <input name="fork_url" type="url" maxlength="1024" placeholder="https://github.com/dein-name/dein-fork"></label>
+    <label class="field">Quelle von Alpha Tester <input name="source_url" type="url" maxlength="1024"></label>
+    <label class="field">Spenden-Link für einen Kaffee <input name="coffee_url" type="url" maxlength="1024" placeholder="https://ko-fi.com/... oder https://paypal.me/..."></label>
+    <label class="field">CHANGELOG.md <textarea name="changelog" rows="12" maxlength="60000" required></textarea></label>
+    <label class="field">ROADMAP.md <textarea name="roadmap" rows="12" maxlength="60000" required></textarea></label>
+    <div class="field"><span class="lbl">Roadmap-Aufgaben</span><div id="roadmapTasks" class="roadmap-tasks"></div></div>
+    <label class="field">Gesamtfortschritt <output id="roadmapProgressValue">0 %</output>
+      <input name="roadmap_progress" type="range" min="0" max="100" value="0">
+    </label>
+    <p class="small">Für den Fortschritt Roadmap-Punkte als <code>- [ ] Offen</code> oder <code>- [x] Erledigt</code> schreiben.</p>
+    <p><button type="submit" class="aktion">Projektinformationen speichern</button></p>
+  </form>
+  <p id="siteAdminStatus" role="status"></p>
+  <p><button type="button" class="sek" id="btnSettings">Systemeinstellungen</button></p>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="userManagerDlg" aria-labelledby="userManagerHeading">
+  <h2 id="userManagerHeading">Benutzerverwaltung</h2>
+  <form id="userSearchForm" method="post">
+    <label class="field">Nach Benutzername oder Anzeigename suchen <input id="userSearch" type="search" maxlength="80"></label>
+    <button class="sek" type="submit">Suchen</button>
+  </form>
+  <ul id="usersList" class="account-list"></ul>
+  <button type="button" class="sek" id="newUser">Neuer Benutzer</button>
+  <form id="userForm" method="post">
+    <h4 id="userFormHeading">Benutzer anlegen</h4>
+    <label class="field">Benutzername
+      <input name="username" autocomplete="off" pattern="[A-Za-z0-9_.\-]{3,32}" maxlength="32" required>
+    </label>
+    <label class="field" id="userDisplayField" hidden>Anzeigename <input name="display_name" maxlength="80"></label>
+    <label class="field">Rolle
+      <select name="role" required>
+        <option value="user">Benutzer</option>
+        <option value="admin">Administrator</option>
+      </select>
+    </label>
+    <label class="field">Passwort <input name="password" autocomplete="new-password" type="password" minlength="12" maxlength="128" required></label>
+    <p id="userPasswordHint" class="small">Mindestens 12 Zeichen.</p>
+    <button type="submit" class="aktion" id="saveUser">Benutzer anlegen</button>
+    <button type="button" class="sek danger" id="deleteUser" hidden>Benutzer löschen</button>
+  </form>
+  <p id="usersStatus" role="status"></p>
+
+  <form method="dialog"><button class="sek" id="userManagerBack">Zurück zum Admin CP</button></form>
+</dialog>
+
+<dialog id="shareDlg" aria-labelledby="shareHeading">
+  <h2 id="shareHeading">Song teilen</h2>
+  <p id="shareSongTitle"></p>
+  <form id="shareUserForm" method="post">
+    <label class="field">Benutzername des Empfängers <input name="username" maxlength="32" required></label>
+    <button class="aktion" type="submit">Mit Benutzer teilen</button>
+  </form>
+  <ul id="shareRecipients" class="account-list"></ul>
+  <h3>Öffentlicher Demo-Link (mit Feedback-Chat)</h3>
+  <p class="small">Jeder mit dem Link kann die Demo anhören und dir direkt Feedback mit Zeitstempel im Chat hinterlassen.</p>
+  <button type="button" class="sek" id="enableLink">Öffentlichen Demo-Link erstellen</button>
+  <div id="shareLinkBox" class="field" hidden>
+    <input id="shareLink" aria-label="Öffentlicher Link" readonly>
+    <button type="button" class="sek" id="copyLink">Link kopieren</button>
+    <button type="button" class="sek" id="disableLink">Link deaktivieren</button>
+  </div>
+  <div class="share-chat-box">
+    <h3>💬 Demo-Feedback &amp; Chat</h3>
+    <div id="shareCommentsList" class="demo-chat-list"></div>
+    <form id="shareCommentForm" class="demo-chat-form">
+      <textarea name="message" rows="2" maxlength="1200" placeholder="Als Artist antworten oder Notiz hinterlassen …" required></textarea>
+      <button type="submit" class="aktion mini">Antwort senden</button>
+    </form>
+  </div>
+  <p id="shareStatus" role="status"></p>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="sharedDlg" aria-labelledby="sharedHeading">
+  <h2 id="sharedHeading">Mit mir geteilt</h2>
+  <div id="sharedList"></div>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="aiMemoryDlg" aria-labelledby="aiMemoryHeading">
+  <h2 id="aiMemoryHeading">🧠 Langzeitgedächtnis (SAL AI Memory)</h2>
+  <p class="small">Fakten, Vorlieben und Projektkontext, die sich SAL AI dauerhaft über alle Chats hinweg merkt.</p>
+  <form id="aiMemoryForm" class="demo-chat-form" style="margin-bottom:12px">
+    <div class="demo-chat-row">
+      <input name="content" required maxlength="400" placeholder="Neue Erinnerung hinzufügen (z. B. Mein Künstlername ist …)">
+      <select name="category" style="width:auto"><option value="general">Allgemein</option><option value="preference">Vorliebe</option><option value="project">Projekt</option><option value="music">Musik</option></select>
+      <button type="submit" class="aktion mini">Merken</button>
+    </div>
+  </form>
+  <div id="aiMemoryList" class="daw-hist-list"></div>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="llmSettingsDlg" aria-labelledby="llmSettingsHeading">
+  <h2 id="llmSettingsHeading">⚙️ Lokale Sprachmodelle (llama.cpp / Ollama) &amp; Einstellungen</h2>
+  <div id="llmBackendsStatus" class="small" style="margin-bottom:10px">Prüfe lokale LLM-Server …</div>
+  <form id="llmSettingsForm">
+    <div class="grid">
+      <label class="field">LLM-Backend
+        <select name="provider"><option value="auto">Automatisch (Integriert → Ollama → llama.cpp → OpenAI)</option><option value="embedded">Direkt integriert (GGUF · kein Server nötig)</option><option value="ollama">Ollama</option><option value="llamacpp">llama.cpp Server (GGUF)</option><option value="openai_compat">OpenAI-kompatibel</option></select>
+      </label>
+      <label class="field">Ollama URL <input name="ollama_url" placeholder="http://127.0.0.1:11434"></label>
+      <label class="field">llama.cpp URL <input name="llamacpp_url" placeholder="http://127.0.0.1:8080"></label>
+      <label class="field">OpenAI-kompatible Base URL <input name="openai_base_url" placeholder="optional"></label>
+      <label class="field">Standard Chat-Modell <input name="default_chat_model" placeholder="qwen3:8b"></label>
+      <label class="field">Standard Coding-Modell <input name="default_coding_model" placeholder="qwen2.5-coder:7b"></label>
+      <label class="field">Standard Vision-Modell <input name="default_vision_model" placeholder="qwen2.5vl:7b"></label>
+      <label class="field">Kontextgröße (Tokens) <input type="number" name="context_size" min="2048" max="65536" step="1024"></label>
+      <label class="field">GPU Layer Offload <input type="number" name="gpu_layers" min="0" max="120"></label>
+      <label class="field">KV-Cache Quantisierung
+        <select name="kv_cache_quant"><option value="q8_0">Q8_0 (empfohlen)</option><option value="q4_0">Q4_0 (spart VRAM)</option><option value="f16">FP16</option></select>
+      </label>
+    </div>
+    <label><input type="checkbox" name="memory_enabled"> Langzeitgedächtnis in Chats verwenden</label>
+    <label><input type="checkbox" name="auto_memory_extract"> „Merke dir …“-Hinweise automatisch speichern</label>
+    <div class="vs-insp-btns" style="margin:10px 0">
+      <button type="submit" class="aktion">LLM-Einstellungen speichern</button>
+    </div>
+  </form>
+  <h3>⚡ Direkt integrierte, ressourcenschonende GGUF-Modelle (kein externer Server nötig)</h3>
+  <p id="llmEmbeddedInstallStatus" class="small"></p>
+  <div id="llmCatalogList" class="daw-hist-list"></div>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="dawAnalysisDlg" aria-labelledby="dawAnalysisHeading">
+  <div class="daw-an-head">
+    <h2 id="dawAnalysisHeading">📊 KI-Song-Analyse &amp; Bewertung</h2>
+    <div class="daw-an-actions">
+      <button type="button" id="dawAnPdfBtn" class="sek mini">📄 Als PDF</button>
+      <button type="button" id="dawAnShareBtn" class="aktion mini">🔗 Link teilen</button>
+      <button type="button" id="dawAnUnshareBtn" class="sek mini danger" hidden>Link löschen</button>
+    </div>
+  </div>
+  <div id="dawAnShareBox" class="daw-an-share-box" hidden>
+    <input id="dawAnShareUrl" readonly aria-label="Analyse-Freigabelink">
+    <button type="button" id="dawAnCopyBtn" class="sek mini">Kopieren</button>
+  </div>
+  <div id="dawAnalysisBody" class="daw-analysis-body"></div>
+  <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0 8px;padding-top:10px;border-top:1px solid var(--border)">
+    <button type="button" id="dawAnApplyImprovementsBtn" class="aktion">✨ Alle KI-Verbesserungen automatisch umsetzen</button>
+    <span id="dawAnApplyStatus" class="small" role="status"></span>
+  </div>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="dawHistoryDlg" aria-labelledby="dawHistoryHeading">
+  <h2 id="dawHistoryHeading">🗂️ Vergangene Analysen &amp; Freigabelinks</h2>
+  <div class="daw-hist-tabs" role="tablist">
+    <button type="button" id="dawHistTabAn" class="daw-hist-tab active" aria-selected="true">📊 Vergangene Analysen</button>
+    <button type="button" id="dawHistTabLinks" class="daw-hist-tab" aria-selected="false">🔗 Aktive Freigabelinks</button>
+  </div>
+  <div id="dawHistAnPanel" class="daw-hist-list"></div>
+  <div id="dawHistLinksPanel" class="daw-hist-list" hidden></div>
+  <p id="dawHistStatus" class="small" role="status"></p>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="mediaPreviewDlg" aria-labelledby="mediaPreviewTitle">
+  <h2 id="mediaPreviewTitle"></h2>
+  <img id="mediaPreviewImage" class="cover-preview" alt="">
+  <a id="mediaPreviewDownload" class="download mini">PNG herunterladen</a>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<footer class="site-footer">
+  <button type="button" data-site-dialog="changelogDlg">Changelog</button>
+  <button type="button" data-site-dialog="roadmapDlg">Roadmap</button>
+  <a data-footer-link="fork" target="_blank" rel="noopener" hidden>GitHub Fork</a>
+  <a href="/docs" target="_blank" rel="noopener">SAL AI Studio V2 · API Docs (/docs)</a>
+  <a data-footer-link="coffee" target="_blank" rel="noopener" hidden>☕ Einen Kaffee spendieren</a>
+</footer>
+
+<dialog id="dawFilesDlg" aria-labelledby="dawFilesHeading" style="max-width:760px;width:94vw">
+  <h2 id="dawFilesHeading">📁 Gespeicherte Studio-Daten (Projekte, Aufnahmen &amp; Analysen)</h2>
+  <p class="small">Öffne, benenne um, speichere unter neuem Namen oder lösche alle deine gespeicherten Studio-Projekte, Vocal-Aufnahmen und Analysen.</p>
+  <h3>🎙️ Gespeicherte Aufnahmen (Takes)</h3>
+  <div id="dawSavedRecordingsList" class="small" style="margin-bottom:14px"></div>
+  <h3>🎛️ Gespeicherte DAW-Projekte</h3>
+  <div id="dawSavedProjectsList" class="small" style="margin-bottom:14px"></div>
+  <h3>📊 Gespeicherte KI-Analysen</h3>
+  <div id="dawSavedAnalysesList" class="small" style="margin-bottom:10px"></div>
+  <p id="dawFilesStatus" class="small" role="status"></p>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="salMusicPublishDlg" aria-labelledby="salMusicPublishHeading" style="max-width:560px;width:92vw">
+  <h2 id="salMusicPublishHeading">💿 Song direkt in SAL Music Album speichern</h2>
+  <p id="salPubSongInfo" class="small"></p>
+  <form id="salPubForm" method="post">
+    <label class="field">Künstler (SAL Music)
+      <select id="salPubArtistSelect" name="artist_id" required></select>
+    </label>
+    <label class="field">Album auswählen
+      <select id="salPubAlbumSelect" name="album_id">
+        <option value="">(Als Single ohne Album speichern)</option>
+      </select>
+    </label>
+    <details style="margin:8px 0">
+      <summary class="small" style="cursor:pointer">＋ Neues Album direkt anlegen</summary>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+        <input type="text" id="salNewAlbumTitle" placeholder="Neuer Albumtitel" maxlength="160" style="flex:1">
+        <select id="salNewAlbumType">
+          <option value="album">Album</option>
+          <option value="ep">EP</option>
+          <option value="single">Single</option>
+        </select>
+        <button type="button" id="salCreateAlbumBtn" class="sek mini">Album erstellen</button>
+      </div>
+    </details>
+    <label class="field">Songtitel auf SAL Music
+      <input name="title" id="salPubTitle" maxlength="160" required>
+    </label>
+    <label class="field">Genre <span class="small">(optional)</span>
+      <input name="genre" id="salPubGenre" maxlength="80" placeholder="z. B. Pop, Hip-Hop, Deutschrap">
+    </label>
+    <p><button type="submit" id="salPubSubmitBtn" class="aktion">💿 Jetzt in Album speichern</button></p>
+  </form>
+  <p id="salPubStatus" class="small" role="status"></p>
+  <form method="dialog"><button class="sek">Schließen</button></form>
+</dialog>
+
+<dialog id="acpUserCreateDlg" class="sal-ajax-dlg" aria-labelledby="acpUserCreateDlgTitle">
+  <h2 id="acpUserCreateDlgTitle" style="margin-top:0">＋ Neuen Benutzer anlegen</h2>
+  <form id="acpUserCreateForm">
+    <label class="field">Benutzername <span class="small">(3–32 Zeichen: a–z, 0–9, _, ., -)</span>
+      <input name="username" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9_.\-]{3,32}">
+    </label>
+    <label class="field">Anzeigename <span class="small">(optional)</span>
+      <input name="display_name" maxlength="80">
+    </label>
+    <label class="field">Passwort <span class="small">(mindestens 12 Zeichen)</span>
+      <input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password">
+    </label>
+    <label class="field">Rolle
+      <select name="role">
+        <option value="user" selected>Benutzer (user)</option>
+        <option value="admin">Administrator (admin)</option>
+      </select>
+    </label>
+    <p id="acpUserCreateStatus" class="small" role="status"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button type="button" class="sek" data-close-dlg="acpUserCreateDlg">Abbrechen</button>
+      <button type="submit" class="aktion">＋ Benutzer anlegen</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="acpUserEditDlg" class="sal-ajax-dlg" aria-labelledby="acpUserEditDlgTitle">
+  <h2 id="acpUserEditDlgTitle" style="margin-top:0">✏️ Benutzer bearbeiten: <span id="acpEditOrigName"></span></h2>
+  <form id="acpUserEditForm">
+    <label class="field">Benutzername
+      <input name="username" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9_.\-]{3,32}">
+    </label>
+    <label class="field">Anzeigename
+      <input name="display_name" maxlength="80">
+    </label>
+    <label class="field">Rolle
+      <select name="role">
+        <option value="user">Benutzer (user)</option>
+        <option value="admin">Administrator (admin)</option>
+      </select>
+    </label>
+    <label class="field">Neues Passwort <span class="small">(leer = unverändert, min. 12 Zeichen)</span>
+      <input name="password" type="password" autocomplete="new-password" maxlength="128">
+    </label>
+    <p id="acpUserEditStatus" class="small" role="status"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button type="button" class="sek" data-close-dlg="acpUserEditDlg">Abbrechen</button>
+      <button type="submit" class="aktion">💾 Änderungen speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="styleProfileCreateDlg" class="sal-ajax-dlg" aria-labelledby="styleProfileCreateTitle">
+  <h2 id="styleProfileCreateTitle" style="margin-top:0">🎯 Neues Melodie- &amp; Stil-Profil erstellen</h2>
+  <form id="styleProfileCreateForm">
+    <label class="field">Profilname
+      <input name="name" required maxlength="100" placeholder="z. B. Sandro Pop-Melodie, Club-Style …">
+    </label>
+    <label class="field">Beschreibung / Melodie-Wunsch <span class="small">(optional)</span>
+      <textarea name="description" rows="2" maxlength="400" placeholder="z. B. eingängige deutsche Pop-Refrains, warme Synths …"></textarea>
+    </label>
+    <label class="field" id="styleProfileAssignUserField">Einem Benutzer zuweisen <span class="small">(Admin: beliebiger Benutzer)</span>
+      <select name="assigned_username" id="styleProfileAssignUserSelect">
+        <option value="">Mir selbst zuweisen</option>
+      </select>
+    </label>
+    <label class="field">Deine Referenz-Songs direkt hochladen <span class="small">(mehrere WAV/MP3/FLAC möglich – werden sofort analysiert!)</span>
+      <input name="songs" type="file" multiple accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg">
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:6px;margin:4px 0 8px">
+      <input type="checkbox" name="is_default" checked> Als Standard-Profil für den zugewiesenen Benutzer aktivieren
+    </label>
+    <p id="styleProfileCreateStatus" class="small" role="status"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button type="button" class="sek" data-close-dlg="styleProfileCreateDlg">Abbrechen</button>
+      <button type="submit" class="aktion">🚀 Profil anlegen &amp; trainieren</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="medFolderDlg" class="sal-ajax-dlg" aria-labelledby="medFolderDlgTitle">
+  <h2 id="medFolderDlgTitle" style="margin-top:0">📁 Neuen Ordner anlegen</h2>
+  <form id="medFolderForm">
+    <input type="hidden" name="parent_id" value="">
+    <label class="field">Ordnername
+      <input name="name" required maxlength="120" placeholder="z. B. Album 2026, Demos, Vocals …">
+    </label>
+    <p id="medFolderStatus" class="small" role="status"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button type="button" class="sek" data-close-dlg="medFolderDlg">Abbrechen</button>
+      <button type="submit" class="aktion">📁 Ordner erstellen</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="medUploadDlg" class="sal-ajax-dlg" aria-labelledby="medUploadDlgTitle">
+  <h2 id="medUploadDlgTitle" style="margin-top:0">⬆ Aufnahme in Mediathek hochladen</h2>
+  <form id="medUploadForm">
+    <label class="field">Audiodatei(en) <span class="small">(WAV, MP3, FLAC, M4A, OGG)</span>
+      <input name="files" type="file" multiple required accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg">
+    </label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label class="field">Artist <input name="artist" maxlength="120" placeholder="Künstlername"></label>
+      <label class="field">Album <input name="album" maxlength="120" placeholder="Albumtitel"></label>
+      <label class="field">Label <input name="label" maxlength="120" placeholder="z. B. SAL Records"></label>
+      <label class="field">Genre <input name="genre" maxlength="80" placeholder="z. B. Pop, Deutschrap"></label>
+    </div>
+    <p id="medUploadStatus" class="small" role="status"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button type="button" class="sek" data-close-dlg="medUploadDlg">Abbrechen</button>
+      <button type="submit" class="aktion">⬆ Hochladen</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="medImportDlg" class="sal-ajax-dlg" aria-labelledby="medImportDlgTitle">
+  <h2 id="medImportDlgTitle" style="margin-top:0">🎵 Aus Generator / Studio in Mediathek übernehmen</h2>
+  <form id="medImportForm">
+    <label class="field">Quelle auswählen
+      <select id="medImportSourceSelect" name="source_key" required></select>
+    </label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label class="field">Titel <input name="title" maxlength="160" placeholder="Leer = Originaltitel"></label>
+      <label class="field">Artist <input name="artist" maxlength="120" placeholder="Künstlername"></label>
+      <label class="field">Album <input name="album" maxlength="120" placeholder="Albumtitel"></label>
+      <label class="field">Label <input name="label" maxlength="120" placeholder="z. B. SAL Records"></label>
+    </div>
+    <p id="medImportStatus" class="small" role="status"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button type="button" class="sek" data-close-dlg="medImportDlg">Abbrechen</button>
+      <button type="submit" class="aktion">＋ In Ordner übernehmen</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="medMetaDlg" class="sal-ajax-dlg" aria-labelledby="medMetaDlgTitle" style="max-width:600px;width:94vw">
+  <h2 id="medMetaDlgTitle" style="margin-top:0">🏷️ Musik-Metadaten &amp; Cover bearbeiten</h2>
+  <form id="medMetaForm">
+    <input type="hidden" name="item_id" value="">
+    <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+      <img id="medMetaCoverPreview" alt="Cover" style="width:92px;height:92px;object-fit:cover;border-radius:10px;border:1px solid var(--border);background:var(--field)" hidden>
+      <label class="field" style="flex:1;min-width:200px;margin:0">Cover-Bild (PNG/JPEG/WebP)
+        <input name="cover" type="file" accept="image/png,image/jpeg,image/webp">
+      </label>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
+      <label class="field">Titel <input name="title" required maxlength="160"></label>
+      <label class="field">Artist (Künstler) <input name="artist" maxlength="120"></label>
+      <label class="field">Album <input name="album" maxlength="120"></label>
+      <label class="field">Label <input name="label" maxlength="120"></label>
+      <label class="field">Titel-Nummer (Nummerierung) <input name="track_number" type="number" min="0" max="999" value="1"></label>
+      <label class="field">Genre <input name="genre" maxlength="80"></label>
+      <label class="field">Erscheinungsjahr / Datum <input name="release_date" maxlength="20" placeholder="2026-12-25"></label>
+      <label class="field">Ordner
+        <select name="folder_id" id="medMetaFolderSelect"></select>
+      </label>
+    </div>
+    <label class="field">Lyrics / Notizen <textarea name="lyrics" rows="3" maxlength="20000"></textarea></label>
+    <p id="medMetaStatus" class="small" role="status"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button type="button" class="sek" data-close-dlg="medMetaDlg">Abbrechen</button>
+      <button type="submit" class="aktion">💾 Metadaten speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="medSendAgencyDlg" class="sal-ajax-dlg" aria-labelledby="medSendAgencyDlgTitle" style="max-width:560px;width:94vw">
+  <h2 id="medSendAgencyDlgTitle" style="margin-top:0">📤 Ordner an SAL Agency / SAL Music senden</h2>
+  <p id="medSendAgencyInfo" class="small"></p>
+  <form id="medSendAgencyForm">
+    <input type="hidden" name="folder_id" value="">
+    <label class="field">Künstler (SAL Music / Agency)
+      <select name="artist_id" id="medSendArtistSelect" required></select>
+    </label>
+    <label class="field">Ziel-Album
+      <select name="album_id" id="medSendAlbumSelect">
+        <option value="__new__">＋ Neues Album mit Ordnernamen erstellen</option>
+        <option value="">(Als einzelne Singles hochladen)</option>
+      </select>
+    </label>
+    <label class="field" id="medSendNewAlbumTitleField">Neuer Albumtitel
+      <input name="new_album_title" maxlength="160" placeholder="z. B. Mein Album">
+    </label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label class="field">Release-Typ
+        <select name="release_type">
+          <option value="album" selected>Album</option>
+          <option value="ep">EP</option>
+          <option value="single">Single</option>
+        </select>
+      </label>
+      <label class="field">Genre (Standard)
+        <input name="genre" maxlength="80" placeholder="z. B. Pop">
+      </label>
+    </div>
+    <p id="medSendAgencyStatus" class="small" role="status"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button type="button" class="sek" data-close-dlg="medSendAgencyDlg">Abbrechen</button>
+      <button type="submit" class="aktion" id="medSendAgencySubmitBtn">📤 Jetzt komplett übertragen</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="songAutoVideoDlg" class="sal-ajax-dlg" aria-labelledby="songAutoVideoTitle" style="max-width:560px;width:94vw">
+  <h2 id="songAutoVideoTitle" style="margin-top:0">🎬 Automatisches Musikvideo erstellen</h2>
+  <p id="songAutoVideoSub" class="small" style="margin-top:-4px">Animiert dein Referenzbild (oder automatisch dein Profil-Foto aus der Bild-KI) singend zum Song und tauscht den Hintergrund passend aus.</p>
+  <form id="songAutoVideoForm">
+    <input type="hidden" name="song_id" value="">
+    <label class="field">Hintergrund-Szene
+      <select name="background_style">
+        <option value="neon_stage" selected>🎤 Neon-Konzertbühne &amp; Laser-Show</option>
+        <option value="city_night">🌃 Großstadt bei Nacht (Neon &amp; Bokeh)</option>
+        <option value="golden_sunset">🌅 Goldener Sonnenuntergang (Cinematic)</option>
+        <option value="studio_session">🎛️ Tonstudio-Session (Warmes Licht &amp; Mikrofon)</option>
+        <option value="rainbow_pride">🌈 Festival &amp; Pride-Bühne (Bunt &amp; Konfetti)</option>
+      </select>
+    </label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <label class="field">Video-Format
+        <select name="aspect_ratio">
+          <option value="16:9" selected>16:9 (YouTube / Querformat)</option>
+          <option value="9:16">9:16 (TikTok / Reels / Shorts)</option>
+          <option value="1:1">1:1 (Quadratisch / Feed)</option>
+        </select>
+      </label>
+      <label class="field">Referenzfoto (optional)
+        <input name="reference_image" type="file" accept="image/png,image/jpeg,image/webp">
+      </label>
+    </div>
+    <p class="small" style="margin:-2px 0 10px;opacity:0.8">Tipp: Lässt du das Referenzfoto leer, nutzt SAL AI automatisch dein trainiertes Personen-Foto aus <b>Profil → Bild-KI</b> (oder das Songcover).</p>
+    <label class="field">Zusätzlicher Szenen-Wunsch (optional)
+      <input name="custom_prompt" maxlength="300" placeholder="z. B. hält ein Mikrofon, Konfetti fällt, Kamera zoomt langsam heran …">
+    </label>
+    <p id="songAutoVideoStatus" class="small" role="status"></p>
+    <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:12px;flex-wrap:wrap">
+      <button type="button" class="sek mini" id="songAutoVideoStoryboardBtn">🎞️ Stattdessen Storyboard-Editor öffnen</button>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="sek" data-close-dlg="songAutoVideoDlg">Abbrechen</button>
+        <button type="submit" class="aktion" id="songAutoVideoSubmitBtn">🎬 Musikvideo jetzt starten</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<script src="/static/vendor/wavesurfer.min.js"></script>
+<script src="/static/site.js"></script>
+<script src="/static/i18n.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/accounts.js"></script>
+<script src="/static/studio.js"></script>
+<script src="/static/daw.js"></script>
+<script src="/static/music_studio_pro.js"></script>
+<script src="/static/mediathek.js"></script>
+<script src="/static/video_studio.js"></script>
+<script src="/static/intelligence.js"></script>
+<script src="/static/news.js"></script>
+</body>
+</html>

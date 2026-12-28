@@ -1,0 +1,21 @@
+services:
+  sal-ai-postgres:
+    image: postgres:16-alpine
+    container_name: sal-ai-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sal_ai}
+      POSTGRES_USER: ${POSTGRES_USER:-sal_ai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-in-production}
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - sal_ai_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sal_ai} -d ${POSTGRES_DB:-sal_ai}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  sal_ai_pgdata:

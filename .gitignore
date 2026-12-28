@@ -1,44 +1,15 @@
-# Umgebungsvariablen & geheime Schlüssel (NIEMALS committen)
-.env
-.env.*
-!.env.example
-
-# Generierte Proxy-Konfigurationen & Zertifikate
-nginx/subdomains.conf
-*.crt
-*.key
-*.pem
-*.jks
-
-# Laufzeitdaten, Uploads, Datenbanken & Backups
-data/
-uploads/
-backups/
-session-state/
-*.db
-*.sqlite
-*.sqlite3
-
-# Python & Node Cache / Build-Artefakte
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
+# Vom Installer erzeugt oder heruntergeladen
+engine/
 .venv/
-venv/
-node_modules/
-dist/
-build/
+*.lnk
 
-# IDE & OS Dateien
-.vscode/
-*.code-workspace
-.idea/
-.vs/
+# Persönliche Daten: Songs, Datenbank, Logs, Installationsergebnis
+data/
+
+# Python / macOS
+__pycache__/
+*.pyc
 .DS_Store
-Thumbs.db
-*.bak
-*.backup-*
 
-SAL DATA/
+# Quelldatei des Logos (die App nutzt static/alphatester.png)
+274_Alphatester_Schrift.png

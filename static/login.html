@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Anmelden · SAL AI</title>
+  <link rel="icon" href="/static/sal-icon.png">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/site.js" defer></script>
+  <script src="/static/login.js" defer></script>
+</head>
+<body>
+  <main class="login-shell">
+    <div class="login-brand">
+      <span class="sal-mark" aria-hidden="true">S</span>
+      <h1>SAL AI</h1>
+      <p>Deine lokale <strong>KI-Gesamtsuite</strong> für Chat, Musikproduktion, Bild-KI, Video Studio &amp; Coding.</p>
+      <div class="login-suite-pills" aria-label="Module">
+        <span>💬 KI Chat</span>
+        <span>🎵 Music Studio</span>
+        <span>🖼️ Bild-KI</span>
+        <span>🎬 Video Studio</span>
+        <span>💻 Coding KI</span>
+      </div>
+      <div class="login-ai-orb" aria-hidden="true"></div>
+    </div>
+    <section class="card login-card" aria-labelledby="loginHeading">
+      <h2 id="loginHeading">Anmelden</h2>
+      <form method="post" id="loginForm">
+        <label class="field">Benutzername
+          <input name="username" autocomplete="username" maxlength="32" required autofocus>
+        </label>
+        <label class="field">Passwort
+          <input name="password" type="password" autocomplete="current-password" maxlength="128" required>
+        </label>
+        <button class="aktion" type="submit">Anmelden</button>
+        <p id="loginError" role="alert"></p>
+      </form>
+      <div id="ssoLoginWrap" class="sso-login-wrap">
+        <div class="sso-divider"><span>oder mit SAL Suite</span></div>
+        <a id="ssoLoginBtn" class="sso-btn" href="/sso/start">🔐 Mit SAL Login (SSO) anmelden</a>
+        <p id="ssoLoginHint" class="small" style="margin:6px 0 0;opacity:0.75" hidden></p>
+      </div>
+    </section>
+    <aside class="login-changelog" aria-labelledby="changesHeading">
+      <h2 id="changesHeading">Neu in Version 3.1</h2>
+      <div data-changelog></div>
+      <p data-site-error role="status"></p>
+    </aside>
+  </main>
+  <dialog id="loginChangelogDlg" aria-labelledby="loginChangelogHeading">
+    <h2 id="loginChangelogHeading">Changelog</h2><div class="markdown-content" data-changelog></div>
+    <form method="dialog"><button class="sek">Schließen</button></form>
+  </dialog>
+  <dialog id="loginRoadmapDlg" aria-labelledby="loginRoadmapHeading">
+    <h2 id="loginRoadmapHeading">Roadmap</h2><div class="roadmap-progress" data-roadmap-progress hidden><span></span><output></output></div><div class="markdown-content" data-roadmap></div>
+    <form method="dialog"><button class="sek">Schließen</button></form>
+  </dialog>
+  <footer class="site-footer">
+    <button type="button" data-site-dialog="loginChangelogDlg">Changelog</button>
+    <button type="button" data-site-dialog="loginRoadmapDlg">Roadmap</button>
+    <a data-footer-link="fork" target="_blank" rel="noopener" hidden>GitHub Fork</a>
+    <a href="/docs" target="_blank" rel="noopener">SAL AI Studio V2 · API Docs</a>
+    <a id="localCaDownload" href="/api/site/local-ca.crt" download="SAL-AI-Local-CA.crt" hidden>🔒 Lokales SSL-Zertifikat (CA)</a>
+    <a data-footer-link="coffee" target="_blank" rel="noopener" hidden>☕ Einen Kaffee spendieren</a>
+  </footer>
+</body>
+</html>
